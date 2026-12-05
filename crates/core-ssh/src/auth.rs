@@ -33,6 +33,10 @@ pub enum Credentials {
     /// Identité du coffre avec clé **et** mot de passe : la clé est essayée d'abord, le mot de
     /// passe ensuite si le serveur la refuse (HST-03).
     KeyThenPassword(Arc<PrivateKey>, SecretString),
+    /// Clé de sécurité FIDO2 (clé publique `sk-*`) détenue par l'agent OpenSSH (AUTH-04).
+    SecurityKey(keys::PublicKey),
+    /// Clé de sécurité FIDO2, puis mot de passe si le serveur la refuse.
+    SecurityKeyThenPassword(keys::PublicKey, SecretString),
     /// Aucun secret fourni d'avance : tout est demandé à l'utilisateur au fil des questions
     /// du serveur (keyboard-interactive, AUTH-03).
     Interactive,
@@ -50,6 +54,14 @@ impl fmt::Debug for Credentials {
             Self::KeyThenPassword(key, _) => write!(
                 f,
                 "Credentials::KeyThenPassword({}, <masquée>, <masqué>)",
+                key.algorithm().as_str()
+            ),
+            Self::SecurityKey(key) => {
+                write!(f, "Credentials::SecurityKey({})", key.algorithm().as_str())
+            }
+            Self::SecurityKeyThenPassword(key, _) => write!(
+                f,
+                "Credentials::SecurityKeyThenPassword({}, <masqué>)",
                 key.algorithm().as_str()
             ),
             Self::Interactive => f.write_str("Credentials::Interactive"),

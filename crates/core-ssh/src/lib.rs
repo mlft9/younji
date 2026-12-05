@@ -3,6 +3,7 @@
 //! SFTP (opérations, transferts, édition).
 //! Cette crate ne dépend pas de Tauri.
 
+pub mod agent;
 pub mod auth;
 pub mod config;
 pub mod deploy;

@@ -167,6 +167,20 @@ pub enum SshError {
     #[error("fichier distant modifié entre-temps")]
     EditConflict,
 
+    /// Agent OpenSSH injoignable (service arrêté, `SSH_AUTH_SOCK` absent ou relatif).
+    #[error("agent OpenSSH injoignable")]
+    AgentUnavailable,
+    /// L'agent ne détient pas la clé de sécurité de l'identité (clé non ajoutée par `ssh-add`).
+    #[error("clé de sécurité absente de l'agent")]
+    AgentKeyMissing,
+    /// Signature par la clé de sécurité refusée ou non obtenue (clé non touchée à temps,
+    /// retirée, PIN refusé).
+    #[error("signature par la clé de sécurité impossible")]
+    SecurityKeyFailed,
+    /// Clé publique qui n'est pas une clé de sécurité FIDO2 (`sk-*`).
+    #[error("pas une clé de sécurité FIDO2")]
+    NotSecurityKey,
+
     /// Connexion perdue (coupure réseau, keepalive sans réponse, serveur arrêté).
     #[error("connexion perdue")]
     ConnectionLost,
@@ -232,6 +246,10 @@ impl SshError {
             Self::TransferNotFound => "ssh.transfer_not_found",
             Self::EditTooLarge => "ssh.edit_too_large",
             Self::EditConflict => "ssh.edit_conflict",
+            Self::AgentUnavailable => "ssh.agent_unavailable",
+            Self::AgentKeyMissing => "ssh.agent_key_missing",
+            Self::SecurityKeyFailed => "ssh.security_key_failed",
+            Self::NotSecurityKey => "ssh.not_security_key",
             Self::ConnectionLost => "ssh.connection_lost",
             Self::SessionEnded => "ssh.session_ended",
             Self::SessionClosed => "ssh.session_closed",
@@ -290,6 +308,10 @@ impl SshError {
         Self::TransferNotFound,
         Self::EditTooLarge,
         Self::EditConflict,
+        Self::AgentUnavailable,
+        Self::AgentKeyMissing,
+        Self::SecurityKeyFailed,
+        Self::NotSecurityKey,
         Self::ConnectionLost,
         Self::SessionEnded,
         Self::SessionClosed,

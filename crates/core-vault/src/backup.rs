@@ -86,6 +86,7 @@ mod tests {
                 username: "root".into(),
                 password: PasswordChange::Set(secret("mot-de-passe-ssh")),
                 key_id: None,
+                agent_key: None,
             })
             .unwrap();
         data.upsert_host(HostInput {

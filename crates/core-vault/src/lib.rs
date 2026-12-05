@@ -16,8 +16,8 @@ pub mod sysunlock;
 
 pub use error::VaultError;
 pub use model::{
-    AUTO_LOCK_CHOICES, EntryId, Group, Host, HostInput, HostProtocol, Identity, IdentityInput,
-    MergeCounts, NewKey, PasswordChange, RdpResolution, Snippet, SnippetInput, StoredKey,
-    VaultData, VaultSettings, snippet_variables,
+    AGENT_KEY_ALGORITHMS, AUTO_LOCK_CHOICES, EntryId, Group, Host, HostInput, HostProtocol,
+    Identity, IdentityInput, MergeCounts, NewKey, PasswordChange, RdpResolution, Snippet,
+    SnippetInput, StoredKey, VaultData, VaultSettings, check_agent_key, snippet_variables,
 };
 pub use store::{Vault, VaultFileStatus, backup_path, file_status};
