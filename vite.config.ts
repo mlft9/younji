@@ -21,7 +21,8 @@ export default defineConfig({
     strictPort: true,
     // Écoute uniquement en local, sauf si Tauri fournit explicitement un hôte (développement mobile, hors périmètre).
     host: host ?? '127.0.0.1',
-    hmr: host ? { protocol: 'ws', host, port: 1421 } : undefined,
+    // WebSocket du rechargement à chaud (option `server.ws` de Vite 8 ; `server.hmr.*` est déprécié).
+    ws: host ? { protocol: 'ws', host, port: 1421 } : undefined,
     watch: {
       ignored: ['**/src-tauri/**', '**/target/**'],
     },
