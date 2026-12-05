@@ -418,17 +418,18 @@
       "notes": "Notes",
       "protocol": "Protocole",
       "protocolSsh": "SSH (terminal, SFTP)",
-      "protocolRdp": "RDP (bureau Windows, client du système)",
+      "protocolRdp": "RDP (bureau Windows, fenêtre séparée)",
       "rdpSettings": "Réglages RDP",
       "domain": "Domaine",
       "domainPlaceholder": "facultatif, ex. LAB",
       "fullscreen": "Plein écran",
       "width": "Largeur (px)",
       "height": "Hauteur (px)",
-      "rdpNoIdentityHint": "Sans identité, le mot de passe est demandé par mstsc sous Windows ; sous Linux, une identité avec mot de passe est nécessaire."
+      "rdpNoIdentityHint": "Sans identité, le mot de passe est demandé par mstsc sous Windows ; sous Linux, une identité avec mot de passe est nécessaire.",
+      "rdpExternalHint": "La session s'ouvre dans le client Bureau à distance du système (mstsc sous Windows, xfreerdp3 sous Linux), dans une fenêtre séparée. L'affichage dans un onglet de Younji est prévu à l'étape 12."
     },
-    "openRdp": "Ouvrir en RDP",
-    "rdpLaunched": "{{name}} : client RDP lancé. Le mot de passe a été transmis sans passer par la ligne de commande.",
+    "openRdp": "Ouvrir dans le Bureau à distance (fenêtre séparée)",
+    "rdpLaunched": "{{name}} : session ouverte dans le client Bureau à distance du système (fenêtre séparée). Le mot de passe a été transmis sans passer par la ligne de commande.",
     "rdpExistingCredential": "{{name}} : client RDP lancé avec l'identifiant déjà enregistré dans Windows pour ce serveur (Younji ne l'a pas modifié).",
     "rdpBadge": "RDP"
   },

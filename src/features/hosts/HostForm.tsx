@@ -263,6 +263,7 @@ export function HostForm({
         {protocol === 'rdp' && (
           <fieldset className="flex flex-col gap-3 rounded-md border p-3">
             <legend className="px-1 text-sm font-medium">{t('hosts.form.rdpSettings')}</legend>
+            <p className="text-xs text-muted-foreground">{t('hosts.form.rdpExternalHint')}</p>
             <div className="flex flex-col gap-1.5">
               <label htmlFor={field('domain')} className="text-sm font-medium">
                 {t('hosts.form.domain')}
