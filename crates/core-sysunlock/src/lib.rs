@@ -153,7 +153,12 @@ pub fn unlock(vault_path: &Path, protector: &dyn Protector) -> Result<Vault, Sys
         Ok(_) | Err(SysUnlockError::Vault(_)) => return Err(discard(vault_path, protector)),
         Err(error) => return Err(error),
     };
-    let material = protector.respond(&sys.challenge)?;
+    let material = match protector.respond(&sys.challenge) {
+        // Le secret du système a disparu (supprimé du trousseau, PIN Hello retiré) : l'activation
+        // ne servira plus jamais ; on la supprime pour ne pas reproposer le bouton.
+        Err(SysUnlockError::NotEnabled) => return Err(discard(vault_path, protector)),
+        other => other?,
+    };
     match Vault::unlock_with_system_key(vault_path, &sys, &material) {
         Ok(vault) => Ok(vault),
         Err(VaultError::SystemUnlockInvalid) => Err(discard(vault_path, protector)),
@@ -310,6 +315,20 @@ mod tests {
         );
         assert!(!is_enabled(vault.path()));
         assert!(fake.secret.lock().unwrap().is_none());
+    }
+
+    #[test]
+    fn missing_system_secret_disables_the_option() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = vault(dir.path());
+        let fake = Fake::default();
+        enable(&vault, &fake, enroll(&fake).unwrap()).unwrap();
+        *fake.secret.lock().unwrap() = None;
+        assert_eq!(
+            unlock(vault.path(), &fake).err(),
+            Some(SysUnlockError::Vault(VaultError::SystemUnlockInvalid))
+        );
+        assert!(!is_enabled(vault.path()));
     }
 
     #[test]
