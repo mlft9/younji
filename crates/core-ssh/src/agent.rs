@@ -115,6 +115,26 @@ fn agent_socket(value: Option<std::ffi::OsString>) -> Result<std::path::PathBuf,
     }
 }
 
+/// Sous Linux, la socket de l'agent doit appartenir à l'utilisateur qui exécute Younji
+/// (propriétaire de `/proc/self`) : une socket d'un autre compte n'est pas son agent.
+#[cfg(target_os = "linux")]
+fn check_socket_owner(path: &std::path::Path) -> Result<(), SshError> {
+    use std::os::unix::fs::MetadataExt;
+    let owner = |p: &std::path::Path| std::fs::metadata(p).map(|m| m.uid());
+    match (owner(path), owner(std::path::Path::new("/proc/self"))) {
+        (Ok(socket), Ok(me)) if socket == me => Ok(()),
+        _ => {
+            tracing::debug!("socket de l'agent absente ou d'un autre utilisateur");
+            Err(SshError::AgentUnavailable)
+        }
+    }
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
+fn check_socket_owner(_path: &std::path::Path) -> Result<(), SshError> {
+    Ok(())
+}
+
 /// Joint l'agent OpenSSH de l'utilisateur.
 async fn connect() -> Result<Agent, SshError> {
     let unavailable = |error: &dyn std::fmt::Display| {
@@ -124,6 +144,7 @@ async fn connect() -> Result<Agent, SshError> {
     #[cfg(unix)]
     {
         let path = agent_socket(std::env::var_os("SSH_AUTH_SOCK"))?;
+        check_socket_owner(&path)?;
         let client = timeout(AGENT_TIMEOUT, AgentClient::connect_uds(&path))
             .await
             .map_err(|_| SshError::AgentUnavailable)?
@@ -339,6 +360,30 @@ mod tests {
         assert_eq!(listed[0].comment, "macl\u{e9}[31m");
         assert_eq!(listed[0].public_key.split(' ').count(), 2);
         assert_eq!(clean_comment(&"é".repeat(400)).len(), 256);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn agent_socket_must_belong_to_the_user() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("agent.sock");
+        std::fs::write(&own, b"").unwrap();
+        assert_eq!(check_socket_owner(&own), Ok(()));
+        assert_eq!(
+            check_socket_owner(&dir.path().join("absente")),
+            Err(SshError::AgentUnavailable)
+        );
+        // `/` appartient à root : refusé, sauf si les tests tournent eux-mêmes en root.
+        let me = std::fs::metadata("/proc/self").map(|m| {
+            use std::os::unix::fs::MetadataExt;
+            m.uid()
+        });
+        if me.unwrap() != 0 {
+            assert_eq!(
+                check_socket_owner(std::path::Path::new("/")),
+                Err(SshError::AgentUnavailable)
+            );
+        }
     }
 
     #[cfg(unix)]
