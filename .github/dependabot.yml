@@ -42,6 +42,13 @@ updates:
       # < 6.1). À lever quand typescript-eslint l'acceptera.
       - dependency-name: typescript
         versions: ['>= 7.0.0']
+      # Tauri : les paquets npm et la crate Rust doivent rester sur la même version mineure,
+      # sinon la CLI refuse `tauri dev` et `tauri build` (test tests/deps/tauri-versions.test.ts).
+      # Les montées mineures se font à la main, crate et npm ensemble ; les correctifs passent.
+      - dependency-name: '@tauri-apps/api'
+        update-types: ['version-update:semver-minor']
+      - dependency-name: '@tauri-apps/cli'
+        update-types: ['version-update:semver-minor']
 
   - package-ecosystem: github-actions
     directory: /
