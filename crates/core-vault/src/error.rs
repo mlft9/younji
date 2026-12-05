@@ -98,6 +98,16 @@ pub enum VaultError {
     /// Données de clés d'hôte trop volumineuses.
     #[error("clés d'hôte trop volumineuses")]
     KnownHostsTooLarge,
+    /// Déverrouillage par le système impossible : secret du système faux ou absent, fichier
+    /// altéré, ou mot de passe maître changé depuis l'activation.
+    #[error("déverrouillage par le système invalide")]
+    SystemUnlockInvalid,
+    /// Clé FIDO2 de l'identité invalide (clé publique `sk-*` attendue).
+    #[error("clé de sécurité invalide")]
+    InvalidAgentKey,
+    /// Une identité ne peut pas avoir à la fois une clé du coffre et une clé FIDO2.
+    #[error("identité avec deux clés")]
+    IdentityKeyConflict,
 }
 
 impl VaultError {
@@ -133,6 +143,9 @@ impl VaultError {
             Self::IdentityInUse => "vault.identity_in_use",
             Self::KnownHostsTooLarge => "vault.known_hosts_too_large",
             Self::InvalidSnippet => "vault.invalid_snippet",
+            Self::SystemUnlockInvalid => "vault.system_unlock_invalid",
+            Self::InvalidAgentKey => "vault.invalid_agent_key",
+            Self::IdentityKeyConflict => "vault.identity_key_conflict",
         }
     }
 
@@ -167,6 +180,9 @@ impl VaultError {
         Self::IdentityInUse,
         Self::KnownHostsTooLarge,
         Self::InvalidSnippet,
+        Self::SystemUnlockInvalid,
+        Self::InvalidAgentKey,
+        Self::IdentityKeyConflict,
     ];
 }
 

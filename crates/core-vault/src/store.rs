@@ -18,6 +18,7 @@ use crate::format::{
     WRAPPED_DEK_LEN,
 };
 use crate::model::VaultData;
+use crate::sysunlock::{self, SystemMethod, SystemUnlockFile};
 use crate::{VaultError, policy};
 
 /// État du fichier du coffre.
@@ -129,13 +130,62 @@ impl Vault {
         let file = EncryptedVault::read(&path)?;
         let kek = crypto::derive_kek(password, &file.header)?;
         let dek = crypto::unwrap_key(&kek, &file.dek_nonce, &file.header_bytes, &file.wrapped_dek)?;
+        let vault = Self::open_with_dek(path, file, dek)?;
+        tracing::info!("coffre déverrouillé");
+        Ok(vault)
+    }
+
+    /// Déverrouille le coffre avec la clé du système (VLT-05, ADR-042) : `material` est le
+    /// secret rendu par le système (signature Windows Hello, secret du trousseau) pour le défi
+    /// du fichier `sys`. Aucune dérivation Argon2id : rapide.
+    pub fn unlock_with_system_key(
+        path: impl Into<PathBuf>,
+        sys: &SystemUnlockFile,
+        material: &[u8],
+    ) -> Result<Self, VaultError> {
+        let path = path.into();
+        let file = EncryptedVault::read(&path)?;
+        let dek = sysunlock::open_dek(sys, &file.header_bytes, material)?;
+        // La DEK vient d'un fichier authentifié par la clé système : si elle n'ouvre pas les
+        // données, le coffre a changé (restauration d'une copie…) ; même code que ci-dessus.
+        let vault =
+            Self::open_with_dek(path, file, dek).map_err(|_| VaultError::SystemUnlockInvalid)?;
+        tracing::info!("coffre déverrouillé par le système");
+        Ok(vault)
+    }
+
+    /// Chiffre la DEK de ce coffre avec la clé du système (activation du déverrouillage par le
+    /// système). `challenge` vient de [`SystemUnlockFile::new_challenge`] et `material` est la
+    /// réponse du système à ce défi.
+    pub fn seal_dek_for_system(
+        &self,
+        method: SystemMethod,
+        challenge: [u8; sysunlock::CHALLENGE_LEN],
+        material: &[u8],
+    ) -> Result<SystemUnlockFile, VaultError> {
+        sysunlock::seal_dek(&self.dek, &self.header_bytes, method, challenge, material)
+    }
+
+    /// Vérifie le mot de passe maître sans rien modifier (Argon2id : à appeler hors de
+    /// l'exécuteur async). Sert à confirmer une opération sensible.
+    pub fn verify_password(&self, password: &SecretString) -> Result<(), VaultError> {
+        policy::check_unlock_password(password)?;
+        let kek = crypto::derive_kek(password, &self.header)?;
+        crypto::unwrap_key(&kek, &self.dek_nonce, &self.header_bytes, &self.wrapped_dek)?;
+        Ok(())
+    }
+
+    fn open_with_dek(
+        path: PathBuf,
+        file: EncryptedVault,
+        dek: SecretKey,
+    ) -> Result<Self, VaultError> {
         let plaintext = crypto::open(&dek, &file.data_nonce, &file.header_bytes, file.ciphertext)?;
         // Les données sont authentifiées : un JSON illisible ne peut venir que d'un fichier
         // fabriqué avec la bonne clé, ou d'un bogue. Même code, pour ne rien distinguer.
         let data: VaultData =
             serde_json::from_slice(&plaintext).map_err(|_| VaultError::WrongPasswordOrCorrupted)?;
         data.check_loaded()?;
-        tracing::info!("coffre déverrouillé");
         Ok(Self {
             path,
             header_bytes: file.header_bytes,
@@ -463,6 +513,48 @@ mod tests {
             crate::backup::read_backup(&vault_bytes, &secret(PASSWORD)).unwrap_err(),
             VaultError::InvalidFile
         );
+    }
+
+    #[test]
+    fn system_key_unlocks_until_the_password_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, mut vault) = create(dir.path());
+        let material = [42u8; 64];
+        let challenge = SystemUnlockFile::new_challenge().unwrap();
+        let sys = vault
+            .seal_dek_for_system(SystemMethod::SecretService, challenge, &material)
+            .unwrap();
+        // Les sauvegardes ordinaires gardent la DEK : le fichier système reste valable.
+        vault.save().unwrap();
+        let opened = Vault::unlock_with_system_key(&path, &sys, &material).unwrap();
+        assert_eq!(opened.data().hosts().len(), 1);
+        assert_eq!(
+            Vault::unlock_with_system_key(&path, &sys, &[1u8; 64]).unwrap_err(),
+            VaultError::SystemUnlockInvalid
+        );
+        // Nouveau mot de passe : nouveau sel et nouvelle DEK, l'ancien fichier ne sert plus.
+        vault
+            .change_password(&secret(PASSWORD), &secret(OTHER))
+            .unwrap();
+        assert_eq!(
+            Vault::unlock_with_system_key(&path, &sys, &material).unwrap_err(),
+            VaultError::SystemUnlockInvalid
+        );
+        // Le mot de passe maître reste toujours utilisable.
+        Vault::unlock(&path, &secret(OTHER)).unwrap();
+    }
+
+    #[test]
+    fn verify_password_checks_without_changing_anything() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, vault) = create(dir.path());
+        let before = std::fs::read(&path).unwrap();
+        vault.verify_password(&secret(PASSWORD)).unwrap();
+        assert_eq!(
+            vault.verify_password(&secret(OTHER)).unwrap_err(),
+            VaultError::WrongPasswordOrCorrupted
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), before);
     }
 
     #[test]
