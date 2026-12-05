@@ -6383,6 +6383,7 @@ dependencies = [
  "core-import",
  "core-rdp",
  "core-ssh",
+ "core-sysunlock",
  "core-term",
  "core-vault",
  "open",
@@ -6400,6 +6401,7 @@ dependencies = [
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "zeroize",
 ]
 
 [[package]]

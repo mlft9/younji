@@ -40,6 +40,7 @@ import type {
   SftpId,
   UploadSource,
   VaultEvent,
+  SystemUnlockStatus,
   VaultSnapshot,
   VaultStatus,
 } from './types';
@@ -266,6 +267,26 @@ export function vaultCreate(password: string): Promise<void> {
 /** Déverrouille le coffre. */
 export function vaultUnlock(password: string): Promise<void> {
   return call<undefined>('vault_unlock', { password });
+}
+
+/** État du déverrouillage par le système (Windows Hello, trousseau). */
+export function vaultSystemUnlockStatus(): Promise<SystemUnlockStatus> {
+  return call<SystemUnlockStatus>('vault_system_unlock_status');
+}
+
+/** Déverrouille le coffre par le système (geste demandé par le système, jamais automatique). */
+export function vaultUnlockSystem(): Promise<void> {
+  return call<undefined>('vault_unlock_system');
+}
+
+/** Active le déverrouillage par le système (mot de passe maître exigé, transmis une fois). */
+export function vaultSystemUnlockEnable(password: string): Promise<void> {
+  return call<undefined>('vault_system_unlock_enable', { password });
+}
+
+/** Désactive le déverrouillage par le système (DEK protégée et secret du système effacés). */
+export function vaultSystemUnlockDisable(): Promise<void> {
+  return call<undefined>('vault_system_unlock_disable');
 }
 
 /** Verrouille le coffre ; le cœur ferme aussi toutes les sessions. */

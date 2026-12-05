@@ -88,13 +88,49 @@ pub fn is_enabled(vault_path: &Path) -> bool {
     sys_path(vault_path).is_file()
 }
 
-/// Active le déverrouillage par le système : nouveau secret du système, DEK chiffrée par la clé
-/// système, fichier écrit de façon atomique (0600 sous Linux). Remplace une activation
-/// précédente.
-pub fn enable(vault: &Vault, protector: &dyn Protector) -> Result<(), SysUnlockError> {
+/// Secret du système créé, en attente d'être lié à la DEK (voir [`enable`]).
+pub struct Enrollment {
+    method: SystemMethod,
+    challenge: [u8; 32],
+    material: Material,
+}
+
+impl std::fmt::Debug for Enrollment {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Enrollment")
+            .field("method", &self.method)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Première moitié de l'activation : crée (ou remplace) le secret du système et obtient sa
+/// réponse à un défi neuf. Bloquant, peut demander un geste de l'utilisateur : à appeler
+/// **sans** tenir le verrou du coffre.
+pub fn enroll(protector: &dyn Protector) -> Result<Enrollment, SysUnlockError> {
     let challenge = SystemUnlockFile::new_challenge()?;
     let material = protector.enroll(&challenge)?;
-    let sys = vault.seal_dek_for_system(protector.method(), challenge, &material)?;
+    Ok(Enrollment {
+        method: protector.method(),
+        challenge,
+        material,
+    })
+}
+
+/// Seconde moitié de l'activation : DEK chiffrée par la clé système, fichier écrit de façon
+/// atomique (0600 sous Linux). Remplace une activation précédente.
+pub fn enable(
+    vault: &Vault,
+    protector: &dyn Protector,
+    enrollment: Enrollment,
+) -> Result<(), SysUnlockError> {
+    if enrollment.method != protector.method() {
+        return Err(SysUnlockError::Failed);
+    }
+    let sys = vault.seal_dek_for_system(
+        enrollment.method,
+        enrollment.challenge,
+        &enrollment.material,
+    )?;
     let bytes = protector.seal_file(&sys.encode())?;
     file::write_atomic(&sys_path(vault.path()), &bytes)?;
     tracing::info!("déverrouillage par le système activé");
@@ -230,7 +266,7 @@ mod tests {
             Some("sysunlock.not_enabled")
         );
 
-        enable(&vault, &fake).unwrap();
+        enable(&vault, &fake, enroll(&fake).unwrap()).unwrap();
         assert!(is_enabled(&path));
         assert_eq!(sys_path(&path), dir.path().join("vault.younji.sys"));
         unlock(&path, &fake).unwrap();
@@ -247,7 +283,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let vault = vault(dir.path());
         let mut fake = Fake::default();
-        enable(&vault, &fake).unwrap();
+        enable(&vault, &fake, enroll(&fake).unwrap()).unwrap();
         fake.cancel = true;
         assert_eq!(
             unlock(vault.path(), &fake).err(),
@@ -261,7 +297,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut vault = vault(dir.path());
         let fake = Fake::default();
-        enable(&vault, &fake).unwrap();
+        enable(&vault, &fake, enroll(&fake).unwrap()).unwrap();
         vault
             .change_password(
                 &SecretString::from(PASSWORD),
@@ -281,7 +317,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let vault = vault(dir.path());
         let fake = Fake::default();
-        enable(&vault, &fake).unwrap();
+        enable(&vault, &fake, enroll(&fake).unwrap()).unwrap();
         *fake.secret.lock().unwrap() = Some([0xAA; 32]);
         assert_eq!(
             unlock(vault.path(), &fake).err(),
@@ -289,7 +325,7 @@ mod tests {
         );
         assert!(!is_enabled(vault.path()));
 
-        enable(&vault, &fake).unwrap();
+        enable(&vault, &fake, enroll(&fake).unwrap()).unwrap();
         let path = sys_path(vault.path());
         let mut bytes = std::fs::read(&path).unwrap();
         bytes[0] ^= 0xFF;
@@ -306,7 +342,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let vault = vault(dir.path());
         let fake = Fake::default();
-        enable(&vault, &fake).unwrap();
+        enable(&vault, &fake, enroll(&fake).unwrap()).unwrap();
         let bytes = std::fs::read(sys_path(vault.path())).unwrap();
         let secret = fake.secret.lock().unwrap().unwrap();
         assert!(!bytes.windows(32).any(|w| w == secret));

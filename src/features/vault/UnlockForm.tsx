@@ -1,12 +1,12 @@
-import { LoaderCircle, LockKeyhole, LockOpen } from 'lucide-react';
-import { type SyntheticEvent, useId, useState } from 'react';
+import { Fingerprint, LoaderCircle, LockKeyhole, LockOpen } from 'lucide-react';
+import { type SyntheticEvent, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ErrorMessage } from '@/features/connect/ErrorMessage';
-import { toAppError, vaultUnlock } from '@/lib/ipc';
-import type { LockReason } from '@/lib/types';
+import { toAppError, vaultSystemUnlockStatus, vaultUnlock, vaultUnlockSystem } from '@/lib/ipc';
+import type { LockReason, SystemUnlockMethod } from '@/lib/types';
 
 interface UnlockFormProps {
   /** Cause du verrouillage précédent, expliquée à l'utilisateur. */
@@ -18,6 +18,10 @@ interface UnlockFormProps {
  * Déverrouillage du coffre. Un échec affiche toujours le même message, sans indiquer si le
  * mot de passe est faux ou le fichier abîmé. Le délai après plusieurs échecs est imposé par
  * le cœur : ici, on se contente d'afficher l'attente.
+ *
+ * Si le déverrouillage par le système est activé (VLT-05), un bouton le propose. Il n'est
+ * jamais déclenché automatiquement : le geste Windows Hello ou l'accès au trousseau suit
+ * toujours un clic de l'utilisateur.
  */
 export function UnlockForm({ reason, onUnlocked }: UnlockFormProps) {
   const { t } = useTranslation();
@@ -25,6 +29,39 @@ export function UnlockForm({ reason, onUnlocked }: UnlockFormProps) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [systemMethod, setSystemMethod] = useState<SystemUnlockMethod | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    vaultSystemUnlockStatus()
+      .then((status) => {
+        if (!cancelled) setSystemMethod(status.enabled ? status.method : null);
+      })
+      .catch(() => {
+        // Hors de Tauri ou état illisible : seul le mot de passe est proposé.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function unlockWithSystem() {
+    setError(null);
+    setBusy(true);
+    try {
+      await vaultUnlockSystem();
+      onUnlocked();
+    } catch (failure) {
+      const code = toAppError(failure).code;
+      setError(code);
+      // Activation périmée ou supprimée par le cœur : le bouton disparaît.
+      if (code === 'vault.system_unlock_invalid' || code === 'sysunlock.not_enabled') {
+        setSystemMethod(null);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(event: SyntheticEvent) {
     event.preventDefault();
@@ -83,6 +120,17 @@ export function UnlockForm({ reason, onUnlocked }: UnlockFormProps) {
         )}
         {busy ? t('vault.unlock.unlocking') : t('vault.unlock.submit')}
       </Button>
+      {systemMethod && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void unlockWithSystem()}
+        >
+          <Fingerprint aria-hidden="true" />
+          {t(`vault.unlock.system.${systemMethod}`)}
+        </Button>
+      )}
     </form>
   );
 }

@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::error::AppError;
 use crate::state::SessionManager;
-use crate::vault_state::{LockReason, VaultEventDto, VaultState, VaultStatus};
+use crate::vault_state::{LockReason, SystemUnlockStatus, VaultEventDto, VaultState, VaultStatus};
 
 /// Verrouille le coffre et ferme toutes les sessions SSH (ADR-026) : un poste laissé sans
 /// surveillance ne doit exposer ni les secrets du coffre ni un shell ouvert.
@@ -92,4 +92,34 @@ pub async fn vault_set_auto_lock(
         .await?;
     state.touch();
     Ok(())
+}
+
+/// État du déverrouillage par le système (VLT-05) : mécanisme disponible et option activée.
+#[tauri::command]
+pub fn vault_system_unlock_status(state: State<'_, VaultState>) -> SystemUnlockStatus {
+    state.system_unlock_status()
+}
+
+/// Déverrouille le coffre par le système (Windows Hello, trousseau). Toujours à l'initiative
+/// de l'utilisateur ; le mot de passe maître reste utilisable.
+#[tauri::command]
+pub async fn vault_unlock_system(state: State<'_, VaultState>) -> Result<(), AppError> {
+    state.unlock_system().await
+}
+
+/// Active le déverrouillage par le système : le mot de passe maître est exigé.
+#[tauri::command]
+pub async fn vault_system_unlock_enable(
+    password: SecretString,
+    state: State<'_, VaultState>,
+) -> Result<(), AppError> {
+    state.enable_system_unlock(password).await?;
+    state.touch();
+    Ok(())
+}
+
+/// Désactive le déverrouillage par le système (efface la DEK protégée et le secret du système).
+#[tauri::command]
+pub async fn vault_system_unlock_disable(state: State<'_, VaultState>) -> Result<(), AppError> {
+    state.disable_system_unlock().await
 }

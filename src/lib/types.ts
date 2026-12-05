@@ -153,6 +153,17 @@ export interface BackupImportResult {
 /** État du coffre (`vault_status`). */
 export type VaultStatus = 'missing' | 'locked' | 'unlocked';
 
+/** Mécanisme de déverrouillage par le système (VLT-05). */
+export type SystemUnlockMethod = 'windowsHello' | 'secretService';
+
+/** État du déverrouillage par le système (aucune donnée sensible). */
+export interface SystemUnlockStatus {
+  /** Mécanisme de la plateforme, ou `null` s'il n'y en a pas. */
+  method: SystemUnlockMethod | null;
+  /** Option activée pour ce coffre. */
+  enabled: boolean;
+}
+
 /** Cause d'un verrouillage. */
 export type LockReason = 'manual' | 'idle' | 'reload';
 
