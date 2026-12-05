@@ -509,6 +509,9 @@ export class TerminalSession {
       case 'authenticating':
         this.update({ status: 'authenticating', pendingHostKey: null, pendingPrompt: null });
         break;
+      case 'securityKeyTouch':
+        this.update({ status: 'securityKey' });
+        break;
       case 'authPrompt':
         this.update({
           status: 'authPrompt',

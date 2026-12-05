@@ -43,7 +43,17 @@ function host(partial: Partial<HostEntry>): HostEntry {
 const SNAPSHOT: VaultSnapshot = {
   ...EMPTY_SNAPSHOT,
   groups: [{ id: 'g-lab', name: 'Lab' }],
-  identities: [{ id: 'i-1', name: 'Admin', username: 'admin', hasPassword: true, keyId: null }],
+  identities: [
+    {
+      id: 'i-1',
+      name: 'Admin',
+      username: 'admin',
+      hasPassword: true,
+      keyId: null,
+      agentKey: null,
+      agentKeyFingerprint: null,
+    },
+  ],
   hosts: [
     host({ id: 'h-web', name: 'Web', address: 'web.lab', groupId: 'g-lab', tags: ['prod'] }),
     host({ id: 'h-db', name: 'Base de données', address: '10.0.0.5', port: 2222 }),

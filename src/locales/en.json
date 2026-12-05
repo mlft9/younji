@@ -120,7 +120,8 @@
     "closeTab": "Close tab",
     "hostFailedTitle": "Cannot connect to {{host}}",
     "retry": "Retry",
-    "closePane": "Close pane"
+    "closePane": "Close pane",
+    "securityKeyTouch": "Touch your security key to sign in…"
   },
   "hostKey": {
     "presented": "Key presented by the server",
@@ -276,7 +277,11 @@
       "transfer_not_found": "This transfer has finished.",
       "edit_too_large": "File too large to edit (16 MiB at most).",
       "edit_conflict": "The file was modified on the server since it was opened: save not uploaded.",
-      "local_root_forbidden": "This folder cannot be chosen: pick a specific subfolder (not a drive root, nor your whole home folder, nor ~/.ssh or Younji’s data)."
+      "local_root_forbidden": "This folder cannot be chosen: pick a specific subfolder (not a drive root, nor your whole home folder, nor ~/.ssh or Younji’s data).",
+      "agent_unavailable": "OpenSSH agent unreachable. On Windows, start the \"OpenSSH Authentication Agent\" service; on Linux, check that ssh-agent is running (SSH_AUTH_SOCK).",
+      "agent_key_missing": "This identity's security key is not in the OpenSSH agent. Add it with \"ssh-add\" (and plug the key in).",
+      "security_key_failed": "Signing with the security key failed: key not touched in time, removed, or PIN refused.",
+      "not_security_key": "This is not a FIDO2 security key (sk-ssh-ed25519 or sk-ecdsa)."
     },
     "connect": {
       "missing_fields": "Enter the host and the user.",
@@ -550,7 +555,16 @@
     "edit": "Edit {{name}}",
     "delete": "Delete {{name}}",
     "deleteTitle": "Delete the identity?",
-    "deleteMessage": "The identity “{{name}}” and its password will be erased from the vault."
+    "deleteMessage": "The identity “{{name}}” and its password will be erased from the vault.",
+    "securityKey": {
+      "title": "FIDO2 security key (YubiKey…)",
+      "hint": "Used through the OpenSSH agent, which asks you to touch the key on every connection. Create it with \"ssh-keygen -t ed25519-sk\", then add it to the agent with \"ssh-add\". Replaces the vault key.",
+      "choose": "Choose from the OpenSSH agent",
+      "remove": "Remove",
+      "list": "Security keys in the agent",
+      "none": "No security key in the agent. Add it with \"ssh-add\", then try again."
+    },
+    "withSecurityKey": "FIDO2 security key"
   },
   "knownHosts": {
     "title": "Known host keys",

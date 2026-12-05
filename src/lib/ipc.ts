@@ -3,6 +3,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 
 import type {
+  AgentKeyEntry,
   AppError,
   BackupImportResult,
   BackupMode,
@@ -355,6 +356,11 @@ export function snippetDelete(id: EntryId): Promise<void> {
 /** Crée ou modifie une identité (le mot de passe éventuel n'est transmis qu'ici). */
 export function identitySave(request: IdentityRequest): Promise<EntryId> {
   return call<EntryId>('identity_save', { request });
+}
+
+/** Clés de sécurité FIDO2 (`sk-*`) de l'agent OpenSSH ; les autres clés ne sont jamais listées. */
+export function sshAgentSkKeys(): Promise<AgentKeyEntry[]> {
+  return call<AgentKeyEntry[]>('ssh_agent_sk_keys');
 }
 
 /** Supprime une identité. */

@@ -120,7 +120,8 @@
     "closeTab": "Fermer l'onglet",
     "hostFailedTitle": "Connexion à {{host}} impossible",
     "retry": "Réessayer",
-    "closePane": "Fermer le panneau"
+    "closePane": "Fermer le panneau",
+    "securityKeyTouch": "Touchez votre clé de sécurité pour vous connecter…"
   },
   "hostKey": {
     "presented": "Clé présentée par le serveur",
@@ -276,7 +277,11 @@
       "transfer_not_found": "Ce transfert est terminé.",
       "edit_too_large": "Fichier trop volumineux pour l'édition (16 Mio au plus).",
       "edit_conflict": "Le fichier a été modifié sur le serveur depuis son ouverture : enregistrement non envoyé.",
-      "local_root_forbidden": "Ce dossier ne peut pas être choisi : prenez un sous-dossier précis (pas la racine d’un disque, ni le dossier personnel entier, ni ~/.ssh ou les données de Younji)."
+      "local_root_forbidden": "Ce dossier ne peut pas être choisi : prenez un sous-dossier précis (pas la racine d’un disque, ni le dossier personnel entier, ni ~/.ssh ou les données de Younji).",
+      "agent_unavailable": "Agent OpenSSH injoignable. Sous Windows, démarrez le service « OpenSSH Authentication Agent » ; sous Linux, vérifiez que ssh-agent tourne (SSH_AUTH_SOCK).",
+      "agent_key_missing": "La clé de sécurité de cette identité n'est pas dans l'agent OpenSSH. Ajoutez-la avec « ssh-add » (et branchez la clé).",
+      "security_key_failed": "Signature par la clé de sécurité impossible : clé non touchée à temps, retirée ou PIN refusé.",
+      "not_security_key": "Ce n'est pas une clé de sécurité FIDO2 (sk-ssh-ed25519 ou sk-ecdsa)."
     },
     "connect": {
       "missing_fields": "Renseignez l'hôte et l'utilisateur.",
@@ -550,7 +555,16 @@
     "edit": "Modifier {{name}}",
     "delete": "Supprimer {{name}}",
     "deleteTitle": "Supprimer l'identité ?",
-    "deleteMessage": "L'identité « {{name}} » et son mot de passe seront effacés du coffre."
+    "deleteMessage": "L'identité « {{name}} » et son mot de passe seront effacés du coffre.",
+    "securityKey": {
+      "title": "Clé de sécurité FIDO2 (YubiKey…)",
+      "hint": "Utilisée par l'agent OpenSSH, qui vous demande de toucher la clé à chaque connexion. Créez-la avec « ssh-keygen -t ed25519-sk », puis ajoutez-la à l'agent avec « ssh-add ». Remplace la clé du coffre.",
+      "choose": "Choisir dans l'agent OpenSSH",
+      "remove": "Retirer",
+      "list": "Clés de sécurité de l'agent",
+      "none": "Aucune clé de sécurité dans l'agent. Ajoutez-la avec « ssh-add », puis réessayez."
+    },
+    "withSecurityKey": "clé de sécurité FIDO2"
   },
   "knownHosts": {
     "title": "Clés d'hôte connues",

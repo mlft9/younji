@@ -212,6 +212,7 @@ export function KeysView() {
               const key = snapshot.keys.find((k) => k.id === identity.keyId);
               const methods = [
                 key ? t('identities.withKey', { name: key.name }) : null,
+                identity.agentKey ? t('identities.withSecurityKey') : null,
                 identity.hasPassword ? t('identities.withPassword') : null,
               ].filter(Boolean);
               return (

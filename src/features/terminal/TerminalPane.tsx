@@ -1,4 +1,4 @@
-import { LoaderCircle, RotateCw, X } from 'lucide-react';
+import { KeyRound, LoaderCircle, RotateCw, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui/button';
@@ -164,6 +164,16 @@ export function TerminalPane({ tab, active, focused, split }: TerminalPaneProps)
               {tab.status === 'connecting'
                 ? t('session.connecting', { host: target.host })
                 : t('session.authenticating')}
+            </div>
+          )}
+
+          {tab.status === 'securityKey' && (
+            <div
+              role="status"
+              className="absolute top-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border border-amber-500 bg-background px-4 py-2 text-sm shadow-md"
+            >
+              <KeyRound aria-hidden="true" className="size-4 animate-pulse" />
+              {t('session.securityKeyTouch')}
             </div>
           )}
 

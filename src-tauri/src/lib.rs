@@ -173,6 +173,7 @@ pub fn run() {
             commands::vault::vault_unlock_system,
             commands::vault::vault_system_unlock_enable,
             commands::vault::vault_system_unlock_disable,
+            commands::ssh::ssh_agent_sk_keys,
             commands::book::vault_snapshot,
             commands::book::host_save,
             commands::book::host_delete,

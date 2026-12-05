@@ -51,6 +51,7 @@ fn main() {
             "vault_system_unlock_enable",
             "vault_system_unlock_disable",
             "vault_unlock_system",
+            "ssh_agent_sk_keys",
             "host_save",
             "host_delete",
             "group_save",

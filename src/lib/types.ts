@@ -72,6 +72,7 @@ export type SessionEvent =
       hostPattern: string;
     }
   | { type: 'authenticating' }
+  | { type: 'securityKeyTouch' }
   | ({ type: 'authPrompt' } & AuthPromptInfo)
   | { type: 'keyDeployed'; added: boolean }
   | { type: 'connected' }
@@ -217,6 +218,18 @@ export interface IdentityEntry {
   username: string;
   hasPassword: boolean;
   keyId: EntryId | null;
+  /** Clé de sécurité FIDO2 (clé publique `sk-*`, non secrète), utilisée via l'agent OpenSSH. */
+  agentKey: string | null;
+  /** Empreinte `SHA256:…` de la clé FIDO2. */
+  agentKeyFingerprint: string | null;
+}
+
+/** Clé de sécurité FIDO2 détenue par l'agent OpenSSH (données publiques). */
+export interface AgentKeyEntry {
+  algorithm: string;
+  fingerprint: string;
+  publicKey: string;
+  comment: string;
 }
 
 /** Clé importée : partie publique uniquement. */
@@ -270,6 +283,8 @@ export interface IdentityRequest {
   username: string;
   password: PasswordRequest;
   keyId: EntryId | null;
+  /** Clé de sécurité FIDO2 choisie dans l'agent (exclusive avec `keyId`). */
+  agentKey: string | null;
 }
 
 /** Import d'une clé choisie par `ssh_pick_key_file`. */
