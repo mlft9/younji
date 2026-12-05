@@ -455,6 +455,10 @@ impl VaultState {
         current: SecretString,
         new: SecretString,
     ) -> Result<(), AppError> {
+        // Ordre des verrous : `system_op` puis `attempts`, comme partout. Tenir `system_op`
+        // tout du long empêche un déverrouillage par le système d'installer, pendant le
+        // changement, un coffre lu avec l'ancien mot de passe.
+        let _op = self.system_op.lock().await;
         let mut failures = self.attempts.lock().await;
         let delay = unlock_delay(*failures);
         if !delay.is_zero() {
@@ -478,13 +482,10 @@ impl VaultState {
             }
             Ok(()) => {
                 *failures = 0;
-                // Ordre des verrous : `system_op` puis `attempts` partout ailleurs ; on relâche
-                // donc `attempts` avant de prendre `system_op`.
                 drop(failures);
                 // Nouvelle DEK : l'ancienne activation est inutilisable ; on l'efface (fichier
                 // et secret du système) plutôt que de la laisser traîner.
                 if let Ok(protector) = self.protector() {
-                    let _op = self.system_op.lock().await;
                     let path = self.path.clone();
                     let removed = tauri::async_runtime::spawn_blocking(move || {
                         core_sysunlock::disable(&path, protector.as_ref())
