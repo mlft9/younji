@@ -427,17 +427,18 @@
       "notes": "Notes",
       "protocol": "Protocol",
       "protocolSsh": "SSH (terminal, SFTP)",
-      "protocolRdp": "RDP (Windows desktop, system client)",
+      "protocolRdp": "RDP (Windows desktop, separate window)",
       "rdpSettings": "RDP settings",
       "domain": "Domain",
       "domainPlaceholder": "optional, e.g. LAB",
       "fullscreen": "Full screen",
       "width": "Width (px)",
       "height": "Height (px)",
-      "rdpNoIdentityHint": "Without an identity, mstsc asks for the password on Windows; on Linux, an identity with a password is required."
+      "rdpNoIdentityHint": "Without an identity, mstsc asks for the password on Windows; on Linux, an identity with a password is required.",
+      "rdpExternalHint": "The session opens in the system Remote Desktop client (mstsc on Windows, xfreerdp3 on Linux), in a separate window. Display in a Younji tab is planned for step 12."
     },
-    "openRdp": "Open over RDP",
-    "rdpLaunched": "{{name}}: RDP client started. The password was passed without using the command line.",
+    "openRdp": "Open in Remote Desktop (separate window)",
+    "rdpLaunched": "{{name}}: session opened in the system Remote Desktop client (separate window). The password was passed without using the command line.",
     "rdpExistingCredential": "{{name}}: RDP client started with the credential already saved in Windows for this server (Younji did not change it).",
     "rdpBadge": "RDP"
   },
