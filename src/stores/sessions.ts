@@ -23,6 +23,7 @@ export const MAX_TAB_TITLE = 64;
  * - `connecting` / `authenticating` : connexion en cours ;
  * - `hostKey` : clé d'hôte inconnue, en attente de la décision de l'utilisateur ;
  * - `authPrompt` : le serveur pose des questions (2FA), en attente des réponses ;
+ * - `securityKey` : l'agent OpenSSH attend le toucher de la clé de sécurité FIDO2 ;
  * - `blocked` : clé d'hôte modifiée, connexion refusée sans contournement ;
  * - `connected` : terminal utilisable ;
  * - `disconnected` : session terminée après avoir été établie.
@@ -33,6 +34,7 @@ export type TabStatus =
   | 'hostKey'
   | 'authenticating'
   | 'authPrompt'
+  | 'securityKey'
   | 'blocked'
   | 'connected'
   | 'disconnected';

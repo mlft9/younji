@@ -17,6 +17,8 @@ vi.mock('@/lib/ipc', async (importOriginal) => {
     ...actual,
     vaultCreate: vi.fn(),
     vaultUnlock: vi.fn(),
+    vaultUnlockSystem: vi.fn(),
+    vaultSystemUnlockStatus: vi.fn().mockResolvedValue({ method: null, enabled: false }),
     vaultStatus: vi.fn(),
     vaultSnapshot: vi.fn(),
     vaultWatch: vi.fn().mockResolvedValue(undefined),
@@ -129,6 +131,43 @@ describe('déverrouillage', () => {
     await user.type(passwordField(), STRONG);
     await user.click(screen.getByRole('button', { name: 'Déverrouiller' }));
     expect(onUnlocked).toHaveBeenCalled();
+  });
+
+  it('propose Windows Hello seulement si l’option est activée, sans le lancer seul', async () => {
+    const user = userEvent.setup();
+    const onUnlocked = vi.fn();
+    vi.mocked(ipc.vaultSystemUnlockStatus).mockResolvedValueOnce({
+      method: 'windowsHello',
+      enabled: true,
+    });
+    vi.mocked(ipc.vaultUnlockSystem).mockRejectedValueOnce({ code: 'sysunlock.cancelled' });
+    render(<UnlockForm reason={null} onUnlocked={onUnlocked} />);
+    const button = await screen.findByRole('button', { name: 'Déverrouiller avec Windows Hello' });
+    expect(ipc.vaultUnlockSystem).not.toHaveBeenCalled();
+    await user.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Opération annulée.');
+    expect(onUnlocked).not.toHaveBeenCalled();
+
+    vi.mocked(ipc.vaultUnlockSystem).mockResolvedValueOnce(undefined);
+    await user.click(button);
+    expect(onUnlocked).toHaveBeenCalled();
+  });
+
+  it('retire le bouton quand l’activation est périmée', async () => {
+    const user = userEvent.setup();
+    vi.mocked(ipc.vaultSystemUnlockStatus).mockResolvedValueOnce({
+      method: 'secretService',
+      enabled: true,
+    });
+    vi.mocked(ipc.vaultUnlockSystem).mockRejectedValueOnce({
+      code: 'vault.system_unlock_invalid',
+    });
+    render(<UnlockForm reason={null} onUnlocked={vi.fn()} />);
+    await user.click(
+      await screen.findByRole('button', { name: 'Déverrouiller avec le trousseau du système' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(/n'est plus valable/);
+    expect(screen.queryByRole('button', { name: /trousseau/ })).not.toBeInTheDocument();
   });
 
   it('explique un verrouillage automatique', () => {

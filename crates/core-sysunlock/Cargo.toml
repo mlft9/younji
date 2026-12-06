@@ -1,0 +1,46 @@
+[package]
+name = "core-sysunlock"
+description = "Déverrouillage du coffre de Younji par le système : Windows Hello + DPAPI, Secret Service (sans dépendance à Tauri)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+core-vault = { version = "0.1.0", path = "../core-vault" }
+tempfile = "3"
+thiserror.workspace = true
+tracing.workspace = true
+zeroize = "1.9"
+
+# Windows Hello (WinRT `KeyCredentialManager`, `CryptographicBuffer`) : MIT OR Apache-2.0, déjà
+# dans l'arbre via Tauri. DPAPI et mise au premier plan de la fenêtre Windows Hello : windows-sys,
+# déjà utilisé par core-rdp.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_UI_WindowsAndMessaging"] }
+
+# Secret Service (GNOME Keyring, KWallet) par l'écosystème `keyring` v4 : MIT OR Apache-2.0.
+# `crypto-rust` chiffre la session D-Bus avec le service (le secret ne circule pas en clair sur le
+# bus) ; `dbus` / `libdbus` sont déjà dans l'arbre via tao.
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus-secret-service-keyring-store = { version = "1.1.0", default-features = false, features = ["crypto-rust"] }
+keyring-core = "1.1.0"
+
+[dev-dependencies]
+secrecy = "0.10.3"
+
+# Mêmes règles que le workspace, sauf `unsafe_code` : `deny` au lieu de `forbid`, pour que le seul
+# module `windows` (DPAPI, fenêtre Windows Hello ; ADR-042) puisse l'autoriser localement.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+dbg_macro = "deny"
+todo = "deny"
+undocumented_unsafe_blocks = "deny"

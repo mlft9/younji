@@ -90,6 +90,7 @@ export function KeyDeployDialog({
         });
         break;
       case 'authenticating':
+      case 'securityKeyTouch':
       case 'connected':
         if (!blocked.current) setPhase({ kind: 'running' });
         break;

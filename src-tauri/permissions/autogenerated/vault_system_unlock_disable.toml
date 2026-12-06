@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vault-system-unlock-disable"
+description = "Enables the vault_system_unlock_disable command without any pre-configured scope."
+commands.allow = ["vault_system_unlock_disable"]
+
+[[permission]]
+identifier = "deny-vault-system-unlock-disable"
+description = "Denies the vault_system_unlock_disable command without any pre-configured scope."
+commands.deny = ["vault_system_unlock_disable"]

@@ -12,9 +12,13 @@ publish.workspace = true
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "zeroize"] }
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc", "zeroize"] }
 getrandom = "0.4.3"
+# HKDF-SHA256 : clé système du déverrouillage par le système (étape 10, ADR-042). RustCrypto,
+# MIT OR Apache-2.0, déjà dans l'arbre via russh.
+hkdf = "0.13.0"
 secrecy = { version = "0.10.3", features = ["serde"] }
 serde.workspace = true
 serde_json.workspace = true
+sha2 = "0.11.1"
 tempfile = "3"
 thiserror.workspace = true
 tracing.workspace = true

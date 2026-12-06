@@ -16,7 +16,7 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 | 009 | Licence GPL-3.0 | Acceptée |
 | 010 | Nom de code « Relais » et centralisation du nom | Remplacée par ADR-014 |
 | 011 | Pas de synchronisation, export/import chiffré uniquement | Acceptée |
-| 012 | Déverrouillage : mot de passe maître + système en option | Acceptée |
+| 012 | Déverrouillage : mot de passe maître + système en option | Acceptée ; point ouvert tranché par ADR-042 |
 | 013 | Développement assisté par Claude Code | Acceptée |
 | 014 | Nom définitif : Vigie | Remplacée par ADR-017 |
 | 015 | Modèle d'isolation Tauri et commandes soumises aux capabilities | Acceptée |
@@ -44,8 +44,10 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 | 037 | Snippets dans le coffre, variables sans échappement automatique | Acceptée, prise en autonomie, à relire |
 | 038 | Retrait des tunnels SSH (étape 6) | Acceptée |
 | 039 | Terminal local : profils détectés par le cœur, commandes `term_*` séparées | Acceptée, prise en autonomie, à relire |
-| 040 | RDP v1 : identifiants Windows de type domaine écrits par l'API, seul module `unsafe` du projet | Acceptée, prise en autonomie, à relire |
+| 040 | RDP v1 : identifiants Windows de type domaine écrits par l'API, seul module `unsafe` du projet | Acceptée, prise en autonomie, à relire ; « seul module `unsafe` » n'est plus vrai depuis ADR-042 |
 | 041 | Import OpenSSH et sauvegarde chiffrée | Acceptée, prise en autonomie, à relire |
+| 042 | Liaison de la DEK au déverrouillage par le système | Acceptée, prise en autonomie, à relire |
+| 043 | FIDO2 (AUTH-04) par l'agent OpenSSH, plan B du cahier des charges | Acceptée, prise en autonomie, à relire |
 
 ---
 
@@ -629,3 +631,65 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 - Après plusieurs exports d'affilée, le déverrouillage et l'export suivants sont ralentis (compteur partagé) ; un verrouillage suivi d'un déverrouillage réussi le remet à zéro.
 - Une sauvegarde d'une version plus récente ou dont le délai de verrouillage n'est pas une valeur proposée est refusée en bloc.
 - Aucune nouvelle dépendance : motifs et analyse écrits à la main, crypto du coffre réutilisée.
+
+## ADR-042 — Liaison de la DEK au déverrouillage par le système
+**Statut** : Acceptée (05/12/2026) — prise en autonomie, à relire par le porteur. Tranche le point ouvert d'ADR-012 ; complète ADR-005 (schéma du coffre) et ADR-028 (délai progressif).
+**Contexte** : VLT-05 demande un déverrouillage rapide, en option, par Windows Hello ou le trousseau Linux. ADR-012 laissait ouverte la façon de lier Windows Hello à la DEK : un simple consentement (`UserConsentVerifier`) n'est qu'une barrière d'interface, qu'un programme de la session contourne en lisant directement une DEK protégée par DPAPI seul.
+**Décision** :
+- **Enveloppe commune** : une **clé système** de 32 octets chiffre la DEK en XChaCha20-Poly1305. Clé système = HKDF-SHA256(sel = défi aléatoire de 32 octets, ikm = matériau fourni par le système, info = `younji/sysunlock/v1/<méthode>`, avec `windows-hello` ou `secret-service`). Le matériau n'est jamais stocké par Younji.
+- **AAD** = en-tête du fichier sys **suivi de l'en-tête du coffre** (sel compris) : le fichier ne vaut que pour ce coffre, et un changement de mot de passe (nouveau sel, nouvelle DEK) le rend inutilisable.
+- **Fichier `vault.younji.sys`**, format `YNJS` v1, 111 octets : `"YNJS"` (4) | version u16 | méthode u8 | défi (32) | nonce (24) | DEK chiffrée + tag (48). Lecture bornée (4 Kio, fichier ordinaire seulement), écriture atomique, 0600 sous Linux (`core-sysunlock/src/file.rs`).
+- **Windows** : une clé `KeyCredentialManager` (Windows Hello, RSA 2048, non exportable, dans le TPM quand il existe) signe le défi après un geste (PIN, empreinte, visage). La signature RSA PKCS#1 v1.5 est déterministe, ce qui est **vérifié à l'activation en signant deux fois** (option refusée sinon) ; elle sert de matériau. Le fichier entier est en plus protégé par DPAPI (portée utilisateur, entropie `younji/sysunlock/v1/dpapi`).
+- **Linux** : 32 octets aléatoires rangés dans le Secret Service (GNOME Keyring, KWallet) par `keyring-core` + `dbus-secret-service-keyring-store` (session D-Bus chiffrée, backend `crypto-rust`) ; service « Younji », compte « deverrouillage-du-coffre ». Sans Secret Service joignable, l'option est refusée (`sysunlock.unavailable`).
+- **Règles d'usage** :
+  - option désactivée par défaut ;
+  - activation par le mot de passe maître, vérifiée avec le compteur et le délai progressif partagés (§3.4 de `SECURITE.md`) ;
+  - jamais de déverrouillage automatique : il faut cliquer sur le bouton ;
+  - le mot de passe maître reste toujours utilisable ;
+  - un changement de mot de passe désactive l'option (fichier et secret système supprimés) ;
+  - une activation périmée, altérée, ou dont le secret système a disparu est supprimée à la tentative suivante ;
+  - un succès par le système ne remet pas le compteur d'échecs à zéro (il ne prouve pas la connaissance du mot de passe).
+- **Concurrence** : un verrou `system_op` sérialise activation, désactivation, déverrouillage par le système et changement de mot de passe ; ordre des verrous : `system_op` puis `attempts`. Le geste demandé par le système a lieu sans tenir le verrou du coffre.
+- **Nouvelle crate `core-sysunlock`** (sans Tauri) : trait `Protector`, modules `windows` et `linux`. `unsafe_code = "deny"` dans la crate ; seul le module `windows` l'autorise (DPAPI, mise au premier plan de la fenêtre Hello), avec un commentaire `SAFETY:` imposé par clippy sur chaque bloc.
+
+**Alternatives écartées** :
+- Stocker la DEK directement dans le trousseau ou le gestionnaire d'identifiants : un programme de la session la lirait en clair, sans geste et sans le fichier.
+- Utiliser la clé Windows Hello comme clé de chiffrement directe : l'API ne permet que de signer, et une clé exportable affaiblirait la protection par le TPM.
+- `UserConsentVerifier` + DPAPI : barrière d'interface seulement (point ouvert d'ADR-012).
+- `keyutils` sous Linux : le secret ne survit pas à la fermeture de session.
+
+**Conséquences** :
+- Le fichier seul, volé, ne donne rien ; le secret système seul non plus. Sous Windows, le fichier copié sur un autre compte ou une autre machine est illisible (DPAPI, clé Hello liée au TPM).
+- Sous Linux, tout processus de la session peut lire le trousseau déverrouillé, sans geste : compromis accepté de VLT-05, d'où l'option désactivée par défaut et le bouton explicite (documenté dans `SECURITE.md` §3.8).
+- Après un changement de mot de passe, l'utilisateur doit réactiver l'option.
+- `core-sysunlock::windows` devient le second module `unsafe` du projet, après `core-rdp::wincred` : la mention « seul module `unsafe` du projet » d'ADR-040 n'est plus vraie.
+- Dépendances : `keyring-core` 1.1.0 et `dbus-secret-service-keyring-store` 1.1.0 (MIT OR Apache-2.0, Linux seulement) ; `hkdf`, `sha2`, `windows` 0.62 et `windows-sys` 0.61 étaient déjà dans l'arbre.
+
+## ADR-043 — FIDO2 (AUTH-04) par l'agent OpenSSH, plan B du cahier des charges
+**Statut** : Acceptée (05/12/2026) — prise en autonomie, à relire par le porteur. Applique le plan B prévu par AUTH-04 ; prolonge ADR-019 (russh), ADR-030 (identités) et ADR-031 (authentification en plusieurs méthodes).
+**Contexte** : AUTH-04 demande les clés matérielles FIDO2 (`sk-ssh-ed25519`, `sk-ecdsa`). Le cahier des charges exclut l'agent SSH, sauf comme plan B pour FIDO2. L'étape 11 commence par une étude de faisabilité.
+**Étude de faisabilité** :
+- russh 0.65 connaît les types `sk-ssh-ed25519@openssh.com` et `sk-ecdsa-sha2-nistp256@openssh.com`, mais ne gère pas libfido2 en natif : il ne sait pas parler à la clé.
+- Une implémentation CTAP2 dans Younji imposerait, sous Windows, l'API `webauthn.dll` (l'accès HID direct est réservé aux administrateurs depuis Windows 10 1903), donc beaucoup de FFI `unsafe` ; sous Linux, `hidapi` (C) et des règles udev. Écartée : pas de crypto maison, surface d'attaque trop grande.
+- russh sait en revanche faire signer l'authentification par un tiers : `authenticate_publickey_with` + trait `russh::Signer`, implémenté par `AgentClient`.
+
+**Décision** :
+- **Signature par l'agent OpenSSH** (`core-ssh/src/agent.rs`) : socket Unix `SSH_AUTH_SOCK` (chemin absolu exigé, propriétaire = uid courant vérifié sous Linux) ou pipe nommé `\\.\pipe\openssh-ssh-agent` (service « OpenSSH Authentication Agent ») sous Windows. C'est l'agent (avec `ssh-sk-helper` ou Windows Hello) qui demande le toucher.
+- **Usage de l'agent limité aux clés `sk-*`** : seuls `sk-ssh-ed25519@openssh.com` et `sk-ecdsa-sha2-nistp256@openssh.com` sont listés (`ssh_agent_sk_keys`) et acceptés ; les autres clés et les certificats de l'agent sont ignorés.
+- **Clé exacte** : l'identité retient la clé publique choisie (champ `agent_key`, normalisée sans commentaire, revalidée à l'enregistrement, au chargement, à l'import d'une sauvegarde et à chaque connexion). L'agent doit détenir exactement cette clé avant toute demande de signature (`ssh.agent_key_missing` sinon).
+- **Toucher** : 60 s au plus, avec un événement de session `securityKeyTouch` (« Touchez votre clé de sécurité ») ; ce temps ne compte pas dans le budget réseau de l'authentification.
+- **Ordre des méthodes** : clé du coffre, clé FIDO2 par l'agent, mot de passe, keyboard-interactive. Clé FIDO2 et clé du coffre sont **exclusives** sur une même identité (`vault.identity_key_conflict`) ; un mot de passe peut servir de repli.
+- **Pas de génération dans Younji** : la clé se crée avec `ssh-keygen -t ed25519-sk` et s'ajoute à l'agent avec `ssh-add` (le critère accepte « une clé existante »).
+- **Aucun transfert d'agent** : le serveur ne voit jamais l'agent (règle de `SECURITE.md` §4.1 inchangée).
+- Bornes : 64 clés listées au plus, commentaires nettoyés (caractères de contrôle et invisibles) et bornés à 256 octets ; 5 s pour joindre l'agent.
+
+**Alternatives écartées** :
+- CTAP2 natif (crate tierce, `webauthn.dll`, `hidapi`) : FFI `unsafe` étendu, crypto et protocole maison à maintenir.
+- Ouvrir l'agent à toutes les clés : contraire au cahier des charges (agent hors périmètre hors FIDO2) et brouille la frontière entre le coffre et des clés gérées ailleurs.
+- Générer la clé `sk-*` dans Younji : même problème d'accès direct à la clé.
+
+**Conséquences** :
+- L'utilisateur doit faire tourner un agent OpenSSH (service Windows à démarrer, `ssh-agent` sous Linux) et y ajouter sa clé ; l'interface le guide (`ssh.agent_unavailable`, `ssh.agent_key_missing`).
+- Sous Windows, le pipe `openssh-ssh-agent` peut être squatté par un processus de la session : un faux agent ne peut pas forger de signature, mais il peut refuser le service ou observer les données signées (limite documentée dans `SECURITE.md` §4.1).
+- Nouvelles erreurs `ssh.agent_unavailable`, `ssh.agent_key_missing`, `ssh.security_key_failed`, `ssh.not_security_key`, `vault.invalid_agent_key`, `vault.identity_key_conflict`.
+- Aucune nouvelle dépendance : `AgentClient` est fourni par russh.

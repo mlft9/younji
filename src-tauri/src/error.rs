@@ -6,6 +6,7 @@
 
 use core_rdp::RdpError;
 use core_ssh::SshError;
+use core_sysunlock::SysUnlockError;
 use core_term::TermError;
 use core_vault::VaultError;
 use serde::Serialize;
@@ -126,6 +127,12 @@ impl From<RdpError> for AppError {
     }
 }
 
+impl From<SysUnlockError> for AppError {
+    fn from(error: SysUnlockError) -> Self {
+        Self::new(error.code())
+    }
+}
+
 impl From<VaultError> for AppError {
     fn from(error: VaultError) -> Self {
         Self::new(error.code())
@@ -161,6 +168,7 @@ mod tests {
             .chain(VaultError::ALL.iter().map(|e| e.code()))
             .chain(TermError::ALL.iter().map(|e| e.code()))
             .chain(RdpError::ALL.iter().map(|e| e.code()))
+            .chain(SysUnlockError::ALL.iter().map(|e| e.code()))
             .chain(["term.exited"])
             .chain(AppError::OWN_CODES.iter().map(AppError::code))
             .collect();

@@ -17,8 +17,9 @@ import { toAppError, vaultChangePassword } from '@/lib/ipc';
 /**
  * Changement du mot de passe maître (VLT-04). Le cœur vérifie l'actuel, applique la politique
  * au nouveau, puis renouvelle le sel et la DEK : l'ancien mot de passe ne fonctionne plus.
+ * Le déverrouillage par le système, lié à l'ancienne DEK, est effacé par le cœur.
  */
-export function ChangePasswordForm() {
+export function ChangePasswordForm({ onChanged }: { onChanged?: () => void } = {}) {
   const { t } = useTranslation();
   const id = useId();
   const [current, setCurrent] = useState('');
@@ -60,6 +61,7 @@ export function ChangePasswordForm() {
     try {
       await vaultChangePassword(secrets.current, secrets.next);
       setDone(true);
+      onChanged?.();
     } catch (failure) {
       setError(toAppError(failure).code);
     } finally {
