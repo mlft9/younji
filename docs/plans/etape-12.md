@@ -120,3 +120,14 @@ Vérification : `cargo deny check` après ajout.
 5. **Presse-papiers activé**, texte seul, envoi au serveur au focus de l'onglet.
 6. **Pas de Kerberos** (NTLM via CredSSP) : aucune requête réseau vers un KDC.
 7. RDP natif par défaut, client du système conservé en second choix.
+8. **Moteur IronRDP dans un processus séparé** (`younji-rdp`, workspace et `Cargo.lock` propres,
+   ADR-044), décidé en cours d'étape : IronRDP 0.12 fige `pkcs1 =0.8.0-rc.4` (via picky), en
+   conflit avec russh 0.65 ; les dépendances Git restent interdites. Bénéfice : isolation du code
+   exposé au serveur. Exception cargo-deny limitée au moteur (RUSTSEC-2023-0071, aucune
+   opération à clé privée RSA).
+9. **Disposition du clavier** : paramètre (automatique d'après la langue du système, ou liste
+   fermée de 14 dispositions) ; touches envoyées par position physique.
+10. **Presse-papiers lu et écrit par le cœur** (plugin officiel sans permission côté interface),
+    désactivable dans les Paramètres ; activé par défaut pour satisfaire RDP-04.
+11. **Licence BSL-1.0** admise par exception pour `clipboard-win` et `error-code` (dépendances du
+    plugin presse-papiers), pas dans la liste globale.

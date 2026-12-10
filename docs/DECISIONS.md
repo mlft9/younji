@@ -693,3 +693,35 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 - Sous Windows, le pipe `openssh-ssh-agent` peut être squatté par un processus de la session : un faux agent ne peut pas forger de signature, mais il peut refuser le service ou observer les données signées (limite documentée dans `SECURITE.md` §4.1).
 - Nouvelles erreurs `ssh.agent_unavailable`, `ssh.agent_key_missing`, `ssh.security_key_failed`, `ssh.not_security_key`, `vault.invalid_agent_key`, `vault.identity_key_conflict`.
 - Aucune nouvelle dépendance : `AgentClient` est fourni par russh.
+
+## ADR-044 — RDP intégré : moteur IronRDP dans un processus séparé
+**Statut** : Acceptée (10/12/2026) — prise en autonomie, à relire par le porteur. Met en œuvre RDP-03 / RDP-04 ; complète ADR-040 (client du système, conservé en second choix).
+**Contexte** : IronRDP 0.12 (dernière publication sur crates.io) dépend de `picky =7.0.0-rc.26`, qui fige `pkcs1 =0.8.0-rc.4`, alors que russh 0.65 exige `pkcs1 ^0.8` (version finale). Les deux ne peuvent pas cohabiter dans un même `Cargo.lock`. La branche principale d'IronRDP corrige le conflit, mais elle n'est pas publiée, et `deny.toml` interdit les dépendances Git (règle conservée).
+**Décision** :
+- Le client RDP intégré est un **exécutable séparé**, `younji-rdp` (`crates/rdp-engine`), dans **son propre workspace** avec son propre `Cargo.lock` et son `deny.toml`. Il est livré à côté de l'application (`bundle.externalBin`, via `src-tauri/tauri.bundle.conf.json` et `scripts/build-rdp.mjs`).
+- Le protocole hôte ↔ moteur (`crates/rdp-protocol`) est un format binaire minimal, borné et validé des deux côtés ; `core-rdp::native` supervise le processus et traite ses messages comme des données réseau non fiables.
+- Le moteur reçoit tout par l'entrée standard (aucun argument), y compris le mot de passe, qu'il n'utilise qu'après l'acceptation du certificat (TOFU décidé par Younji, empreintes dans le coffre).
+- NLA (CredSSP) obligatoire, sans Kerberos ni redirection ; presse-papiers texte seulement, lu et écrit par le cœur.
+**Alternatives écartées** :
+- Dépendance Git vers IronRDP : contraire à la règle « crates.io uniquement » de la chaîne d'approvisionnement.
+- Rétrograder russh : réintroduirait des avis RustSec corrigés et retarderait SSH.
+- Attendre la publication d'IronRDP : bloquerait l'étape sans date.
+**Conséquences** :
+- **Gain de sécurité** : le décodage RDP (code exposé à un serveur non fiable) tourne dans un processus à part, qui ne voit ni le coffre ni sa clé ; un plantage ou une corruption mémoire y reste confiné.
+- Coût : un binaire de plus, une compilation séparée (script portable, CI dédiée), un second `Cargo.lock` à maintenir (Dependabot à configurer pour `crates/rdp-engine`).
+- Exception cargo-deny limitée au moteur : RUSTSEC-2023-0071 (`rsa` rc figée par IronRDP, aucune opération à clé privée RSA dans le moteur). À retirer avec la prochaine version d'IronRDP.
+- Quand IronRDP publiera une version compatible avec russh, on pourra **garder** le processus séparé pour l'isolation (recommandé), ou réintégrer le moteur dans le workspace par un nouvel ADR.
+
+## ADR-045 — Mises à jour intégrées, vérifiées à la demande et signées
+**Statut** : Acceptée (10/12/2026) — prise en autonomie, à relire par le porteur. Avance APP-07 (prévue à l'étape 13) à la demande du porteur.
+**Contexte** : le porteur veut mettre à jour Younji depuis les Paramètres sans réinstaller. Règle 9 d'`AGENTS.md` : aucun appel réseau hors des connexions demandées et de la vérification de mise à jour. La clé privée de signature doit rester hors de portée de Claude Code (`SECURITE.md` §7).
+**Décision** :
+- `tauri-plugin-updater` (officiel), **piloté depuis Rust uniquement** : commandes `app_update_check` et `app_update_install` ; aucune permission du plugin accordée à l'interface.
+- **Vérification manuelle** (bouton dans Paramètres › Mises à jour), jamais automatique au démarrage.
+- Signature minisign obligatoire, `requireSignedVersion: true`, retours en arrière refusés, point d'accès HTTPS unique sur les releases GitHub du dépôt.
+- Avant l'installation : sessions fermées et coffre verrouillé (`LockReason::Update`), puis redémarrage. Windows : installation NSIS en mode passif.
+- **Clé publique vide** dans `tauri.conf.json` tant que le porteur n'a pas généré la paire de clés : les commandes répondent `update.not_configured` et n'envoient aucune requête. `createUpdaterArtifacts` reste désactivé ; la procédure est décrite dans `docs/MISES_A_JOUR.md`.
+**Conséquences** :
+- Aucune requête réseau tant que la clé n'est pas configurée, puis seulement sur clic.
+- La publication d'une release signée (workflow qui manipule les secrets de signature) reste réservée au porteur.
+- Un attaquant capable de servir un faux `latest.json` ne peut pas faire installer un binaire non signé, ni une ancienne version signée.
