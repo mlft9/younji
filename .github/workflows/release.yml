@@ -1,0 +1,205 @@
+# Publication d'une version signée (étape 13, APP-07, ADR-048).
+#
+# Déclenché uniquement par un tag v* (création réservée aux administrateurs par un ruleset).
+# Chaîne : vérification de la version → compilation SANS secret → signature dans un job isolé
+# (environnement « release », approbation du porteur) → vérification des signatures, latest.json,
+# attestation de provenance et release GitHub en BROUILLON, publiée à la main par le porteur.
+#
+# La clé privée de signature n'est exposée qu'à une seule étape, qui n'exécute que la CLI Tauri :
+# ni compilation, ni scripts de dépendances, ni outils de packaging téléchargés (linuxdeploy,
+# NSIS, WiX) ne tournent avec la clé dans leur environnement.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+# Lecture seule par défaut ; seul le job « publish » écrit (release et attestations).
+permissions:
+  contents: read
+
+# Jamais deux publications du même tag en parallèle, et jamais d'annulation en cours de route.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    name: Version et notes de version
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # Tag = version de package.json et Cargo.toml, clé publique renseignée, section du CHANGELOG
+      # présente. Sinon l'application refuserait la mise à jour (requireSignedVersion).
+      - name: Vérifier la cohérence du tag
+        run: node scripts/release.ts verify-version --tag "$GITHUB_REF_NAME"
+
+  build:
+    name: Installeurs ${{ matrix.name }} (non signés)
+    needs: verify
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            bundles: nsis,msi
+            installers: target/release/bundle/nsis/*-setup.exe target/release/bundle/msi/*.msi
+          - name: Linux
+            # Ubuntu 22.04 : paquets compatibles avec les glibc plus anciennes.
+            os: ubuntu-22.04
+            bundles: deb,appimage
+            installers: target/release/bundle/deb/*.deb target/release/bundle/appimage/*.AppImage
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Dépendances système de Tauri (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libxdo-dev \
+            patchelf file
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      # Pas de cache (ni npm ni Rust) pour une version publiée : un cache empoisonné par un autre
+      # workflow ne doit pas pouvoir s'inviter dans un binaire signé.
+      # Aucun script d'installation npm n'est exécuté (chaîne d'approvisionnement, menace M4).
+      - run: npm ci --ignore-scripts
+      # Même compilation que build.yml (moteur RDP inclus, ADR-044), sans aucun secret.
+      - name: Compiler les installeurs
+        shell: bash
+        env:
+          BUNDLES: ${{ matrix.bundles }}
+        run: npx tauri build --ci --config src-tauri/tauri.bundle.conf.json --bundles "$BUNDLES" -- --locked
+      # Dossier à plat : l'artefact garderait sinon les sous-dossiers nsis/, msi/, deb/…
+      - name: Rassembler les installeurs
+        shell: bash
+        env:
+          INSTALLERS: ${{ matrix.installers }}
+        run: |
+          set -euo pipefail
+          shopt -s failglob
+          mkdir release-out
+          # shellcheck disable=SC2086 # motifs à développer volontairement
+          cp -- $INSTALLERS release-out/
+      - name: Transmettre les installeurs au job de signature
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-${{ matrix.name }}
+          path: release-out/*
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    name: Signature des installeurs (clé de mise à jour)
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    # Seul job qui accède aux secrets de signature : l'environnement « release » est limité aux
+    # tags v* et exige l'approbation du porteur.
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # Seule la CLI Tauri (version figée par package-lock.json) sera exécutée.
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: installers-*
+          path: unsigned
+          merge-multiple: true
+      # La clé et sa passphrase passent par l'environnement de CETTE étape uniquement, jamais en
+      # argument de ligne de commande. --app-version lie chaque signature à la version publiée.
+      - name: Signer les installeurs
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          shopt -s nullglob
+          files=(unsigned/*-setup.exe unsigned/*.msi unsigned/*.AppImage unsigned/*.deb)
+          if [ "${#files[@]}" -eq 0 ]; then echo "Aucun installeur à signer." >&2; exit 1; fi
+          for file in "${files[@]}"; do
+            npx --no-install tauri signer sign --app-version "$version" "$file" > /dev/null
+          done
+      - name: Transmettre les signatures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signatures
+          path: unsigned/*.sig
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Release en brouillon
+    needs: [verify, sign]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    # Pas d'environnement « release » : ce job n'a jamais accès à la clé de signature.
+    permissions:
+      contents: write # créer la release
+      id-token: write # attestation de provenance (certificat Sigstore éphémère)
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: installers-*
+          path: release-assets
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signatures
+          path: release-assets
+      # Vérifie chaque signature avec la clé publique de tauri.conf.json et la version signée,
+      # puis écrit latest.json (scripts/release.ts, sans dépendance).
+      - name: Vérifier les signatures et générer latest.json
+        run: >
+          node scripts/release.ts manifest --tag "$GITHUB_REF_NAME" --dir release-assets
+          --repo "$GITHUB_REPOSITORY" --notes-out release-notes.md
+      - name: Empreintes SHA-256
+        working-directory: release-assets
+        run: sha256sum -- * > SHA256SUMS.txt
+      - name: Attestation de provenance (SLSA)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release-assets/*
+      # Brouillon : invisible pour l'application (releases/latest ignore les brouillons) tant que
+      # le porteur ne l'a pas relu et publié.
+      - name: Créer la release en brouillon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          prerelease=()
+          if [[ "$version" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" release-assets/* \
+            --repo "$GITHUB_REPOSITORY" --draft --verify-tag "${prerelease[@]}" \
+            --title "Younji $version" --notes-file release-notes.md

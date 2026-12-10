@@ -1,12 +1,10 @@
-# Compilation des installeurs Windows et Linux, uniquement à la demande ou sur tag (ADR-008).
+# Compilation des installeurs Windows et Linux, uniquement à la demande (ADR-008).
 # Chaque installeur est publié comme artefact individuel, non zippé, téléchargeable directement
-# depuis la page du run (pas de release GitHub à ce stade).
+# depuis la page du run. Les versions publiées (tag v*) passent par release.yml (ADR-048).
 name: Build
 
 on:
   workflow_dispatch:
-  push:
-    tags: ['v*']
 
 permissions:
   contents: read
