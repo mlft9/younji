@@ -10,6 +10,7 @@
 pub mod error;
 pub mod freerdp;
 pub mod launch;
+pub mod native;
 pub mod rdpfile;
 pub mod target;
 #[cfg(windows)]
