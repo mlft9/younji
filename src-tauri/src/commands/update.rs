@@ -23,6 +23,8 @@ use crate::vault_state::LockReason;
 
 /// Longueur maximale des notes de version affichées.
 const MAX_NOTES_LEN: usize = 4_000;
+/// Taille maximale d'un paquet de mise à jour (les installeurs font quelques dizaines de Mo).
+const MAX_UPDATE_SIZE: u64 = 512 * 1024 * 1024;
 
 /// Mise à jour trouvée par la dernière vérification, en attente d'installation.
 #[derive(Default)]
@@ -118,16 +120,24 @@ pub async fn app_update_install(
         .take()
         .ok_or(AppError::UPDATE_NONE)?;
     let mut downloaded: u64 = 0;
-    let bytes = update
-        .download(
-            |chunk, total| {
-                downloaded = downloaded.saturating_add(chunk as u64);
-                let _ = on_progress.send(UpdateProgressDto::Progress { downloaded, total });
-            },
-            || {},
-        )
-        .await
-        .map_err(|e| update_error(&e))?;
+    // Taille bornée : au-delà, le téléchargement est abandonné (le paquet est gardé en mémoire
+    // jusqu'à la vérification de sa signature).
+    let too_large = tokio::sync::Notify::new();
+    let download = update.download(
+        |chunk, total| {
+            downloaded = downloaded.saturating_add(chunk as u64);
+            if downloaded > MAX_UPDATE_SIZE || total.is_some_and(|t| t > MAX_UPDATE_SIZE) {
+                too_large.notify_one();
+                return;
+            }
+            let _ = on_progress.send(UpdateProgressDto::Progress { downloaded, total });
+        },
+        || {},
+    );
+    let bytes = tokio::select! {
+        result = download => result.map_err(|e| update_error(&e))?,
+        () = too_large.notified() => return Err(AppError::UPDATE_FAILED),
+    };
     let _ = on_progress.send(UpdateProgressDto::Installing);
     // Plus rien ne doit tourner pendant le remplacement de l'application.
     lock_everything(&app, LockReason::Update);
