@@ -45,7 +45,9 @@ pub struct Settings {
     pub terminal_font_size: u32,
     /// Disposition du clavier envoyée aux serveurs RDP (0 : automatique).
     pub rdp_keyboard_layout: u32,
-    /// Partage du presse-papiers (texte) avec les sessions RDP intégrées.
+    /// Partage du presse-papiers (texte) avec les sessions RDP intégrées. Désactivé par
+    /// défaut : un serveur RDP pourrait sinon écrire dans le presse-papiers local sans
+    /// action de l'utilisateur (ADR-046).
     pub rdp_clipboard: bool,
 }
 
@@ -56,7 +58,7 @@ impl Default for Settings {
             theme: "system".into(),
             terminal_font_size: DEFAULT_FONT_SIZE,
             rdp_keyboard_layout: RDP_KEYBOARD_AUTO,
-            rdp_clipboard: true,
+            rdp_clipboard: false,
         }
     }
 }
@@ -280,7 +282,7 @@ mod tests {
         assert_eq!(loaded.theme, "system");
         assert_eq!(loaded.terminal_font_size, DEFAULT_FONT_SIZE);
         assert_eq!(loaded.rdp_keyboard_layout, RDP_KEYBOARD_AUTO);
-        assert!(loaded.rdp_clipboard);
+        assert!(!loaded.rdp_clipboard);
 
         fs::write(&path, "pas du json").unwrap();
         assert_eq!(

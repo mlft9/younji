@@ -86,7 +86,7 @@
       "layoutDescription": "Disposition annoncée au serveur à l'ouverture de session. Les touches sont transmises par position physique.",
       "layoutAuto": "Automatique (langue du système)",
       "clipboard": "Partager le presse-papiers (texte)",
-      "clipboardDescription": "Le texte copié sur le serveur arrive dans le presse-papiers local, et le texte copié localement est proposé au serveur quand vous revenez dans l'onglet."
+      "clipboardDescription": "Le texte copié sur le serveur arrive dans le presse-papiers local, et le texte copié localement est proposé au serveur quand vous revenez dans l'onglet. Désactivé par défaut : une fois activé, un serveur peut remplacer votre presse-papiers sans action de votre part. N'activez ce partage que pour des serveurs de confiance."
     }
   },
   "common": {

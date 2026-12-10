@@ -86,7 +86,7 @@
       "layoutDescription": "Layout announced to the server at sign-in. Keys are sent by physical position.",
       "layoutAuto": "Automatic (system language)",
       "clipboard": "Share the clipboard (text)",
-      "clipboardDescription": "Text copied on the server reaches the local clipboard, and text copied locally is offered to the server when you return to the tab."
+      "clipboardDescription": "Text copied on the server reaches the local clipboard, and text copied locally is offered to the server when you return to the tab. Off by default: once enabled, a server can replace your clipboard without any action on your part. Only enable sharing for servers you trust."
     }
   },
   "common": {

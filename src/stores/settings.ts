@@ -77,7 +77,8 @@ export const useSettings = create<SettingsState>()((set, get) => ({
   language: 'system',
   terminalFontSize: DEFAULT_FONT_SIZE,
   rdpKeyboardLayout: AUTO_LAYOUT,
-  rdpClipboard: true,
+  // Désactivé par défaut (ADR-046) : activé explicitement dans les Paramètres.
+  rdpClipboard: false,
   setTheme: (theme) => {
     set({ theme });
     persist(get());

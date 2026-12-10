@@ -17,7 +17,7 @@ const DEFAULTS = {
   language: 'system',
   terminalFontSize: 14,
   rdpKeyboardLayout: 0,
-  rdpClipboard: true,
+  rdpClipboard: false,
 } as const;
 
 describe('useSettings', () => {
@@ -42,7 +42,7 @@ describe('useSettings', () => {
       language: 'en',
       terminalFontSize: 16,
       rdpKeyboardLayout: 0,
-      rdpClipboard: true,
+      rdpClipboard: false,
     });
     expect(localStorage.length).toBe(0);
   });
@@ -51,9 +51,9 @@ describe('useSettings', () => {
     useSettings.getState().setRdpKeyboardLayout(0x1234);
     expect(ipc.settingsSet).not.toHaveBeenCalled();
     useSettings.getState().setRdpKeyboardLayout(0x040c);
-    useSettings.getState().setRdpClipboard(false);
+    useSettings.getState().setRdpClipboard(true);
     expect(ipc.settingsSet).toHaveBeenLastCalledWith(
-      expect.objectContaining({ rdpKeyboardLayout: 0x040c, rdpClipboard: false }),
+      expect.objectContaining({ rdpKeyboardLayout: 0x040c, rdpClipboard: true }),
     );
   });
 
@@ -71,7 +71,7 @@ describe('useSettings', () => {
         language: '<script>' as unknown as 'fr',
         terminalFontSize: 18,
         rdpKeyboardLayout: 0x1234,
-        rdpClipboard: false,
+        rdpClipboard: true,
       },
       firstRun: false,
     });
@@ -81,7 +81,7 @@ describe('useSettings', () => {
       language: 'system',
       terminalFontSize: 18,
       rdpKeyboardLayout: 0,
-      rdpClipboard: false,
+      rdpClipboard: true,
     });
   });
 
@@ -101,7 +101,7 @@ describe('useSettings', () => {
       language: 'fr',
       terminalFontSize: 14,
       rdpKeyboardLayout: 0,
-      rdpClipboard: true,
+      rdpClipboard: false,
     });
     expect(localStorage.getItem(LEGACY_STORAGE_KEY)).toBeNull();
   });
