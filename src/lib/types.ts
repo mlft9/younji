@@ -166,7 +166,7 @@ export interface SystemUnlockStatus {
 }
 
 /** Cause d'un verrouillage. */
-export type LockReason = 'manual' | 'idle' | 'reload';
+export type LockReason = 'manual' | 'idle' | 'reload' | 'update';
 
 /** Événement du coffre reçu par le `Channel` de `vault_watch`. */
 export interface VaultEvent {
@@ -322,10 +322,18 @@ export interface KnownHostEntry {
 }
 
 /** Paramètres d'apparence (`settings.json`). */
-export interface AppSettings {
+export interface AppSettings extends AppSettingsRdp {
   language: 'system' | 'fr' | 'en';
   theme: 'system' | 'light' | 'dark';
   terminalFontSize: number;
+}
+
+/** Paramètres des sessions RDP intégrées (`settings.json`). */
+export interface AppSettingsRdp {
+  /** Disposition du clavier envoyée aux serveurs RDP (identifiant Windows, 0 : automatique). */
+  rdpKeyboardLayout: number;
+  /** Partage du presse-papiers (texte) avec les sessions RDP intégrées. */
+  rdpClipboard: boolean;
 }
 
 /** Réponse de `settings_get`. */
@@ -428,3 +436,46 @@ export type SftpEvent =
   | { type: 'editUploaded'; edit: EditId }
   | { type: 'editConflict'; edit: EditId }
   | { type: 'editFailed'; edit: EditId; code: string };
+
+// ------------------------------------------------------------ RDP intégré (étape 12)
+
+/** Identifiant opaque d'une session RDP intégrée, attribué par le cœur. */
+export type RdpSessionId = number;
+
+/** Événement d'une session RDP intégrée. */
+export type RdpEvent =
+  | { type: 'stage'; stage: 'connecting' | 'authenticating' }
+  | { type: 'certificateUnknown'; sha256: string; endpoint: string }
+  | { type: 'certificateChanged'; expected: string; presented: string; endpoint: string }
+  | { type: 'connected'; width: number; height: number }
+  | { type: 'ended'; code: string | null };
+
+/** Événement d'entrée envoyé au serveur RDP (codes physiques, pixels du bureau distant). */
+export type RdpInput =
+  | { type: 'key'; scancode: number; extended: boolean; pressed: boolean }
+  | { type: 'mouseMove'; x: number; y: number }
+  | { type: 'mouseButton'; button: 'left' | 'right' | 'middle' | 'x1' | 'x2'; pressed: boolean }
+  | { type: 'wheel'; delta: number; horizontal: boolean }
+  | { type: 'releaseAll' };
+
+/** Certificat RDP accepté (TOFU). */
+export interface RdpCertificateEntry {
+  /** `hôte:port` (ou `[ipv6]:port`). */
+  endpoint: string;
+  /** Empreinte SHA-256 (hexadécimal). */
+  sha256: string;
+}
+
+// ------------------------------------------------------------ mises à jour (étape 12)
+
+/** Mise à jour disponible. */
+export interface UpdateInfo {
+  version: string;
+  currentVersion: string;
+  /** Notes de version (texte brut, non fiable, jamais interprété comme du HTML). */
+  notes: string | null;
+}
+
+/** Progression d'une installation. */
+export type UpdateProgress =
+  { type: 'progress'; downloaded: number; total: number | null } | { type: 'installing' };

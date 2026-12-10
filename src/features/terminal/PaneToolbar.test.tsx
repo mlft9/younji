@@ -27,6 +27,7 @@ function pane(status: TabStatus): SessionTab {
     sessionId: null,
     remoteCwd: null,
     sftpPanelOpen: false,
+    rdp: null,
   };
 }
 

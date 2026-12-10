@@ -7,6 +7,7 @@ import { BroadcastDialog } from '@/features/broadcast/BroadcastDialog';
 import { SnippetDialogs } from '@/features/snippets/SnippetDialogs';
 import { SnippetsView } from '@/features/snippets/SnippetsView';
 import { SftpSectionView } from '@/features/sftp/SftpSectionView';
+import { RdpTabPanel } from '@/features/rdp/RdpTabPanel';
 import { SftpTabPanel } from '@/features/sftp/SftpTabPanel';
 import { useShortcuts } from '@/features/shortcuts/useShortcuts';
 import { SessionPanel } from '@/features/terminal/SessionPanel';
@@ -51,6 +52,8 @@ export function AppShell() {
         {tabs.map((tab) =>
           tab.kind === 'sftp' ? (
             <SftpTabPanel key={tab.id} tab={tab} active={tab.id === activeTabId} />
+          ) : tab.kind === 'rdp' ? (
+            <RdpTabPanel key={tab.id} tab={tab} active={tab.id === activeTabId} />
           ) : (
             <SessionPanel key={tab.id} tab={tab} active={tab.id === activeTabId} />
           ),

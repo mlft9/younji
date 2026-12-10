@@ -29,6 +29,7 @@ function terminal(
     sessionId: 1,
     remoteCwd: null,
     sftpPanelOpen: false,
+    rdp: null,
   };
 }
 

@@ -1,4 +1,5 @@
 import {
+  ExternalLink,
   Folder,
   FileInput,
   FolderPlus,
@@ -92,10 +93,24 @@ export function HostsView() {
 
   function connect(host: HostEntry) {
     if (host.protocol.kind === 'rdp') {
-      void launchRdp(host);
+      openRdp(host);
     } else {
       openHost(host, snapshot.identities);
     }
+  }
+
+  /** Hôte RDP : bureau distant dans un onglet, moteur intégré (RDP-03). */
+  function openRdp(host: HostEntry) {
+    const identity = snapshot.identities.find((i) => i.id === host.identityId);
+    useSessions.getState().openRdpTab({
+      host: host.address,
+      port: host.port,
+      username: effectiveUsername(host.username, identity?.username),
+      authKind: 'password',
+      keyFile: null,
+      label: host.name,
+      hostId: host.id,
+    });
   }
 
   /** Hôte RDP : le cœur lance le client du système avec l'identité du coffre (RDP-02). */
@@ -329,6 +344,20 @@ export function HostsView() {
                   >
                     <Play aria-hidden="true" />
                   </Button>
+                  {host.protocol.kind === 'rdp' && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="size-8"
+                      aria-label={t('hosts.openRdpSystemFor', { name: host.name })}
+                      title={t('hosts.openRdpSystem')}
+                      onClick={() => {
+                        void launchRdp(host);
+                      }}
+                    >
+                      <ExternalLink aria-hidden="true" />
+                    </Button>
+                  )}
                   <Button
                     size="icon"
                     variant="ghost"

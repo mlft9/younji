@@ -79,6 +79,14 @@
       "active": "Activé sur cet ordinateur.",
       "enabled": "Déverrouillage par le système activé.",
       "disabled": "Déverrouillage par le système désactivé : la clé protégée a été effacée."
+    },
+    "rdp": {
+      "title": "Bureau distant (RDP)",
+      "layout": "Disposition du clavier",
+      "layoutDescription": "Disposition annoncée au serveur à l'ouverture de session. Les touches sont transmises par position physique.",
+      "layoutAuto": "Automatique (langue du système)",
+      "clipboard": "Partager le presse-papiers (texte)",
+      "clipboardDescription": "Le texte copié sur le serveur arrive dans le presse-papiers local, et le texte copié localement est proposé au serveur quand vous revenez dans l'onglet."
     }
   },
   "common": {
@@ -322,7 +330,9 @@
       "backup_passphrase_reused": "La phrase de passe de la sauvegarde doit être différente du mot de passe maître.",
       "system_unlock_invalid": "Le déverrouillage par le système n'est plus valable (mot de passe changé, coffre restauré ou secret du système modifié). Il a été désactivé : utilisez le mot de passe maître.",
       "invalid_agent_key": "Clé de sécurité invalide : une clé FIDO2 (sk-ssh-ed25519 ou sk-ecdsa) est attendue.",
-      "identity_key_conflict": "Une identité utilise soit une clé du coffre, soit une clé de sécurité FIDO2, pas les deux."
+      "identity_key_conflict": "Une identité utilise soit une clé du coffre, soit une clé de sécurité FIDO2, pas les deux.",
+      "invalid_rdp_certificate": "Certificat RDP enregistré invalide.",
+      "rdp_certificate_conflict": "Un autre certificat est déjà accepté pour ce serveur."
     },
     "book": {
       "no_identity": "Cet hôte n'a pas d'identité enregistrée.",
@@ -374,7 +384,22 @@
       "credential_failed": "Windows a refusé l'identifiant temporaire de connexion.",
       "temp_file_failed": "Le fichier de connexion temporaire n'a pas pu être créé.",
       "launch_failed": "Le client RDP n'a pas pu être lancé.",
-      "busy": "Une ouverture RDP vers ce serveur est déjà en cours. Réessayez dans une minute."
+      "busy": "Une ouverture RDP vers ce serveur est déjà en cours. Réessayez dans une minute.",
+      "engine_not_found": "Le moteur RDP intégré est introuvable. Réinstallez Younji ou utilisez le client du système.",
+      "engine_failed": "Le moteur RDP s'est arrêté de façon inattendue.",
+      "session_closed": "La session de bureau distant est terminée.",
+      "invalid_input": "Entrée refusée.",
+      "no_pending_certificate": "Aucune décision de certificat n'est attendue.",
+      "certificate_changed": "Le certificat du serveur a changé : connexion refusée.",
+      "certificate_rejected": "Certificat refusé : connexion annulée.",
+      "certificate_store_failed": "Le certificat n'a pas pu être enregistré dans le coffre.",
+      "connect_failed": "Serveur injoignable ou connexion refusée.",
+      "nla_required": "Le serveur n'accepte pas l'authentification au niveau du réseau (NLA), exigée par Younji.",
+      "tls_failed": "La négociation TLS avec le serveur a échoué.",
+      "auth_failed": "Identifiants refusés par le serveur.",
+      "timeout": "Le serveur ne répond pas (délai dépassé).",
+      "protocol_error": "Erreur de protocole RDP.",
+      "server_closed": "Le serveur a fermé la session."
     },
     "import": {
       "stale": "Cet aperçu n'est plus valable (déjà appliqué, ou données modifiées entre-temps). Relancez l'import.",
@@ -390,6 +415,13 @@
       "failed": "Le système a refusé l'opération. Réessayez ou utilisez le mot de passe maître.",
       "not_enabled": "Le déverrouillage par le système n'est pas activé.",
       "io": "Le fichier de déverrouillage par le système n'a pas pu être lu ou écrit."
+    },
+    "update": {
+      "not_configured": "Les mises à jour intégrées ne sont pas encore configurées pour cette version.",
+      "network": "Le serveur de mises à jour est injoignable.",
+      "signature_invalid": "Signature de la mise à jour invalide : installation refusée.",
+      "failed": "La mise à jour a échoué.",
+      "none": "Aucune mise à jour en attente : recherchez d'abord une mise à jour."
     }
   },
   "vault": {
@@ -411,7 +443,8 @@
       "unlocking": "Déverrouillage…",
       "reason": {
         "idle": "Le coffre a été verrouillé après une période d'inactivité. Les sessions ouvertes ont été fermées.",
-        "reload": "Le coffre a été verrouillé au rechargement de l'interface."
+        "reload": "Le coffre a été verrouillé au rechargement de l'interface.",
+        "update": "Le coffre a été verrouillé pour installer une mise à jour."
       },
       "system": {
         "windowsHello": "Déverrouiller avec Windows Hello",
@@ -476,10 +509,12 @@
       "rdpNoIdentityHint": "Sans identité, le mot de passe est demandé par mstsc sous Windows ; sous Linux, une identité avec mot de passe est nécessaire.",
       "rdpExternalHint": "La session s'ouvre dans le client Bureau à distance du système (mstsc sous Windows, xfreerdp3 sous Linux), dans une fenêtre séparée. L'affichage dans un onglet de Younji est prévu à l'étape 12."
     },
-    "openRdp": "Ouvrir dans le Bureau à distance (fenêtre séparée)",
+    "openRdp": "Ouvrir dans un onglet",
     "rdpLaunched": "{{name}} : session ouverte dans le client Bureau à distance du système (fenêtre séparée). Le mot de passe a été transmis sans passer par la ligne de commande.",
     "rdpExistingCredential": "{{name}} : client RDP lancé avec l'identifiant déjà enregistré dans Windows pour ce serveur (Younji ne l'a pas modifié).",
-    "rdpBadge": "RDP"
+    "rdpBadge": "RDP",
+    "openRdpSystem": "Ouvrir avec le client du système (fenêtre séparée)",
+    "openRdpSystemFor": "Ouvrir {{name}} avec le client du système"
   },
   "keys": {
     "title": "Clés privées",
@@ -840,5 +875,65 @@
     "replaceTitle": "Remplacer tout le coffre ?",
     "replaceMessage": "Tout le contenu actuel du coffre (hôtes, identités, clés, snippets) sera remplacé par celui de la sauvegarde, y compris les clés d'hôte de confiance : n'utilisez ce mode qu'avec votre propre sauvegarde. La version précédente reste dans le fichier .bak jusqu'à la prochaine modification.",
     "replaceConfirm": "Remplacer"
+  },
+  "rdp": {
+    "title": "Bureau distant",
+    "ctrlAltDel": "Ctrl+Alt+Suppr",
+    "connecting": "Connexion au bureau distant…",
+    "authenticating": "Authentification (NLA)…",
+    "closed": "La session de bureau distant est fermée.",
+    "reconnect": "Se reconnecter",
+    "certificate": {
+      "unknownTitle": "Certificat du serveur inconnu",
+      "unknownIntro": "C'est la première connexion à {{host}}. Aucun identifiant n'a encore été envoyé. Vérifiez l'empreinte du certificat avant de l'accepter.",
+      "presented": "Empreinte SHA-256 présentée",
+      "verify": "Comparez-la avec celle affichée sur le serveur (certificat « Remote Desktop » de l'ordinateur). Une fois acceptée, elle sera exigée à chaque connexion.",
+      "reject": "Refuser",
+      "accept": "Accepter et se connecter",
+      "changedTitle": "Certificat du serveur modifié",
+      "changedWarning": "Le certificat présenté par {{host}} ne correspond pas à celui accepté précédemment. La connexion a été refusée et aucun identifiant n'a été envoyé.",
+      "changedExplanation": "Il peut s'agir d'un renouvellement normal du certificat, ou d'une tentative d'interception (attaque de l'homme du milieu).",
+      "known": "Empreinte acceptée précédemment",
+      "unblock": "Si vous avez vérifié que le changement est légitime, supprimez l'ancien certificat de {{host}} dans Clés › Certificats RDP acceptés, puis reconnectez-vous.",
+      "manage": "Gérer les certificats"
+    },
+    "certificates": {
+      "title": "Certificats RDP acceptés",
+      "intro": "Empreintes des certificats de serveurs RDP que vous avez acceptés. Un certificat différent bloque la connexion.",
+      "empty": "Aucun certificat RDP accepté.",
+      "delete": "Supprimer le certificat de {{host}}",
+      "deleteTitle": "Supprimer ce certificat ?",
+      "deleteMessage": "Le certificat de {{host}} ({{fingerprint}}) sera oublié. À la prochaine connexion, Younji vous demandera d'accepter le certificat présenté : ne le faites qu'après l'avoir vérifié.",
+      "deleteConfirm": "Supprimer le certificat"
+    }
+  },
+  "rdpLayouts": {
+    "frFR": "Français (France) — AZERTY",
+    "frBE": "Français (Belgique)",
+    "frCH": "Français (Suisse)",
+    "frCA": "Français (Canada)",
+    "enUS": "Anglais (États-Unis) — QWERTY",
+    "enGB": "Anglais (Royaume-Uni)",
+    "deDE": "Allemand (Allemagne) — QWERTZ",
+    "deCH": "Allemand (Suisse)",
+    "itIT": "Italien",
+    "esES": "Espagnol",
+    "ptPT": "Portugais (Portugal)",
+    "ptBR": "Portugais (Brésil)",
+    "nlNL": "Néerlandais (Pays-Bas)",
+    "nlBE": "Néerlandais (Belgique)"
+  },
+  "update": {
+    "title": "Mises à jour",
+    "description": "Younji ne vérifie les mises à jour que lorsque vous le demandez. Chaque mise à jour est signée ; une signature invalide est refusée.",
+    "check": "Rechercher une mise à jour",
+    "checking": "Recherche…",
+    "upToDate": "Younji est à jour.",
+    "available": "Version {{version}} disponible (installée : {{current}}).",
+    "installWarning": "L'installation ferme toutes les sessions et verrouille le coffre, puis Younji redémarre.",
+    "install": "Installer et redémarrer",
+    "downloading": "Téléchargement…",
+    "downloadingPercent": "Téléchargement : {{percent}} %",
+    "installing": "Installation…"
   }
 }

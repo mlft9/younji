@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { SUPPORTED_LANGUAGES, type Language } from '@/i18n/languages';
 import { settingsGet, settingsSet } from '@/lib/ipc';
+import { AUTO_LAYOUT, isKeyboardLayout } from '@/features/rdp/keyboard';
 import type { AppSettings } from '@/lib/types';
 
 export const THEMES = ['system', 'light', 'dark'] as const;
@@ -19,9 +20,15 @@ export interface SettingsState {
   theme: ThemePreference;
   language: LanguagePreference;
   terminalFontSize: number;
+  /** Disposition du clavier RDP (identifiant Windows, 0 : automatique). */
+  rdpKeyboardLayout: number;
+  /** Partage du presse-papiers texte avec les sessions RDP intégrées. */
+  rdpClipboard: boolean;
   setTheme: (theme: ThemePreference) => void;
   setLanguage: (language: LanguagePreference) => void;
   setTerminalFontSize: (size: number) => void;
+  setRdpKeyboardLayout: (layout: number) => void;
+  setRdpClipboard: (enabled: boolean) => void;
 }
 
 /**
@@ -55,6 +62,8 @@ function snapshot(state: SettingsState): AppSettings {
     language: state.language,
     theme: state.theme,
     terminalFontSize: state.terminalFontSize,
+    rdpKeyboardLayout: state.rdpKeyboardLayout,
+    rdpClipboard: state.rdpClipboard,
   };
 }
 
@@ -67,6 +76,8 @@ export const useSettings = create<SettingsState>()((set, get) => ({
   theme: 'system',
   language: 'system',
   terminalFontSize: DEFAULT_FONT_SIZE,
+  rdpKeyboardLayout: AUTO_LAYOUT,
+  rdpClipboard: true,
   setTheme: (theme) => {
     set({ theme });
     persist(get());
@@ -80,6 +91,15 @@ export const useSettings = create<SettingsState>()((set, get) => ({
     set({ terminalFontSize: size });
     persist(get());
   },
+  setRdpKeyboardLayout: (layout) => {
+    if (!isKeyboardLayout(layout)) return;
+    set({ rdpKeyboardLayout: layout });
+    persist(get());
+  },
+  setRdpClipboard: (enabled) => {
+    set({ rdpClipboard: enabled });
+    persist(get());
+  },
 }));
 
 /** Applique des valeurs non fiables : toute valeur inattendue est ignorée. */
@@ -91,6 +111,11 @@ function applyUntrusted(values: Record<string, unknown>): void {
     terminalFontSize: isFontSize(values.terminalFontSize)
       ? values.terminalFontSize
       : current.terminalFontSize,
+    rdpKeyboardLayout: isKeyboardLayout(values.rdpKeyboardLayout)
+      ? values.rdpKeyboardLayout
+      : current.rdpKeyboardLayout,
+    rdpClipboard:
+      typeof values.rdpClipboard === 'boolean' ? values.rdpClipboard : current.rdpClipboard,
   });
 }
 

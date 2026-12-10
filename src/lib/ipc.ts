@@ -25,7 +25,13 @@ import type {
   KeyGenerateRequest,
   KeyImportRequest,
   KnownHostEntry,
+  RdpCertificateEntry,
+  RdpEvent,
+  RdpInput,
   RdpLaunchResult,
+  RdpSessionId,
+  UpdateInfo,
+  UpdateProgress,
   LocalProfile,
   JobId,
   LocalListing,
@@ -211,6 +217,82 @@ export function termClose(terminalId: TerminalId): Promise<void> {
  */
 export function rdpLaunch(hostId: EntryId): Promise<RdpLaunchResult> {
   return call<RdpLaunchResult>('rdp_launch', { hostId });
+}
+
+/** Rappels d'une session RDP intégrée. */
+export interface RdpListeners {
+  onEvent: (event: RdpEvent) => void;
+  /** Région d'image : en-tête `x, y, largeur, hauteur` (u16 LE), puis pixels RGBA. */
+  onFrame: (data: ArrayBuffer) => void;
+}
+
+/**
+ * Ouvre un hôte RDP du carnet dans un onglet (moteur intégré). Le cœur lit l'hôte et son mot
+ * de passe dans le coffre : l'interface ne désigne que l'hôte.
+ */
+export function rdpNativeOpen(
+  request: { hostId: EntryId; width: number; height: number; keyboardLayout: number },
+  listeners: RdpListeners,
+): Promise<RdpSessionId> {
+  return call<RdpSessionId>('rdp_native_open', {
+    ...request,
+    onEvent: new Channel<RdpEvent>(listeners.onEvent),
+    onFrame: new Channel<ArrayBuffer>(listeners.onFrame),
+  });
+}
+
+/** Décision sur un certificat inconnu. */
+export function rdpNativeCertificateDecision(
+  sessionId: RdpSessionId,
+  accept: boolean,
+): Promise<void> {
+  return call<undefined>('rdp_native_certificate_decision', { sessionId, accept });
+}
+
+/** Événements clavier / souris (au plus 128 par appel). */
+export function rdpNativeInput(sessionId: RdpSessionId, events: RdpInput[]): Promise<void> {
+  return call<undefined>('rdp_native_input', { sessionId, events });
+}
+
+/** Nouvelle taille du bureau distant. */
+export function rdpNativeResize(
+  sessionId: RdpSessionId,
+  width: number,
+  height: number,
+): Promise<void> {
+  return call<undefined>('rdp_native_resize', { sessionId, width, height });
+}
+
+/** Propose au serveur le presse-papiers local (lu par le cœur, jamais par l'interface). */
+export function rdpNativeClipboardSync(sessionId: RdpSessionId): Promise<void> {
+  return call<undefined>('rdp_native_clipboard_sync', { sessionId });
+}
+
+/** Ferme une session RDP intégrée. */
+export function rdpNativeClose(sessionId: RdpSessionId): Promise<void> {
+  return call<undefined>('rdp_native_close', { sessionId });
+}
+
+/** Certificats RDP acceptés. */
+export function rdpCertificateList(): Promise<RdpCertificateEntry[]> {
+  return call<RdpCertificateEntry[]>('rdp_certificate_list');
+}
+
+/** Supprime un certificat accepté (la prochaine connexion redemandera une décision). */
+export function rdpCertificateDelete(certificate: RdpCertificateEntry): Promise<void> {
+  return call<undefined>('rdp_certificate_delete', { certificate });
+}
+
+/** Vérifie si une nouvelle version est publiée (appel réseau, uniquement sur demande). */
+export function appUpdateCheck(): Promise<UpdateInfo | null> {
+  return call<UpdateInfo | null>('app_update_check');
+}
+
+/** Télécharge, vérifie la signature, installe la mise à jour, puis redémarre. */
+export function appUpdateInstall(onProgress: (progress: UpdateProgress) => void): Promise<void> {
+  return call<undefined>('app_update_install', {
+    onProgress: new Channel<UpdateProgress>(onProgress),
+  });
 }
 
 // ------------------------------------------------------------------ import et sauvegarde

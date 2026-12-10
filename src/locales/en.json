@@ -79,6 +79,14 @@
       "active": "Enabled on this computer.",
       "enabled": "System unlock enabled.",
       "disabled": "System unlock disabled: the protected key was erased."
+    },
+    "rdp": {
+      "title": "Remote desktop (RDP)",
+      "layout": "Keyboard layout",
+      "layoutDescription": "Layout announced to the server at sign-in. Keys are sent by physical position.",
+      "layoutAuto": "Automatic (system language)",
+      "clipboard": "Share the clipboard (text)",
+      "clipboardDescription": "Text copied on the server reaches the local clipboard, and text copied locally is offered to the server when you return to the tab."
     }
   },
   "common": {
@@ -322,7 +330,9 @@
       "backup_passphrase_reused": "The backup passphrase must be different from the master password.",
       "system_unlock_invalid": "System unlock is no longer valid (password changed, vault restored or system secret modified). It was turned off: use the master password.",
       "invalid_agent_key": "Invalid security key: a FIDO2 key (sk-ssh-ed25519 or sk-ecdsa) is expected.",
-      "identity_key_conflict": "An identity uses either a vault key or a FIDO2 security key, not both."
+      "identity_key_conflict": "An identity uses either a vault key or a FIDO2 security key, not both.",
+      "invalid_rdp_certificate": "Invalid stored RDP certificate.",
+      "rdp_certificate_conflict": "Another certificate is already accepted for this server."
     },
     "book": {
       "no_identity": "This host has no saved identity.",
@@ -374,7 +384,22 @@
       "credential_failed": "Windows refused the temporary sign-in credential.",
       "temp_file_failed": "The temporary connection file could not be created.",
       "launch_failed": "The RDP client could not be started.",
-      "busy": "An RDP launch to this server is already in progress. Try again in a minute."
+      "busy": "An RDP launch to this server is already in progress. Try again in a minute.",
+      "engine_not_found": "The built-in RDP engine is missing. Reinstall Younji or use the system client.",
+      "engine_failed": "The RDP engine stopped unexpectedly.",
+      "session_closed": "The remote desktop session has ended.",
+      "invalid_input": "Input refused.",
+      "no_pending_certificate": "No certificate decision is pending.",
+      "certificate_changed": "The server certificate changed: connection refused.",
+      "certificate_rejected": "Certificate rejected: connection cancelled.",
+      "certificate_store_failed": "The certificate could not be saved in the vault.",
+      "connect_failed": "Server unreachable or connection refused.",
+      "nla_required": "The server does not accept Network Level Authentication (NLA), which Younji requires.",
+      "tls_failed": "TLS negotiation with the server failed.",
+      "auth_failed": "Credentials refused by the server.",
+      "timeout": "The server does not respond (timed out).",
+      "protocol_error": "RDP protocol error.",
+      "server_closed": "The server closed the session."
     },
     "import": {
       "stale": "This preview is no longer valid (already applied, or data changed meanwhile). Start the import again.",
@@ -390,6 +415,13 @@
       "failed": "The system refused the operation. Try again or use the master password.",
       "not_enabled": "System unlock is not enabled.",
       "io": "The system unlock file could not be read or written."
+    },
+    "update": {
+      "not_configured": "Built-in updates are not configured yet for this version.",
+      "network": "The update server is unreachable.",
+      "signature_invalid": "Invalid update signature: installation refused.",
+      "failed": "The update failed.",
+      "none": "No pending update: check for updates first."
     }
   },
   "vault": {
@@ -411,7 +443,8 @@
       "unlocking": "Unlocking…",
       "reason": {
         "idle": "The vault was locked after a period of inactivity. Open sessions were closed.",
-        "reload": "The vault was locked when the interface reloaded."
+        "reload": "The vault was locked when the interface reloaded.",
+        "update": "The vault was locked to install an update."
       },
       "system": {
         "windowsHello": "Unlock with Windows Hello",
@@ -476,10 +509,12 @@
       "rdpNoIdentityHint": "Without an identity, mstsc asks for the password on Windows; on Linux, an identity with a password is required.",
       "rdpExternalHint": "The session opens in the system Remote Desktop client (mstsc on Windows, xfreerdp3 on Linux), in a separate window. Display in a Younji tab is planned for step 12."
     },
-    "openRdp": "Open in Remote Desktop (separate window)",
+    "openRdp": "Open in a tab",
     "rdpLaunched": "{{name}}: session opened in the system Remote Desktop client (separate window). The password was passed without using the command line.",
     "rdpExistingCredential": "{{name}}: RDP client started with the credential already saved in Windows for this server (Younji did not change it).",
-    "rdpBadge": "RDP"
+    "rdpBadge": "RDP",
+    "openRdpSystem": "Open with the system client (separate window)",
+    "openRdpSystemFor": "Open {{name}} with the system client"
   },
   "keys": {
     "title": "Private keys",
@@ -840,5 +875,65 @@
     "replaceTitle": "Replace the whole vault?",
     "replaceMessage": "All current vault content (hosts, identities, keys, snippets) will be replaced by the backup's, including the trusted host keys: only use this mode with your own backup. The previous version stays in the .bak file until the next change.",
     "replaceConfirm": "Replace"
+  },
+  "rdp": {
+    "title": "Remote desktop",
+    "ctrlAltDel": "Ctrl+Alt+Del",
+    "connecting": "Connecting to the remote desktop…",
+    "authenticating": "Authenticating (NLA)…",
+    "closed": "The remote desktop session is closed.",
+    "reconnect": "Reconnect",
+    "certificate": {
+      "unknownTitle": "Unknown server certificate",
+      "unknownIntro": "This is the first connection to {{host}}. No credentials have been sent yet. Check the certificate fingerprint before accepting it.",
+      "presented": "Presented SHA-256 fingerprint",
+      "verify": "Compare it with the one shown on the server (the computer's “Remote Desktop” certificate). Once accepted, it will be required on every connection.",
+      "reject": "Reject",
+      "accept": "Accept and connect",
+      "changedTitle": "Server certificate changed",
+      "changedWarning": "The certificate presented by {{host}} does not match the one accepted earlier. The connection was refused and no credentials were sent.",
+      "changedExplanation": "This may be a normal certificate renewal, or an interception attempt (man-in-the-middle attack).",
+      "known": "Previously accepted fingerprint",
+      "unblock": "If you have checked that the change is legitimate, delete the old certificate of {{host}} in Keys › Accepted RDP certificates, then reconnect.",
+      "manage": "Manage certificates"
+    },
+    "certificates": {
+      "title": "Accepted RDP certificates",
+      "intro": "Fingerprints of the RDP server certificates you accepted. A different certificate blocks the connection.",
+      "empty": "No accepted RDP certificate.",
+      "delete": "Delete the certificate of {{host}}",
+      "deleteTitle": "Delete this certificate?",
+      "deleteMessage": "The certificate of {{host}} ({{fingerprint}}) will be forgotten. On the next connection, Younji will ask you to accept the presented certificate: only do so after checking it.",
+      "deleteConfirm": "Delete certificate"
+    }
+  },
+  "rdpLayouts": {
+    "frFR": "French (France) — AZERTY",
+    "frBE": "French (Belgium)",
+    "frCH": "French (Switzerland)",
+    "frCA": "French (Canada)",
+    "enUS": "English (United States) — QWERTY",
+    "enGB": "English (United Kingdom)",
+    "deDE": "German (Germany) — QWERTZ",
+    "deCH": "German (Switzerland)",
+    "itIT": "Italian",
+    "esES": "Spanish",
+    "ptPT": "Portuguese (Portugal)",
+    "ptBR": "Portuguese (Brazil)",
+    "nlNL": "Dutch (Netherlands)",
+    "nlBE": "Dutch (Belgium)"
+  },
+  "update": {
+    "title": "Updates",
+    "description": "Younji only checks for updates when you ask. Every update is signed; an invalid signature is refused.",
+    "check": "Check for updates",
+    "checking": "Checking…",
+    "upToDate": "Younji is up to date.",
+    "available": "Version {{version}} is available (installed: {{current}}).",
+    "installWarning": "Installing closes every session and locks the vault, then Younji restarts.",
+    "install": "Install and restart",
+    "downloading": "Downloading…",
+    "downloadingPercent": "Downloading: {{percent}}%",
+    "installing": "Installing…"
   }
 }
