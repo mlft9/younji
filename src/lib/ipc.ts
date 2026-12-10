@@ -263,6 +263,11 @@ export function rdpNativeResize(
   return call<undefined>('rdp_native_resize', { sessionId, width, height });
 }
 
+/** Acquitte des octets d'image dessinés (contrôle de flux du rendu RDP). */
+export function rdpNativeFrameAck(sessionId: RdpSessionId, bytes: number): Promise<void> {
+  return call<undefined>('rdp_native_frame_ack', { sessionId, bytes });
+}
+
 /** Propose au serveur le presse-papiers local (lu par le cœur, jamais par l'interface). */
 export function rdpNativeClipboardSync(sessionId: RdpSessionId): Promise<void> {
   return call<undefined>('rdp_native_clipboard_sync', { sessionId });

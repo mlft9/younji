@@ -8,6 +8,7 @@ import {
   rdpNativeClose,
   rdpNativeInput,
   rdpNativeOpen,
+  rdpNativeFrameAck,
   rdpNativeResize,
   toAppError,
 } from '@/lib/ipc';
@@ -20,6 +21,8 @@ import { CTRL_ALT_DEL, scancodeOf } from './keyboard';
 const FRAME_HEADER_LEN = 8;
 /** Événements d'entrée par appel au plus (borne du cœur). */
 const MAX_BATCH = 128;
+/** Octets d'image acquittés par lot (bien en dessous du seuil de blocage du cœur, 64 Mio). */
+const FRAME_ACK_BATCH = 1024 * 1024;
 /** Bornes du bureau distant (MS-RDPEDISP). */
 export const MIN_DESKTOP = 200;
 export const MAX_DESKTOP = 8192;
@@ -85,6 +88,8 @@ export class RdpSession {
   private sessionId: RdpSessionId | null = null;
   private opening: Promise<void> | null = null;
   private desktop: { width: number; height: number } | null = null;
+  /** Octets d'image dessinés, pas encore acquittés. */
+  private pendingAck = 0;
   private queue: RdpInput[] = [];
   private flushScheduled = false;
   private sending: Promise<void> = Promise.resolve();
@@ -215,14 +220,25 @@ export class RdpSession {
   }
 
   private onFrame(data: ArrayBuffer): void {
-    if (this.disposed || !this.context) return;
-    const frame = parseFrame(data, this.desktop);
-    if (!frame) return;
-    this.context.putImageData(
-      new ImageData(frame.pixels, frame.width, frame.height),
-      frame.x,
-      frame.y,
-    );
+    if (this.disposed) return;
+    const frame = this.context ? parseFrame(data, this.desktop) : null;
+    if (frame && this.context) {
+      this.context.putImageData(
+        new ImageData(frame.pixels, frame.width, frame.height),
+        frame.x,
+        frame.y,
+      );
+    }
+    // Acquitte même une région ignorée : sinon le rendu resterait bloqué.
+    this.pendingAck += data.byteLength;
+    if (this.pendingAck >= FRAME_ACK_BATCH) this.flushAck();
+  }
+
+  private flushAck(): void {
+    if (this.sessionId === null || this.pendingAck === 0) return;
+    const bytes = this.pendingAck;
+    this.pendingAck = 0;
+    void rdpNativeFrameAck(this.sessionId, bytes).catch(() => undefined);
   }
 
   /** Décision de l'utilisateur sur un certificat inconnu. */

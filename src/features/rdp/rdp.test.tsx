@@ -19,6 +19,7 @@ vi.mock('@/lib/ipc', async (importOriginal) => {
     rdpNativeCertificateDecision: vi.fn().mockResolvedValue(undefined),
     rdpNativeInput: vi.fn().mockResolvedValue(undefined),
     rdpNativeResize: vi.fn().mockResolvedValue(undefined),
+    rdpNativeFrameAck: vi.fn().mockResolvedValue(undefined),
     rdpNativeClipboardSync: vi.fn().mockResolvedValue(undefined),
     rdpNativeClose: vi.fn().mockResolvedValue(undefined),
   };
@@ -137,6 +138,27 @@ describe('onglet RDP', () => {
     });
     expect(useSessions.getState().tabs[0]?.status).toBe('connected');
     expect(rdpSession(id).canvas.width).toBe(1024);
+  });
+
+  it('acquitte les images reçues par lots, même ignorées', async () => {
+    const id = openTab();
+    render(<Panel id={id} />);
+    await vi.waitFor(() => {
+      expect(listeners).not.toBeNull();
+    });
+    act(() => {
+      listeners?.onEvent({ type: 'connected', width: 800, height: 600 });
+    });
+    // Région hors du bureau (ignorée) puis assez de données pour déclencher un acquittement.
+    const chunk = new ArrayBuffer(512 * 1024);
+    act(() => {
+      listeners?.onFrame(chunk);
+    });
+    expect(ipc.rdpNativeFrameAck).not.toHaveBeenCalled();
+    act(() => {
+      listeners?.onFrame(chunk);
+    });
+    expect(ipc.rdpNativeFrameAck).toHaveBeenCalledWith(7, 1024 * 1024);
   });
 
   it('bloque sans contournement un certificat modifié', async () => {

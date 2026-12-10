@@ -463,6 +463,18 @@ pub async fn rdp_native_resize(
     session.resize(width, height).await.map_err(Into::into)
 }
 
+/// Acquitte des octets d'image dessinés par l'interface (contrôle de flux : sans acquittement,
+/// le cœur cesse de lire le moteur, qui cesse de lire le serveur).
+#[tauri::command]
+pub fn rdp_native_frame_ack(
+    session_id: RdpSessionId,
+    bytes: u32,
+    sessions: State<'_, RdpSessions>,
+) -> Result<(), AppError> {
+    sessions.session(session_id)?.ack_frames(bytes as usize);
+    Ok(())
+}
+
 /// Propose au serveur le texte du presse-papiers local (onglet RDP activé). Le texte est lu ici
 /// et ne passe pas par l'interface ; sans effet si le partage est désactivé.
 #[tauri::command]

@@ -226,6 +226,7 @@ pub fn run() {
             commands::rdp::rdp_native_certificate_decision,
             commands::rdp::rdp_native_input,
             commands::rdp::rdp_native_resize,
+            commands::rdp::rdp_native_frame_ack,
             commands::rdp::rdp_native_clipboard_sync,
             commands::rdp::rdp_native_close,
             commands::rdp::rdp_certificate_list,

@@ -99,6 +99,7 @@ fn main() {
             "rdp_native_certificate_decision",
             "rdp_native_input",
             "rdp_native_resize",
+            "rdp_native_frame_ack",
             "rdp_native_clipboard_sync",
             "rdp_native_close",
             "rdp_certificate_list",

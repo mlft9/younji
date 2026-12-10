@@ -23,7 +23,7 @@ use rdp_protocol::{
 use secrecy::{ExposeSecret, SecretString};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::process::Child;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{Notify, mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 use zeroize::Zeroizing;
 
@@ -39,6 +39,10 @@ pub const CERTIFICATE_DECISION_TIMEOUT: Duration = Duration::from_secs(120);
 const CLOSE_GRACE: Duration = Duration::from_secs(3);
 /// Messages en attente vers le moteur.
 const HOST_QUEUE: usize = 256;
+/// Octets d'image envoyés à l'interface et pas encore acquittés au-delà desquels on cesse de
+/// lire le moteur (contrôle de flux, comme pour les terminaux) : le moteur bloque alors sur son
+/// écriture, cesse de lire le serveur, et TCP ralentit le serveur. Environ huit images 1080p.
+pub const FRAME_HIGH_WATERMARK: usize = 64 * 1024 * 1024;
 /// En-tête d'une région d'image transmise à l'interface : `x, y, largeur, hauteur` (u16 LE).
 pub const FRAME_HEADER_LEN: usize = 8;
 
@@ -170,11 +174,50 @@ impl NativeParams {
 
 type PendingDecision = Arc<Mutex<Option<oneshot::Sender<bool>>>>;
 
+/// Crédit d'images : octets transmis à l'interface et non encore acquittés.
+#[derive(Default)]
+struct FrameFlow {
+    unacked: Mutex<usize>,
+    acked: Notify,
+}
+
+impl FrameFlow {
+    fn ack(&self, bytes: usize) {
+        if let Ok(mut unacked) = self.unacked.lock() {
+            *unacked = unacked.saturating_sub(bytes);
+        }
+        self.acked.notify_waiters();
+    }
+
+    /// Attend que l'interface ait rattrapé son retard.
+    async fn wait_for_credit(&self) {
+        loop {
+            let notified = self.acked.notified();
+            // Verrou empoisonné : on ne bloque pas indéfiniment, la session se fermera ailleurs.
+            if self
+                .unacked
+                .lock()
+                .map_or(true, |unacked| *unacked < FRAME_HIGH_WATERMARK)
+            {
+                return;
+            }
+            notified.await;
+        }
+    }
+
+    fn sent(&self, bytes: usize) {
+        if let Ok(mut unacked) = self.unacked.lock() {
+            *unacked = unacked.saturating_add(bytes);
+        }
+    }
+}
+
 /// Session RDP intégrée : poignée vers le moteur et sa tâche de supervision.
 pub struct NativeSession {
     tx: mpsc::Sender<HostMessage>,
     decision: PendingDecision,
     cancel: CancellationToken,
+    flow: Arc<FrameFlow>,
 }
 
 impl NativeSession {
@@ -188,6 +231,16 @@ impl NativeSession {
         let start = params.into_start()?;
         let mut command = tokio::process::Command::new(engine);
         // Aucun argument : les paramètres (dont le mot de passe) passent par l'entrée standard.
+        // Environnement vidé : aucune variable héritée ne peut modifier le comportement du
+        // moteur (ex. `SSLKEYLOGFILE`, `RUST_LOG`, proxys). Sous Windows, on ne garde que ce
+        // dont le système a besoin pour charger les DLL et résoudre les noms.
+        command.env_clear();
+        #[cfg(windows)]
+        for name in ["SystemRoot", "SystemDrive", "windir"] {
+            if let Some(value) = std::env::var_os(name) {
+                command.env(name, value);
+            }
+        }
         command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -222,7 +275,9 @@ impl NativeSession {
         let (tx, rx) = mpsc::channel(HOST_QUEUE);
         let cancel = CancellationToken::new();
         let decision = PendingDecision::default();
+        let flow = Arc::new(FrameFlow::default());
         let supervisor = Supervisor {
+            flow: flow.clone(),
             tx: tx.clone(),
             decision: decision.clone(),
             cancel: cancel.clone(),
@@ -239,6 +294,7 @@ impl NativeSession {
             tx,
             decision,
             cancel,
+            flow,
         }
     }
 
@@ -278,6 +334,11 @@ impl NativeSession {
         }
         self.send(HostMessage::ClipboardText(ClipboardText(text)))
             .await
+    }
+
+    /// Acquitte des octets d'image affichés par l'interface (contrôle de flux).
+    pub fn ack_frames(&self, bytes: usize) {
+        self.flow.ack(bytes);
     }
 
     /// Décision de l'utilisateur sur un certificat inconnu.
@@ -369,6 +430,7 @@ fn end_result(reason: EndReason) -> Result<(), RdpError> {
 }
 
 struct Supervisor {
+    flow: Arc<FrameFlow>,
     tx: mpsc::Sender<HostMessage>,
     decision: PendingDecision,
     cancel: CancellationToken,
@@ -441,7 +503,10 @@ impl Supervisor {
                     {
                         return Err(RdpError::EngineFailed);
                     }
-                    self.sink.frame(frame_bytes(x, y, width, height, &rgba));
+                    self.flow.wait_for_credit().await;
+                    let bytes = frame_bytes(x, y, width, height, &rgba);
+                    self.flow.sent(bytes.len());
+                    self.sink.frame(bytes);
                 }
                 EngineMessage::ClipboardText(ClipboardText(text)) => {
                     if desktop.is_none() {
@@ -619,6 +684,27 @@ mod tests {
         assert_eq!(p.into_start().unwrap_err(), RdpError::InvalidPassword);
         let start = params().into_start().unwrap();
         assert_eq!(start.password.as_str(), "pw");
+    }
+
+    #[tokio::test]
+    async fn frames_stop_until_the_interface_acknowledges_them() {
+        let flow = Arc::new(FrameFlow::default());
+        flow.wait_for_credit().await;
+        flow.sent(FRAME_HIGH_WATERMARK);
+        let waiting = tokio::spawn({
+            let flow = flow.clone();
+            async move { flow.wait_for_credit().await }
+        });
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(!waiting.is_finished());
+        flow.ack(1024);
+        tokio::time::timeout(Duration::from_secs(1), waiting)
+            .await
+            .unwrap()
+            .unwrap();
+        // Un acquittement excessif ne crée pas de crédit négatif.
+        flow.ack(usize::MAX);
+        assert_eq!(*flow.unacked.lock().unwrap(), 0);
     }
 
     #[tokio::test]

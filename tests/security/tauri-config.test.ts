@@ -261,6 +261,7 @@ describe('capabilities', () => {
       'allow-rdp-native-certificate-decision',
       'allow-rdp-native-input',
       'allow-rdp-native-resize',
+      'allow-rdp-native-frame-ack',
       'allow-rdp-native-clipboard-sync',
       'allow-rdp-native-close',
       'allow-rdp-certificate-list',
