@@ -13,11 +13,11 @@ name = "younji_lib"
 crate-type = ["rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.7.5", features = ["isolation"] }
+tauri-build = { version = "2.8.0", features = ["isolation"] }
 
 [dependencies]
 # `isolation` : modèle d'isolation de l'IPC (ADR-015).
-tauri = { version = "2.12.6", features = ["isolation"] }
+tauri = { version = "2.13.0", features = ["isolation"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -30,7 +30,7 @@ core-import = { version = "0.1.0", path = "../crates/core-import" }
 core-rdp = { version = "0.1.0", path = "../crates/core-rdp" }
 core-term = { version = "0.1.0", path = "../crates/core-term" }
 core-vault = { version = "0.1.0", path = "../crates/core-vault" }
-tauri-plugin-dialog = "2.8.4"
+tauri-plugin-dialog = "2.9.0"
 secrecy = { version = "0.10.3", features = ["serde"] }
 tokio = { version = "1.54", features = ["macros", "sync", "time"] }
 tempfile = "3"
