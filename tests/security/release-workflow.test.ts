@@ -80,6 +80,11 @@ describe('workflow de release', () => {
     expect(build).toMatch(/npm ci --ignore-scripts/);
     expect(build).toMatch(/-- --locked/);
     expect(release).not.toMatch(/rust-cache|cache: npm|actions\/cache/);
+    // setup-node active seul le cache npm si package.json déclare packageManager : coupé partout.
+    const setupNode = release.match(/actions\/setup-node@/g) ?? [];
+    const noCache = release.match(/package-manager-cache: false/g) ?? [];
+    expect(setupNode.length).toBeGreaterThan(0);
+    expect(noCache).toHaveLength(setupNode.length);
   });
 
   it('vérifie les signatures avant de créer une release en brouillon', () => {

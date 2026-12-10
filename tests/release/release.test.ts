@@ -117,6 +117,21 @@ describe('verifyMinisign', () => {
     );
   });
 
+  it('refuse une ligne vide, comme minisign-verify côté application', () => {
+    const lines = Buffer.from(UPSTREAM_SIGNATURE, 'base64').toString('utf8').split('\n');
+    lines.splice(2, 0, '');
+    expect(() =>
+      verifyMinisign(Buffer.from('test'), b64(lines.join('\n')), UPSTREAM_PUBKEY),
+    ).toThrow(/mal formée|base64 invalide/);
+  });
+
+  it('accepte un retour à la ligne final et des fins de ligne Windows', () => {
+    const crlf = Buffer.from(UPSTREAM_SIGNATURE, 'base64').toString('utf8').replace(/\n/g, '\r\n');
+    expect(
+      signedVersion(verifyMinisign(Buffer.from('test'), b64(`${crlf}\r\n`), UPSTREAM_PUBKEY)),
+    ).toBe('2.0.0');
+  });
+
   it('refuse des entrées mal formées', () => {
     expect(() => verifyMinisign(Buffer.from('x'), 'pas du base64 !', UPSTREAM_PUBKEY)).toThrow(
       /base64 invalide/,
@@ -161,8 +176,8 @@ describe('buildManifest', () => {
         'Younji_0.2.0_x64_fr-FR.msi.sig': `${msiSig}\n`,
         'Younji_0.2.0_amd64.AppImage': appimage,
         'Younji_0.2.0_amd64.AppImage.sig': key.sign(appimage, 'timestamp:1\tversion:0.2.0'),
-        // Paquet .deb sans .sig : publié pour une installation manuelle, absent de latest.json.
         'Younji_0.2.0_amd64.deb': 'deb',
+        'Younji_0.2.0_amd64.deb.sig': key.sign(Buffer.from('deb'), 'timestamp:1\tversion:0.2.0'),
         'SHA256SUMS.txt': 'sommes',
       }),
     });
@@ -172,6 +187,7 @@ describe('buildManifest', () => {
     expect(Object.keys(manifest.platforms).sort()).toEqual([
       'linux-x86_64',
       'linux-x86_64-appimage',
+      'linux-x86_64-deb',
       'windows-x86_64',
       'windows-x86_64-msi',
       'windows-x86_64-nsis',
@@ -233,11 +249,28 @@ describe('buildManifest', () => {
         files: files({
           'Younji_0.2.0_x64-setup.exe': nsis,
           'Younji_0.2.0_x64-setup.exe.sig': key.sign(nsis, 'version:0.2.0'),
-          'Younji_0.2.0_amd64.AppImage': appimage,
         }),
       }),
     ).toThrow(/\.AppImage » signé introuvable/);
   });
+
+  it.each(['autre.AppImage', 'Younji_0.2.0_amd64.deb', 'autre-setup.exe', 'x.msi'])(
+    'refuse de publier un installeur sans signature (%s)',
+    (unsigned) => {
+      expect(() =>
+        buildManifest({
+          ...base,
+          files: files({
+            'Younji_0.2.0_x64-setup.exe': nsis,
+            'Younji_0.2.0_x64-setup.exe.sig': key.sign(nsis, 'version:0.2.0'),
+            'Younji_0.2.0_amd64.AppImage': appimage,
+            'Younji_0.2.0_amd64.AppImage.sig': key.sign(appimage, 'version:0.2.0'),
+            [unsigned]: 'x',
+          }),
+        }),
+      ).toThrow(/installeur non signé/);
+    },
+  );
 
   it('refuse plusieurs installeurs du même type', () => {
     expect(() =>

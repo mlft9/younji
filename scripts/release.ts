@@ -92,12 +92,15 @@ function decodeBase64(value: string, what: string): Buffer {
   return Buffer.from(trimmed, 'base64');
 }
 
-/** Lignes non vides d'un fichier minisign, sans retour chariot (fichiers produits sous Windows). */
+/**
+ * Lignes d'un fichier minisign, lues par position comme le fait `minisign-verify` côté
+ * application : seul un retour à la ligne final est ignoré, aucune ligne vide n'est sautée.
+ */
 function minisignLines(text: string): string[] {
   return text
+    .replace(/\r?\n$/, '')
     .split('\n')
-    .map((line) => line.replace(/\r$/, ''))
-    .filter((line) => line !== '');
+    .map((line) => line.replace(/\r$/, ''));
 }
 
 function ed25519Key(raw: Buffer) {
@@ -206,6 +209,10 @@ export function buildManifest(input: ManifestInput): Manifest {
 
   for (const name of input.files.keys()) {
     if (!SAFE_FILE.test(name)) throw new ReleaseError(`nom de fichier refusé « ${name} »`);
+    // Tout installeur publié doit être signé, même s'il n'est pas dans latest.json.
+    if (UPDATABLE.some((kind) => name.endsWith(kind.suffix)) && !input.files.has(`${name}.sig`)) {
+      throw new ReleaseError(`installeur non signé « ${name} »`);
+    }
   }
 
   const platforms: Record<string, PlatformEntry> = {};
