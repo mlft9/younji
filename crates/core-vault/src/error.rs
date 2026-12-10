@@ -108,6 +108,12 @@ pub enum VaultError {
     /// Une identité ne peut pas avoir à la fois une clé du coffre et une clé FIDO2.
     #[error("identité avec deux clés")]
     IdentityKeyConflict,
+    /// Certificat RDP mal formé (extrémité ou empreinte).
+    #[error("certificat RDP invalide")]
+    InvalidRdpCertificate,
+    /// Un autre certificat est déjà accepté pour ce serveur RDP : il faut d'abord le supprimer.
+    #[error("un autre certificat est déjà accepté pour ce serveur")]
+    RdpCertificateConflict,
 }
 
 impl VaultError {
@@ -146,6 +152,8 @@ impl VaultError {
             Self::SystemUnlockInvalid => "vault.system_unlock_invalid",
             Self::InvalidAgentKey => "vault.invalid_agent_key",
             Self::IdentityKeyConflict => "vault.identity_key_conflict",
+            Self::InvalidRdpCertificate => "vault.invalid_rdp_certificate",
+            Self::RdpCertificateConflict => "vault.rdp_certificate_conflict",
         }
     }
 
@@ -183,6 +191,8 @@ impl VaultError {
         Self::SystemUnlockInvalid,
         Self::InvalidAgentKey,
         Self::IdentityKeyConflict,
+        Self::InvalidRdpCertificate,
+        Self::RdpCertificateConflict,
     ];
 }
 

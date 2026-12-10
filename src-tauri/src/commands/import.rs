@@ -555,7 +555,8 @@ fn apply_backup(
                 identities: backup.identities().len(),
                 keys: backup.keys().len(),
                 snippets: backup.snippets().len(),
-                known_hosts: backup.known_hosts().lines().count(),
+                // Clés d'hôte SSH et certificats RDP acceptés : même nature (TOFU).
+                known_hosts: backup.known_hosts().lines().count() + backup.rdp_certificates().len(),
                 skipped: 0,
             };
             *data = backup;
@@ -568,6 +569,7 @@ fn apply_backup(
                 identities,
                 keys,
                 snippets,
+                rdp_certificates,
                 skipped,
             } = data.merge_from(&backup)?;
             // Clés d'hôte : même règle que l'import de known_hosts (jamais une autre clé pour un
@@ -585,7 +587,7 @@ fn apply_backup(
                 identities,
                 keys,
                 snippets,
-                known_hosts: merge.added_count,
+                known_hosts: merge.added_count + rdp_certificates,
                 skipped: skipped + merge.skipped_count,
             })
         }

@@ -41,6 +41,8 @@ pub const MAX_ENTRIES: usize = 1_000;
 pub const MAX_KNOWN_HOSTS_LEN: usize = 4 * 1024 * 1024;
 /// Nombre maximal de snippets.
 pub const MAX_SNIPPETS: usize = 1_000;
+/// Nombre maximal de certificats RDP acceptés (TOFU, étape 12).
+pub const MAX_RDP_CERTIFICATES: usize = 1_000;
 /// Taille maximale du contenu d'un snippet, en octets.
 pub const MAX_SNIPPET_LEN: usize = 16 * 1024;
 /// Longueur maximale de la description d'un snippet, en caractères.
@@ -322,6 +324,9 @@ pub struct VaultData {
     /// Snippets (étape 5). Absent des coffres créés avant l'étape 5 : liste vide par défaut.
     #[serde(default)]
     snippets: Vec<Snippet>,
+    /// Certificats RDP acceptés (TOFU, étape 12). Absent des coffres plus anciens : liste vide.
+    #[serde(default)]
+    rdp_certificates: Vec<RdpCertificate>,
     /// Tunnels enregistrés par les versions de test de l'étape 6, retirée (ADR-038). Le champ
     /// est accepté à la lecture puis oublié, et jamais réécrit : sans lui, ces coffres seraient
     /// refusés (`deny_unknown_fields`). Le contenu n'est ni interprété ni conservé.
@@ -337,6 +342,7 @@ impl fmt::Debug for VaultData {
             .field("identities", &self.identities.len())
             .field("keys", &self.keys.len())
             .field("snippets", &self.snippets.len())
+            .field("rdp_certificates", &self.rdp_certificates.len())
             .finish_non_exhaustive()
     }
 }
@@ -352,6 +358,7 @@ impl Default for VaultData {
             known_hosts: String::new(),
             settings: VaultSettings::default(),
             snippets: Vec::new(),
+            rdp_certificates: Vec::new(),
             _legacy_tunnels: serde::de::IgnoredAny,
         }
     }
@@ -370,6 +377,8 @@ pub struct MergeCounts {
     pub keys: usize,
     /// Snippets ajoutés.
     pub snippets: usize,
+    /// Certificats RDP ajoutés.
+    pub rdp_certificates: usize,
     /// Entrées déjà présentes, ignorées.
     pub skipped: usize,
 }
@@ -437,6 +446,54 @@ pub struct NewKey {
     pub public_key: String,
     /// Clé privée OpenSSH non chiffrée.
     pub private_key: SecretString,
+}
+
+/// Certificat RDP accepté : extrémité (`hôte:port`, normalisée par [`rdp_endpoint`]) et
+/// empreinte SHA-256 du certificat feuille (DER), en hexadécimal minuscule.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RdpCertificate {
+    /// Extrémité `hôte:port` (ou `[ipv6]:port`), hôte en minuscules.
+    pub endpoint: String,
+    /// Empreinte SHA-256 (64 caractères hexadécimaux minuscules).
+    pub sha256: String,
+}
+
+/// Extrémité normalisée d'un serveur RDP, clé des certificats acceptés.
+pub fn rdp_endpoint(address: &str, port: u16) -> String {
+    let host = address.trim().trim_end_matches('.').to_ascii_lowercase();
+    if host.contains(':') {
+        format!("[{host}]:{port}")
+    } else {
+        format!("{host}:{port}")
+    }
+}
+
+fn check_rdp_endpoint(endpoint: &str) -> Result<(), VaultError> {
+    let invalid = || VaultError::InvalidRdpCertificate;
+    let (host, port) = endpoint.rsplit_once(':').ok_or_else(invalid)?;
+    let host = host
+        .strip_prefix('[')
+        .and_then(|h| h.strip_suffix(']'))
+        .unwrap_or(host);
+    let port_ok = port.parse::<u16>().is_ok_and(|p| p != 0) && !port.starts_with('0');
+    let host_ok = !host.is_empty()
+        && host.len() <= MAX_ADDRESS_LEN
+        && host.chars().all(|c| {
+            c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-' | ':' | '_')
+        });
+    if port_ok && host_ok && rdp_endpoint(host, port.parse().unwrap_or(0)) == endpoint {
+        Ok(())
+    } else {
+        Err(invalid())
+    }
+}
+
+fn is_sha256_hex(text: &str) -> bool {
+    text.len() == 64
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 fn has_control(text: &str) -> bool {
@@ -622,8 +679,19 @@ impl VaultData {
             || self.keys.len() > MAX_ENTRIES
             || self.known_hosts.len() > MAX_KNOWN_HOSTS_LEN
             || self.snippets.len() > MAX_SNIPPETS
+            || self.rdp_certificates.len() > MAX_RDP_CERTIFICATES
         {
             return Err(VaultError::InvalidFile);
+        }
+        // Certificats RDP : extrémité normalisée, empreinte valide, une seule par extrémité.
+        let mut endpoints = std::collections::HashSet::new();
+        for cert in &self.rdp_certificates {
+            let valid = check_rdp_endpoint(&cert.endpoint).is_ok()
+                && is_sha256_hex(&cert.sha256)
+                && endpoints.insert(cert.endpoint.as_str());
+            if !valid {
+                return Err(VaultError::InvalidFile);
+            }
         }
         // Délai de verrouillage : une des valeurs proposées, jamais « jamais » ni zéro (un coffre
         // ou une sauvegarde fabriqués ne doivent pas pouvoir désactiver le verrouillage).
@@ -773,11 +841,26 @@ impl VaultData {
                 counts.snippets += 1;
             }
         }
+        // Certificats RDP : comme les clés d'hôte, une confiance existante n'est jamais remplacée
+        // par celle d'une sauvegarde (même extrémité, autre empreinte : ignoré).
+        for cert in &other.rdp_certificates {
+            if merged
+                .rdp_certificates
+                .iter()
+                .any(|c| c.endpoint == cert.endpoint)
+            {
+                counts.skipped += 1;
+            } else {
+                merged.rdp_certificates.push(cert.clone());
+                counts.rdp_certificates += 1;
+            }
+        }
         if merged.hosts.len() > MAX_HOSTS
             || merged.groups.len() > MAX_ENTRIES
             || merged.identities.len() > MAX_ENTRIES
             || merged.keys.len() > MAX_ENTRIES
             || merged.snippets.len() > MAX_SNIPPETS
+            || merged.rdp_certificates.len() > MAX_RDP_CERTIFICATES
         {
             return Err(VaultError::TooManyEntries);
         }
@@ -1083,6 +1166,61 @@ impl VaultData {
             return Err(VaultError::KnownHostsTooLarge);
         }
         self.known_hosts = content;
+        Ok(())
+    }
+
+    /// Certificats RDP acceptés (TOFU).
+    pub fn rdp_certificates(&self) -> &[RdpCertificate] {
+        &self.rdp_certificates
+    }
+
+    /// Empreinte acceptée pour une extrémité RDP (`rdp_endpoint`), si elle est connue.
+    pub fn rdp_certificate(&self, endpoint: &str) -> Option<&str> {
+        self.rdp_certificates
+            .iter()
+            .find(|c| c.endpoint == endpoint)
+            .map(|c| c.sha256.as_str())
+    }
+
+    /// Accepte le certificat d'une extrémité RDP inconnue. Une extrémité déjà connue n'est
+    /// **jamais** remplacée (TOFU strict) : il faut d'abord supprimer l'ancien certificat.
+    pub fn trust_rdp_certificate(
+        &mut self,
+        endpoint: &str,
+        sha256: &str,
+    ) -> Result<(), VaultError> {
+        check_rdp_endpoint(endpoint)?;
+        if !is_sha256_hex(sha256) {
+            return Err(VaultError::InvalidRdpCertificate);
+        }
+        match self.rdp_certificate(endpoint) {
+            Some(known) if known == sha256 => Ok(()),
+            Some(_) => Err(VaultError::RdpCertificateConflict),
+            None if self.rdp_certificates.len() >= MAX_RDP_CERTIFICATES => {
+                Err(VaultError::TooManyEntries)
+            }
+            None => {
+                self.rdp_certificates.push(RdpCertificate {
+                    endpoint: endpoint.to_owned(),
+                    sha256: sha256.to_owned(),
+                });
+                Ok(())
+            }
+        }
+    }
+
+    /// Supprime un certificat RDP accepté (désignation exacte : extrémité et empreinte).
+    pub fn remove_rdp_certificate(
+        &mut self,
+        endpoint: &str,
+        sha256: &str,
+    ) -> Result<(), VaultError> {
+        let before = self.rdp_certificates.len();
+        self.rdp_certificates
+            .retain(|c| !(c.endpoint == endpoint && c.sha256 == sha256));
+        if self.rdp_certificates.len() == before {
+            return Err(VaultError::EntryNotFound);
+        }
         Ok(())
     }
 
@@ -1427,6 +1565,91 @@ mod tests {
         assert_eq!(data.set_auto_lock(0), Err(VaultError::InvalidAutoLock));
         assert_eq!(data.set_auto_lock(7), Err(VaultError::InvalidAutoLock));
         assert_eq!(data.settings().auto_lock_minutes, 5);
+    }
+
+    const FP_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const FP_B: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    #[test]
+    fn rdp_endpoints_are_normalized() {
+        assert_eq!(rdp_endpoint("Win.Lab.", 3389), "win.lab:3389");
+        assert_eq!(rdp_endpoint("fe80::1", 3389), "[fe80::1]:3389");
+        assert!(check_rdp_endpoint("win.lab:3389").is_ok());
+        assert!(check_rdp_endpoint("[fe80::1]:3389").is_ok());
+        for bad in [
+            "Win.lab:3389",
+            "win.lab",
+            "win.lab:0",
+            "win.lab:03389",
+            ":3389",
+            "a b:1",
+            "win.lab:99999",
+        ] {
+            assert_eq!(
+                check_rdp_endpoint(bad),
+                Err(VaultError::InvalidRdpCertificate),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn rdp_certificates_are_trusted_once_and_never_replaced() {
+        let mut data = VaultData::default();
+        assert_eq!(data.rdp_certificate("win.lab:3389"), None);
+        data.trust_rdp_certificate("win.lab:3389", FP_A).unwrap();
+        assert_eq!(data.rdp_certificate("win.lab:3389"), Some(FP_A));
+        // Même empreinte : sans effet ; autre empreinte : refusée.
+        data.trust_rdp_certificate("win.lab:3389", FP_A).unwrap();
+        assert_eq!(
+            data.trust_rdp_certificate("win.lab:3389", FP_B),
+            Err(VaultError::RdpCertificateConflict)
+        );
+        assert_eq!(data.rdp_certificate("win.lab:3389"), Some(FP_A));
+        // Empreinte mal formée.
+        assert_eq!(
+            data.trust_rdp_certificate("win.lab:3390", &FP_A.to_uppercase()),
+            Err(VaultError::InvalidRdpCertificate)
+        );
+        // Suppression exacte seulement.
+        assert_eq!(
+            data.remove_rdp_certificate("win.lab:3389", FP_B),
+            Err(VaultError::EntryNotFound)
+        );
+        data.remove_rdp_certificate("win.lab:3389", FP_A).unwrap();
+        data.trust_rdp_certificate("win.lab:3389", FP_B).unwrap();
+        data.check_loaded().unwrap();
+    }
+
+    #[test]
+    fn rdp_certificates_are_checked_on_load_and_merged_without_replacing() {
+        let mut data = VaultData::default();
+        data.trust_rdp_certificate("win.lab:3389", FP_A).unwrap();
+        let mut backup = VaultData::default();
+        backup.trust_rdp_certificate("win.lab:3389", FP_B).unwrap();
+        backup.trust_rdp_certificate("srv.lab:3389", FP_B).unwrap();
+        let counts = data.merge_from(&backup).unwrap();
+        assert_eq!(counts.rdp_certificates, 1);
+        assert_eq!(counts.skipped, 1);
+        assert_eq!(data.rdp_certificate("win.lab:3389"), Some(FP_A));
+
+        // Doublon ou entrée mal formée dans un fichier relu : refusé.
+        let mut forged = data.clone();
+        forged.rdp_certificates.push(RdpCertificate {
+            endpoint: "win.lab:3389".into(),
+            sha256: FP_B.into(),
+        });
+        assert_eq!(forged.check_loaded(), Err(VaultError::InvalidFile));
+        let mut forged = data.clone();
+        forged.rdp_certificates[0].endpoint = "WIN.lab:3389".into();
+        assert_eq!(forged.check_loaded(), Err(VaultError::InvalidFile));
+
+        // Ancien coffre sans le champ : liste vide.
+        let json = serde_json::to_string(&VaultData::default()).unwrap();
+        let without: String = json.replace(",\"rdpCertificates\":[]", "");
+        assert!(!without.contains("rdpCertificates"));
+        let old: VaultData = serde_json::from_str(&without).unwrap();
+        assert!(old.rdp_certificates().is_empty());
     }
 
     #[test]
