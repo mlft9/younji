@@ -1101,8 +1101,18 @@ Permissions en lecture seule, actions épinglées par SHA, `persist-credentials:
 | cargo-deny | Avis RustSec, licences compatibles GPL-3.0, sources (`deny.toml`) ; second passage sur le moteur RDP (`crates/rdp-engine/deny.toml`, une exception justifiée, ADR-044) |
 | gitleaks | Binaire épinglé et vérifié par SHA-256, analyse de tout l'historique |
 
-### `build.yml` (manuel ou tag `v*`)
-Matrice `windows-latest` (NSIS + MSI) et `ubuntu-22.04` (deb + AppImage). `npm ci --ignore-scripts`, puis compilation directe par la CLI Tauri (`npx tauri build --ci --config src-tauri/tauri.bundle.conf.json --bundles … -- --locked`), qui compile d'abord le moteur RDP en release (`scripts/build-rdp.mjs --release`, son propre `Cargo.lock` en `--locked`) et l'embarque à côté de l'exécutable : pas d'action tierce supplémentaire, aucun secret. Les artefacts de mise à jour signés (`createUpdaterArtifacts`) ne sont pas encore produits (ADR-045). Installeurs publiés en artefacts du workflow (14 jours), pas de release tant que le dépôt est privé.
+### `build.yml` (manuel uniquement)
+Matrice `windows-latest` (NSIS + MSI) et `ubuntu-22.04` (deb + AppImage). `npm ci --ignore-scripts`, puis compilation directe par la CLI Tauri (`npx tauri build --ci --config src-tauri/tauri.bundle.conf.json --bundles … -- --locked`), qui compile d'abord le moteur RDP en release (`scripts/build-rdp.mjs --release`, son propre `Cargo.lock` en `--locked`) et l'embarque à côté de l'exécutable : pas d'action tierce supplémentaire, aucun secret. Installeurs non signés publiés en artefacts du workflow (14 jours), pour tester une branche. Les versions publiées passent par `release.yml`.
+
+### `release.yml` (tag `v*`, ADR-048)
+| Job | Secrets | Contenu |
+|---|---|---|
+| `verify` | aucun | `node scripts/release.ts verify-version` : tag = version de `package.json` et `Cargo.toml`, clé publique présente, section du `CHANGELOG.md` présente |
+| `build` | aucun | Même compilation que `build.yml` (Windows NSIS + MSI, Linux deb + AppImage), **sans cache** ; installeurs rassemblés à plat et transmis en artefact (1 jour) |
+| `sign` | `TAURI_SIGNING_PRIVATE_KEY(_PASSWORD)`, environnement `release` (tags `v*`, approbation du porteur) | `npx tauri signer sign --app-version <version>` sur chaque installeur ; la clé n'est visible que de cette étape, qui ne lance que la CLI Tauri |
+| `publish` | aucun ; `contents: write`, `id-token: write`, `attestations: write` | `node scripts/release.ts manifest` (vérifie chaque `.sig` avec la clé publique de `tauri.conf.json` et la version signée, puis écrit `latest.json`), `SHA256SUMS.txt`, attestation de provenance SLSA (`actions/attest`), `gh release create --draft --verify-tag` |
+
+`latest.json` : `windows-x86_64` et `windows-x86_64-nsis` → setup NSIS, `windows-x86_64-msi` → MSI, `linux-x86_64` et `linux-x86_64-appimage` → AppImage, `linux-x86_64-deb` → paquet deb (le plugin choisit d'abord la clé de son type d'installation). Notes : section du `CHANGELOG.md`, bornées à 4 000 caractères.
 
 ### Dependabot
 Hebdomadaire pour cargo (workspace principal et, séparément, `crates/rdp-engine`), npm et github-actions, mises à jour mineures groupées, **délai de 7 jours** (`cooldown`) avant d'adopter une nouvelle version, pour laisser le temps de détecter une publication compromise.

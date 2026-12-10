@@ -17,7 +17,7 @@ disable-model-invocation: true
 4. Dans `CHANGELOG.md`, renomme `[Non publié]` en `[$0] - <date du jour AAAA-MM-JJ>` et ajoute une nouvelle section `[Non publié]` vide au-dessus.
 5. Commite : `chore(release): version $0`.
 6. Montre le résumé : versions modifiées, extrait du CHANGELOG.
-7. **Demande l'accord** avant de lancer `git tag -a v$0 -m "Version $0"` puis `git push origin main --follow-tags`. Le tag déclenche `build.yml`.
-8. Une fois le push fait, rappelle au porteur où trouver les installeurs : onglet Actions, puis le run du tag, puis Artifacts. Après publication, les installeurs seront aussi dans les Releases.
+7. `main` est protégée (PR obligatoire) et la création des tags `v*` est réservée aux administrateurs : pousse ce commit sur une branche et ouvre une PR. Ne crée **pas** le tag toi-même.
+8. Rappelle au porteur la suite (`docs/MISES_A_JOUR.md` §4 bis) : après la fusion, il crée et pousse `v$0` ; le tag déclenche `release.yml` (ADR-048), qui attend son approbation avant de signer, puis crée une release **en brouillon** qu'il relit et publie.
 
 Ne touche jamais aux clés de signature : elles vivent uniquement dans les secrets GitHub.

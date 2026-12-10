@@ -18,5 +18,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["vite.config.ts", "eslint.config.js", "tests"]
+  "include": ["vite.config.ts", "eslint.config.js", "tests", "scripts/**/*.ts"]
 }

@@ -6,9 +6,10 @@ paths:
 
 # Règles CI / chaîne d'approvisionnement
 
-- Le dépôt est **public** depuis l'étape 0 (ADR-016) : tout ce qui est poussé (historique, journaux de CI, artefacts) est visible de tous. Par sobriété, les tests rapides tournent sous Linux à chaque push, et `build.yml` (Windows + Linux) uniquement en manuel (`workflow_dispatch`) ou sur tag `v*`.
+- Le dépôt est **public** depuis l'étape 0 (ADR-016) : tout ce qui est poussé (historique, journaux de CI, artefacts) est visible de tous. Par sobriété, les tests rapides tournent sous Linux à chaque push, `build.yml` (Windows + Linux) uniquement en manuel (`workflow_dispatch`), et `release.yml` uniquement sur tag `v*` (ADR-048).
 - Des PR peuvent venir de forks : aucun secret ne doit être accessible à un workflow déclenché par `pull_request`.
-- Utilise le cache (`Swatinem/rust-cache`, cache npm) pour réduire les durées.
+- Utilise le cache (`Swatinem/rust-cache`, cache npm) pour réduire les durées, **sauf dans `release.yml`** (pas de cache pour un binaire signé, ADR-048).
+- La clé de signature des mises à jour n'est accessible qu'au job `sign` de `release.yml` (environnement `release`), dans une seule étape qui ne lance que `tauri signer sign`. Garde-fou : `tests/security/release-workflow.test.ts`.
 - **Actions épinglées par SHA complet**, avec la version en commentaire (`uses: actions/checkout@<sha> # v4.x.x`). Dependabot les met à jour.
 - `permissions:` explicites et minimales au niveau du workflow (`contents: read` par défaut), élargies seulement dans le job qui en a besoin.
 - Jamais de `pull_request_target` avec un checkout du code de la PR.

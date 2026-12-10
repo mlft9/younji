@@ -747,3 +747,26 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 **Conséquences** :
 - Les builds non signés restent possibles sans secret ; seuls les builds signés produisent les `.sig`.
 - Tant que le dépôt est privé, `releases/latest/download/latest.json` répond 404 : la recherche de mise à jour renvoie une erreur réseau. À trancher par le porteur (dépôt public ou autre point d'accès HTTPS public, par un nouvel ADR). Aucun jeton GitHub ne sera embarqué dans l'application.
+
+## ADR-048 — Workflow de publication signée, clé isolée et release en brouillon
+**Statut** : Acceptée (10/12/2026) — plan validé par le porteur ; le choix d'un job de signature séparé (au lieu de `tauri bundle` avec la clé) a été pris en autonomie pendant la réalisation, à relire par le porteur. Complète ADR-045 et ADR-047.
+**Contexte** : APP-07 demande des mises à jour signées. La clé privée minisign est dans l'environnement GitHub `release` (limité aux tags `v*`, approbation du porteur). Une compilation Tauri exécute du code tiers : scripts `build.rs` et macros de centaines de crates, outillage Vite, et outils de packaging téléchargés au moment du bundle (linuxdeploy, NSIS, WiX). Tout ce code verrait la clé si elle était dans l'environnement de `tauri build`.
+**Décision** :
+- Nouveau workflow `release.yml`, déclenché **uniquement** par un tag `v*`. `build.yml` ne réagit plus aux tags (manuel uniquement).
+- **Compilation sans secret**, puis **signature dans un job séparé** : seul le job `sign` utilise l'environnement `release`, et seule son étape de signature reçoit la clé, en variables d'environnement, pour lancer `tauri signer sign --app-version` (CLI figée par `package-lock.json`). `createUpdaterArtifacts` n'est donc pas utilisé en CI (il reste pour `npm run build:app:signed` en local).
+- **Vérification avant publication** (`scripts/release.ts`, sans dépendance) : tag = version du projet ; chaque `.sig` vérifié avec la clé publique de `tauri.conf.json` (minisign : identifiant de clé, Ed25519 préhaché BLAKE2b-512, signature globale du commentaire de confiance) et doit porter la version du tag (`requireSignedVersion`).
+- **Séparation des privilèges** : le job qui détient la clé n'a que `contents: read` ; le job qui écrit la release n'a pas la clé.
+- **Release en brouillon** : invisible pour `releases/latest/download/latest.json` tant que le porteur ne l'a pas publiée. Avec l'approbation de l'environnement, cela fait deux validations humaines.
+- **Pas de cache** (npm, Rust) dans ce workflow : un cache partagé avec d'autres workflows pourrait être empoisonné et finir dans un binaire signé. Exception assumée à la règle « utilise le cache » de `.claude/rules/ci.md`.
+- `SHA256SUMS.txt` et **attestation de provenance SLSA** (`actions/attest`, Sigstore, vérifiable par `gh attestation verify`).
+- Uniquement des actions officielles `actions/*`, épinglées par SHA, et `gh` : rien à ajouter à la liste blanche des actions.
+**Alternatives écartées** :
+- `tauri build` (ou `tauri bundle`) avec la clé dans l'environnement : expose la clé aux scripts de compilation et aux outils de packaging téléchargés.
+- Action tierce `tauri-apps/tauri-action` : hors liste blanche, et même exposition de la clé.
+- Publication directe (non brouillon) : une erreur de contenu partirait chez les utilisateurs dès la fin du run.
+**Conséquences** :
+- Un tag déclenche une compilation, puis attend l'approbation du porteur avant la signature, puis crée un brouillon que le porteur publie à la main.
+- Le workflow ne peut être testé de bout en bout qu'avec un vrai tag : premier essai conseillé avec une pré-version (`v0.2.0-rc.1`, marquée « pre-release », que `releases/latest` ignore aussi).
+- Une signature faite avec une mauvaise clé, ou sans la bonne version, fait échouer le run avant toute release.
+- Garde-fou `tests/security/release-workflow.test.ts` : la clé ne doit apparaître que dans l'étape de signature.
+

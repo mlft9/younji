@@ -20,7 +20,7 @@ Les identifiants (SSH-01, VLT-02…) renvoient au `docs/CAHIER_DES_CHARGES.md`.
 | 10 | Déverrouillage par le système | ✅ |
 | 11 | Clés FIDO2 | ✅ |
 | 12 | RDP natif (IronRDP) + mises à jour intégrées | 🟨 |
-| 13 | Finitions et publication | ⬜ |
+| 13 | Finitions et publication | 🟨 |
 | **Phase 2** | **Younji, le client qui protège** | |
 | 14 | Observer et tracer | ⬜ |
 | 15 | Modification sûre, durcissement SSH et Proxmox | ⬜ |
@@ -211,7 +211,9 @@ Contenu : crate `core-rdp`, rendu dans un onglet (canvas, envoi de régions modi
 ## Étape 13 — Finitions et publication
 > Avancés à la fin de l'étape 0 (ADR-016) : `LICENSE` GPL-3.0, `SECURITY.md` et passage du dépôt en public.
 
-Contenu : version portable (APP-06), mises à jour signées (APP-07 : mécanisme livré à l'étape 12, ADR-045 ; reste la génération des clés, leurs secrets GitHub et le workflow de publication signée, réservés au porteur), README illustré (captures, GIF), `ARCHITECTURE.md` finalisé, demande de signature à la SignPath Foundation, vérification que le nom « Younji » n'est pas une marque déposée dans le domaine logiciel (INPI, EUIPO) avant la publication.
+> En cours. Mises à jour signées : clés et secrets en place (ADR-047), workflow de publication signée `release.yml` livré (ADR-048), en attente d'un premier tag de test par le porteur.
+
+Contenu : version portable (APP-06), mises à jour signées (APP-07 : mécanisme livré à l'étape 12, ADR-045 ; clés, secrets et workflow de publication signée faits, ADR-047 et ADR-048), README illustré (captures, GIF), `ARCHITECTURE.md` finalisé, demande de signature à la SignPath Foundation, vérification que le nom « Younji » n'est pas une marque déposée dans le domaine logiciel (INPI, EUIPO) avant la publication.
 
 **Critères d'acceptation**
 - [ ] La version portable fonctionne depuis une clé USB, sans rien écrire dans le profil utilisateur.
