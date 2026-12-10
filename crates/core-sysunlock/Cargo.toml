@@ -20,7 +20,7 @@ zeroize = "1.9"
 # déjà utilisé par core-rdp.
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62.2", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_UI_WindowsAndMessaging"] }
 
 # Secret Service (GNOME Keyring, KWallet) par l'écosystème `keyring` v4 : MIT OR Apache-2.0.
 # `crypto-rust` chiffre la session D-Bus avec le service (le secret ne circule pas en clair sur le
