@@ -1,0 +1,6 @@
+# `ironrdp_tls::upgrade` n'aurait vérifié ni le certificat ni les signatures du handshake :
+# le moteur passe par `crate::tls::upgrade` (SECURITE.md §4.3).
+disallowed-methods = [
+    { path = "ironrdp_tls::upgrade", reason = "utiliser crate::tls::upgrade (signatures vérifiées)" },
+    { path = "ironrdp_tls::upgrade_with_certificate_validation", reason = "utiliser crate::tls::upgrade" },
+]
