@@ -214,6 +214,11 @@ pub struct Identity {
     pub password: Option<SecretString>,
     /// Clé privée du coffre.
     pub key_id: Option<EntryId>,
+    /// Clé de sécurité FIDO2 utilisée par l'agent OpenSSH (AUTH-04, étape 11) : ligne de clé
+    /// publique `sk-*` normalisée (`algorithme base64`). Exclusive avec `key_id`. Absente des
+    /// coffres créés avant l'étape 11.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_key: Option<String>,
 }
 
 impl fmt::Debug for Identity {
@@ -222,6 +227,7 @@ impl fmt::Debug for Identity {
             .field("id", &self.id)
             .field("has_password", &self.password.is_some())
             .field("key_id", &self.key_id)
+            .field("has_agent_key", &self.agent_key.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -415,6 +421,8 @@ pub struct IdentityInput {
     pub password: PasswordChange,
     /// Clé du coffre.
     pub key_id: Option<EntryId>,
+    /// Clé de sécurité FIDO2 (ligne de clé publique `sk-*`), exclusive avec `key_id`.
+    pub agent_key: Option<String>,
 }
 
 /// Clé à ajouter au coffre (déjà décodée et ré-encodée par l'appelant).
@@ -572,6 +580,36 @@ fn check_snippet_description(description: &str) -> Result<(), VaultError> {
     }
 }
 
+/// Algorithmes de clés de sécurité FIDO2 acceptés (AUTH-04).
+pub const AGENT_KEY_ALGORITHMS: [&str; 2] = [
+    "sk-ssh-ed25519@openssh.com",
+    "sk-ecdsa-sha2-nistp256@openssh.com",
+];
+/// Longueur maximale d'une ligne de clé FIDO2 (une clé `sk-ecdsa` fait ~230 caractères).
+const MAX_AGENT_KEY_LEN: usize = 1024;
+
+/// Vérifie la forme d'une ligne de clé FIDO2 normalisée : `algorithme base64`, algorithme
+/// `sk-*` accepté, base64 strict, sans commentaire. Le contenu de la clé est vérifié par
+/// `core-ssh` (décodage) avant l'enregistrement et à la connexion.
+pub fn check_agent_key(line: &str) -> Result<(), VaultError> {
+    let invalid = Err(VaultError::InvalidAgentKey);
+    if line.len() > MAX_AGENT_KEY_LEN {
+        return invalid;
+    }
+    let Some((algorithm, data)) = line.split_once(' ') else {
+        return invalid;
+    };
+    let base64 = |c: char| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '=');
+    if !AGENT_KEY_ALGORITHMS.contains(&algorithm)
+        || data.is_empty()
+        || data.len() % 4 != 0
+        || !data.chars().all(base64)
+    {
+        return invalid;
+    }
+    Ok(())
+}
+
 impl VaultData {
     /// Vérifie un contenu relu du disque : version de schéma et bornes.
     pub(crate) fn check_loaded(&self) -> Result<(), VaultError> {
@@ -648,8 +686,15 @@ impl VaultData {
                         .password
                         .as_ref()
                         .is_none_or(|p| check_secret(p).is_ok())
-                    && (identity.password.is_some() || identity.key_id.is_some())
-                    && identity.key_id.is_none_or(|k| self.key(k).is_ok()),
+                    && (identity.password.is_some()
+                        || identity.key_id.is_some()
+                        || identity.agent_key.is_some())
+                    && identity.key_id.is_none_or(|k| self.key(k).is_ok())
+                    && identity
+                        .agent_key
+                        .as_deref()
+                        .is_none_or(|line| check_agent_key(line).is_ok())
+                    && !(identity.key_id.is_some() && identity.agent_key.is_some()),
             )?;
         }
         for host in &self.hosts {
@@ -925,6 +970,12 @@ impl VaultData {
         if let Some(key) = input.key_id {
             self.key(key)?;
         }
+        if let Some(line) = &input.agent_key {
+            check_agent_key(line)?;
+            if input.key_id.is_some() {
+                return Err(VaultError::IdentityKeyConflict);
+            }
+        }
         let existing = match input.id {
             Some(id) => Some(
                 self.identities
@@ -941,7 +992,7 @@ impl VaultData {
             PasswordChange::Clear => None,
             PasswordChange::Set(secret) => Some(secret),
         };
-        if password.is_none() && input.key_id.is_none() {
+        if password.is_none() && input.key_id.is_none() && input.agent_key.is_none() {
             return Err(VaultError::IdentityIncomplete);
         }
         match existing.and_then(|index| self.identities.get_mut(index)) {
@@ -950,6 +1001,7 @@ impl VaultData {
                 slot.username = input.username;
                 slot.password = password;
                 slot.key_id = input.key_id;
+                slot.agent_key = input.agent_key;
                 Ok(slot.id)
             }
             None => {
@@ -963,6 +1015,7 @@ impl VaultData {
                     username: input.username,
                     password,
                     key_id: input.key_id,
+                    agent_key: input.agent_key,
                 });
                 Ok(id)
             }
@@ -1189,6 +1242,7 @@ mod tests {
                 PasswordChange::Set(SecretString::from(p))
             }),
             key_id,
+            agent_key: None,
         }
     }
 
@@ -1320,6 +1374,7 @@ mod tests {
             username: "root".into(),
             password: PasswordChange::Keep,
             key_id: None,
+            agent_key: None,
         };
         data.upsert_identity(keep).unwrap();
         let identity = data.identity(id).unwrap();
@@ -1333,6 +1388,7 @@ mod tests {
             username: "root".into(),
             password: PasswordChange::Clear,
             key_id: None,
+            agent_key: None,
         };
         assert_eq!(
             data.upsert_identity(clear).err(),
@@ -1539,5 +1595,77 @@ mod tests {
             }];
             assert_eq!(data.check_loaded(), Err(VaultError::InvalidFile), "{bad:?}");
         }
+    }
+
+    const SK_LINE: &str =
+        "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIBz1";
+
+    #[test]
+    fn agent_key_form_is_checked() {
+        assert!(check_agent_key(SK_LINE).is_ok());
+        for bad in [
+            "",
+            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5",
+            "sk-ssh-ed25519@openssh.com",
+            "sk-ssh-ed25519@openssh.com AAAA commentaire",
+            "sk-ssh-ed25519@openssh.com AAA",
+            "sk-ssh-ed25519@openssh.com AAAA\n",
+            "sk-ssh-ed25519@openssh.com  AAAA",
+        ] {
+            assert_eq!(
+                check_agent_key(bad),
+                Err(VaultError::InvalidAgentKey),
+                "{bad:?}"
+            );
+        }
+        let long = format!("sk-ssh-ed25519@openssh.com {}", "A".repeat(1024));
+        assert_eq!(check_agent_key(&long), Err(VaultError::InvalidAgentKey));
+    }
+
+    #[test]
+    fn identity_with_agent_key_only_is_complete_and_exclusive() {
+        let mut data = VaultData::default();
+        let mut input = identity_input(None, None);
+        input.agent_key = Some(SK_LINE.into());
+        let id = data.upsert_identity(input).unwrap();
+        assert_eq!(
+            data.identity(id).unwrap().agent_key.as_deref(),
+            Some(SK_LINE)
+        );
+        data.validate_all().unwrap();
+
+        let key = data.add_key(new_key()).unwrap();
+        let mut both = identity_input(None, Some(key));
+        both.agent_key = Some(SK_LINE.into());
+        assert_eq!(
+            data.upsert_identity(both).err(),
+            Some(VaultError::IdentityKeyConflict)
+        );
+
+        let mut bad = identity_input(None, None);
+        bad.agent_key = Some("ssh-ed25519 AAAA".into());
+        assert_eq!(
+            data.upsert_identity(bad).err(),
+            Some(VaultError::InvalidAgentKey)
+        );
+
+        // Une sauvegarde fabriquée avec une clé non FIDO2 ou deux clés est refusée.
+        let mut forged = data.clone();
+        forged.identities[0].agent_key = Some("ssh-rsa AAAA".into());
+        assert_eq!(forged.validate_all(), Err(VaultError::InvalidFile));
+        let mut forged = data.clone();
+        forged.identities[0].key_id = Some(key);
+        assert_eq!(forged.validate_all(), Err(VaultError::InvalidFile));
+    }
+
+    #[test]
+    fn identities_without_agent_key_keep_their_serialized_form() {
+        let mut data = VaultData::default();
+        data.upsert_identity(identity_input(Some("pw"), None))
+            .unwrap();
+        let json = serde_json::to_string(&data).unwrap();
+        assert!(!json.contains("agentKey"));
+        let back: VaultData = serde_json::from_str(&json).unwrap();
+        assert!(back.identities[0].agent_key.is_none());
     }
 }

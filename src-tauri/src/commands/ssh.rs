@@ -112,6 +112,8 @@ pub enum SessionEventDto {
         instructions: String,
         prompts: Vec<PromptFieldDto>,
     },
+    /// L'agent OpenSSH attend que l'utilisateur touche sa clé de sécurité FIDO2.
+    SecurityKeyTouch,
     /// Clé déployée (`added` : ajoutée ; sinon déjà présente).
     KeyDeployed { added: bool },
     /// Session prête.
@@ -150,6 +152,7 @@ impl SessionEventDto {
                     })
                     .collect(),
             },
+            SessionEvent::SecurityKeyTouch => Self::SecurityKeyTouch,
             SessionEvent::KeyDeployed { added } => Self::KeyDeployed { added },
             SessionEvent::Connected => Self::Connected,
             SessionEvent::Disconnected { reason } => Self::Disconnected {
@@ -342,11 +345,20 @@ fn host_target(
         Some(key_id) => Some(Arc::new(decode_stored_key(&data.key(key_id)?.private_key)?)),
         None => None,
     };
-    let credentials = match (key, identity.password.clone()) {
-        (Some(key), Some(password)) => Credentials::KeyThenPassword(key, password),
-        (Some(key), None) => Credentials::PrivateKey(key),
-        (None, Some(password)) => Credentials::password(password)?,
-        (None, None) => return Err(VaultError::IdentityIncomplete.into()),
+    // Clé FIDO2 (AUTH-04) : revalidée à chaque connexion, seule une clé `sk-*` passe.
+    let security_key = identity
+        .agent_key
+        .as_deref()
+        .map(core_ssh::agent::parse_sk_public_key)
+        .transpose()?;
+    let credentials = match (key, security_key, identity.password.clone()) {
+        (Some(_), Some(_), _) => return Err(VaultError::IdentityKeyConflict.into()),
+        (Some(key), None, Some(password)) => Credentials::KeyThenPassword(key, password),
+        (Some(key), None, None) => Credentials::PrivateKey(key),
+        (None, Some(sk), Some(password)) => Credentials::SecurityKeyThenPassword(sk, password),
+        (None, Some(sk), None) => Credentials::SecurityKey(sk),
+        (None, None, Some(password)) => Credentials::password(password)?,
+        (None, None, None) => return Err(VaultError::IdentityIncomplete.into()),
     };
     Ok((target, Some(credentials)))
 }
@@ -636,6 +648,7 @@ mod tests {
                     PasswordChange::Set(SecretString::from(p))
                 }),
                 key_id,
+                agent_key: None,
             })
             .unwrap()
         };
@@ -682,6 +695,60 @@ mod tests {
             host_credentials(&data, uuid_like()).unwrap_err(),
             AppError::from(VaultError::EntryNotFound)
         );
+    }
+
+    #[test]
+    fn security_key_identity_gives_security_key_credentials() {
+        use core_vault::{HostInput, HostProtocol, IdentityInput, PasswordChange};
+        use russh::keys::PublicKey;
+        use russh::keys::ssh_key::public::{Ed25519PublicKey, KeyData, SkEd25519};
+        let sk = KeyData::SkEd25519(SkEd25519::new(
+            Ed25519PublicKey([7u8; 32]),
+            "ssh:".to_owned(),
+        ));
+        let text = PublicKey::new(sk, "yubikey").to_openssh().unwrap();
+        let mut data = VaultData::default();
+        let line = core_ssh::agent::normalize_sk_public_key(&text).unwrap();
+        let identity = |data: &mut VaultData, password: Option<&str>| {
+            data.upsert_identity(IdentityInput {
+                id: None,
+                name: "yubikey".into(),
+                username: "admin".into(),
+                password: password.map_or(PasswordChange::Clear, |p| {
+                    PasswordChange::Set(SecretString::from(p))
+                }),
+                key_id: None,
+                agent_key: Some(line.clone()),
+            })
+            .unwrap()
+        };
+        let only = identity(&mut data, None);
+        let with_password = identity(&mut data, Some("pw"));
+        let host = |data: &mut VaultData, identity_id| {
+            data.upsert_host(HostInput {
+                id: None,
+                name: "h".into(),
+                address: "srv.lab".into(),
+                port: 22,
+                username: String::new(),
+                identity_id: Some(identity_id),
+                group_id: None,
+                tags: vec![],
+                notes: String::new(),
+                protocol: HostProtocol::default(),
+            })
+            .unwrap()
+        };
+        let h1 = host(&mut data, only);
+        let h2 = host(&mut data, with_password);
+        assert!(matches!(
+            host_credentials(&data, h1).unwrap().1,
+            Credentials::SecurityKey(_)
+        ));
+        assert!(matches!(
+            host_credentials(&data, h2).unwrap().1,
+            Credentials::SecurityKeyThenPassword(..)
+        ));
     }
 
     fn uuid_like() -> EntryId {
@@ -786,6 +853,7 @@ mod tests {
                 username: "admin".into(),
                 password: PasswordChange::Set(SecretString::from("pw")),
                 key_id: None,
+                agent_key: None,
             })
             .unwrap();
         let host = |data: &mut VaultData, identity_id| {
@@ -860,4 +928,33 @@ mod tests {
             AppError::HOST_NOT_SSH
         );
     }
+}
+
+/// Clé de sécurité FIDO2 détenue par l'agent OpenSSH (données publiques seulement).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentKeyDto {
+    algorithm: String,
+    fingerprint: String,
+    public_key: String,
+    comment: String,
+}
+
+/// Clés de sécurité FIDO2 (`sk-*`) de l'agent OpenSSH, pour les choisir dans une identité
+/// (AUTH-04). Les autres clés de l'agent ne sont jamais listées. Coffre déverrouillé exigé.
+#[tauri::command]
+pub async fn ssh_agent_sk_keys(vault: State<'_, VaultState>) -> Result<Vec<AgentKeyDto>, AppError> {
+    if !vault.is_unlocked() {
+        return Err(AppError::VAULT_LOCKED);
+    }
+    let keys = core_ssh::agent::list_security_keys().await?;
+    Ok(keys
+        .into_iter()
+        .map(|key| AgentKeyDto {
+            algorithm: key.algorithm,
+            fingerprint: key.fingerprint,
+            public_key: key.public_key,
+            comment: key.comment,
+        })
+        .collect())
 }

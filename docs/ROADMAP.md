@@ -17,8 +17,8 @@ Les identifiants (SSH-01, VLT-02…) renvoient au `docs/CAHIER_DES_CHARGES.md`.
 | 7 | Terminal local | ✅ |
 | 8 | RDP v1 (client système) | ✅ |
 | 9 | Import OpenSSH, export/import chiffré | ✅ |
-| 10 | Déverrouillage par le système | ⬜ |
-| 11 | Clés FIDO2 | ⬜ |
+| 10 | Déverrouillage par le système | ✅ |
+| 11 | Clés FIDO2 | ✅ |
 | 12 | RDP natif (IronRDP) | ⬜ |
 | 13 | Finitions et publication | ⬜ |
 | **Phase 2** | **Younji, le client qui protège** | |
@@ -181,9 +181,9 @@ Contenu : crate `core-import`, import de `~/.ssh/config` avec rapport (IMP-01), 
 Contenu : VLT-05. Windows Hello + protection de la DEK par le système (gestionnaire d'identifiants / DPAPI), trousseau Secret Service sous Linux (`keyring`). Opt-in. Le modèle de menace est à documenter dans `SECURITE.md`. Attention : un simple consentement Windows Hello n'est qu'une barrière d'interface, la protection réelle vient du stockage protégé par le système.
 
 **Critères d'acceptation**
-- [ ] Une fois l'option activée, le coffre se déverrouille avec Windows Hello (PIN, empreinte, visage).
-- [ ] Désactiver l'option efface la DEK du stockage système.
-- [ ] Le mot de passe maître reste toujours utilisable en secours.
+- [x] Une fois l'option activée, le coffre se déverrouille avec Windows Hello (PIN, empreinte, visage).
+- [x] Désactiver l'option efface la DEK du stockage système.
+- [x] Le mot de passe maître reste toujours utilisable en secours.
 
 ---
 
@@ -191,8 +191,8 @@ Contenu : VLT-05. Windows Hello + protection de la DEK par le système (gestionn
 Contenu : **étude de faisabilité d'abord** (support `sk-*` dans russh ou via une crate CTAP2, compatibilité Windows), à consigner dans `DECISIONS.md`. Ensuite, implémentation native ou plan B via l'agent OpenSSH. AUTH-04.
 
 **Critères d'acceptation**
-- [ ] Génération d'une clé `sk-ssh-ed25519` sur une YubiKey (ou utilisation d'une clé existante).
-- [ ] Connexion qui demande le toucher de la clé.
+- [x] Génération d'une clé `sk-ssh-ed25519` sur une YubiKey (ou utilisation d'une clé existante).
+- [x] Connexion qui demande le toucher de la clé.
 
 ---
 
@@ -279,10 +279,16 @@ Contenu :
 - **Alerte anti-fuite au collage (G3)** : avertissement quand le texte collé ressemble à un mot de passe, une clé privée ou un jeton d'API.
 - **Bouton panique (S7)** : un raccourci ferme toutes les sessions et verrouille le coffre.
 - **Verrouillage lié à la session Windows (S8)** : le coffre se verrouille quand Windows est verrouillé ou que le PC se met en veille (et l'équivalent sous Linux quand il est disponible).
+- **Déverrouillage par code PIN (retour du porteur après l'étape 10, à la manière de Vaultwarden)** : option « Déverrouiller avec un code PIN » à côté de « Déverrouiller par biométrie », dans un bloc « Options de déverrouillage » des Paramètres. Le bloc voisin « Expiration de la session » regroupe le délai de verrouillage automatique existant (VLT-03) et le choix « au redémarrage de l'application ».
 
 Points de vigilance :
 - G2 est une **aide**, pas une barrière : un alias, un script ou l'historique du shell la contournent. La documentation doit le dire clairement.
 - G3 analyse le texte en local, sans jamais le journaliser ni le conserver.
+- **Code PIN** : un PIN de 4 à 8 chiffres se devine hors ligne en quelques secondes, même avec Argon2id. Pour qu'il ne soit pas un raccourci vers la DEK, il faut :
+  - par défaut, une **DEK enveloppée par le PIN gardée en mémoire seulement**, perdue à la fermeture de l'application ; le mot de passe maître est alors redemandé au redémarrage, comme l'option « Demander le mot de passe principal au redémarrage » de Bitwarden. Une variante persistante sur disque n'est envisageable qu'avec un secret lié au poste (DPAPI ou TPM) et doit faire l'objet d'un ADR ;
+  - un **nombre d'essais limité** (5 par exemple), après quoi le PIN est effacé et le mot de passe maître exigé ;
+  - une activation par le mot de passe maître, avec le même compteur d'échecs ; un changement de mot de passe efface le PIN ;
+  - une documentation du modèle de menace dans `SECURITE.md` (§3.8 ou nouvelle section).
 
 **Critères d'acceptation**
 - [ ] Un hôte étiqueté prod est identifiable d'un coup d'œil, dans tous les onglets et panneaux.
@@ -290,6 +296,7 @@ Points de vigilance :
 - [ ] Coller une clé privée de test dans le terminal déclenche l'alerte avant l'envoi.
 - [ ] Le bouton panique laisse l'application verrouillée, sans session ouverte.
 - [ ] Verrouiller Windows (Win+L) verrouille le coffre.
+- [ ] Le code PIN déverrouille le coffre tant que l'application tourne ; après un redémarrage ou 5 PIN faux, seul le mot de passe maître fonctionne.
 
 ---
 

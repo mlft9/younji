@@ -11,6 +11,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime};
 
 use core_ssh::{KnownHostsStorage, SshError};
+use core_sysunlock::{Protector, SysUnlockError};
+use core_vault::sysunlock::SystemMethod;
 use core_vault::{Vault, VaultData, VaultError, VaultFileStatus, file_status};
 use secrecy::SecretString;
 use serde::Serialize;
@@ -123,6 +125,31 @@ pub struct VaultState {
     attempts: tokio::sync::Mutex<u32>,
     last_activity: Mutex<Activity>,
     watcher: Mutex<Option<Channel<VaultEventDto>>>,
+    /// Protection de la clé par le système (VLT-05) : Windows Hello ou Secret Service.
+    protector: Option<Arc<dyn Protector>>,
+    /// Sérialise les opérations du déverrouillage par le système (déverrouillage, activation,
+    /// désactivation) sans bloquer le déverrouillage par mot de passe pendant un geste.
+    system_op: tokio::sync::Mutex<()>,
+}
+
+/// État du déverrouillage par le système, exposé à l'interface (aucune donnée sensible).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemUnlockStatus {
+    /// Mécanisme de la plateforme : `windowsHello`, `secretService`, ou absent.
+    pub method: Option<SystemUnlockMethod>,
+    /// Option activée pour ce coffre.
+    pub enabled: bool,
+}
+
+/// Mécanisme de déverrouillage par le système.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SystemUnlockMethod {
+    /// Windows Hello (PIN, empreinte, visage).
+    WindowsHello,
+    /// Trousseau du système (Secret Service).
+    SecretService,
 }
 
 impl VaultState {
@@ -137,7 +164,132 @@ impl VaultState {
             attempts: tokio::sync::Mutex::new(0),
             last_activity: Mutex::new(Activity::now()),
             watcher: Mutex::new(None),
+            protector: core_sysunlock::platform().map(Arc::from),
+            system_op: tokio::sync::Mutex::new(()),
         }
+    }
+
+    /// Remplace le protecteur du système (tests).
+    #[cfg(test)]
+    pub fn with_protector(mut self, protector: Option<Arc<dyn Protector>>) -> Self {
+        self.protector = protector;
+        self
+    }
+
+    fn protector(&self) -> Result<Arc<dyn Protector>, AppError> {
+        self.protector
+            .clone()
+            .ok_or_else(|| SysUnlockError::Unavailable.into())
+    }
+
+    /// État du déverrouillage par le système (disponible coffre verrouillé : l'écran de
+    /// déverrouillage doit savoir s'il propose le bouton).
+    pub fn system_unlock_status(&self) -> SystemUnlockStatus {
+        let method = self.protector.as_ref().map(|p| match p.method() {
+            SystemMethod::WindowsHello => SystemUnlockMethod::WindowsHello,
+            SystemMethod::SecretService => SystemUnlockMethod::SecretService,
+        });
+        SystemUnlockStatus {
+            method,
+            enabled: method.is_some() && core_sysunlock::is_enabled(&self.path),
+        }
+    }
+
+    /// Déverrouille par le système (geste Windows Hello ou trousseau ouvert). Jamais appelé
+    /// automatiquement : seulement sur action de l'utilisateur. Le délai en cours du mot de
+    /// passe s'applique, mais un succès **ne remet pas** le compteur d'échecs à zéro : il ne
+    /// prouve pas la connaissance du mot de passe maître, et ce compteur ralentit aussi les
+    /// vérifications du mot de passe (export, activation). Le verrou des tentatives n'est pas
+    /// tenu pendant le geste : le mot de passe reste utilisable si la fenêtre du système reste
+    /// ouverte.
+    pub async fn unlock_system(&self) -> Result<(), AppError> {
+        let _op = self.system_op.lock().await;
+        let delay = unlock_delay(*self.attempts.lock().await);
+        if !delay.is_zero() {
+            tokio::time::sleep(delay).await;
+        }
+        if self.is_unlocked() {
+            return Ok(());
+        }
+        let protector = self.protector()?;
+        let path = self.path.clone();
+        let vault = tauri::async_runtime::spawn_blocking(move || {
+            core_sysunlock::unlock(&path, protector.as_ref())
+        })
+        .await
+        .map_err(|_| AppError::INTERNAL)??;
+        let mut guard = self.shared.lock()?;
+        // Déverrouillé par mot de passe pendant le geste : on garde ce coffre-là.
+        if guard.is_none() {
+            *guard = Some(vault);
+        }
+        drop(guard);
+        self.touch();
+        Ok(())
+    }
+
+    /// Active le déverrouillage par le système. Le mot de passe maître est exigé (un poste
+    /// laissé ouvert ne doit pas permettre d'installer un accès sans mot de passe) et sa
+    /// vérification partage le compteur et le délai du déverrouillage. Le geste demandé par le
+    /// système a lieu **sans** tenir le verrou du coffre.
+    pub async fn enable_system_unlock(&self, password: SecretString) -> Result<(), AppError> {
+        let protector = self.protector()?;
+        let _op = self.system_op.lock().await;
+        {
+            let mut failures = self.attempts.lock().await;
+            let delay = unlock_delay(*failures);
+            if !delay.is_zero() {
+                tokio::time::sleep(delay).await;
+            }
+            let shared = self.shared.clone();
+            let result = tauri::async_runtime::spawn_blocking(move || {
+                let guard = shared.lock()?;
+                let vault = guard.as_ref().ok_or(AppError::VAULT_LOCKED)?;
+                vault.verify_password(&password).map_err(AppError::from)
+            })
+            .await
+            .map_err(|_| AppError::INTERNAL)?;
+            match result {
+                Ok(()) => *failures = 0,
+                Err(error) if error == AppError::from(VaultError::WrongPasswordOrCorrupted) => {
+                    *failures = failures.saturating_add(1);
+                    tracing::info!(failures = *failures, "mot de passe refusé (activation)");
+                    return Err(error);
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        let shared = self.shared.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let enrollment = core_sysunlock::enroll(protector.as_ref())?;
+            let guard = shared.lock()?;
+            // Le coffre a pu être verrouillé pendant le geste : on n'active rien, et le secret
+            // tout juste créé est supprimé.
+            let Some(vault) = guard.as_ref() else {
+                drop(guard);
+                let _ = protector.remove();
+                return Err(AppError::VAULT_LOCKED);
+            };
+            core_sysunlock::enable(vault, protector.as_ref(), enrollment).map_err(AppError::from)
+        })
+        .await
+        .map_err(|_| AppError::INTERNAL)?
+    }
+
+    /// Désactive le déverrouillage par le système : DEK chiffrée et secret du système effacés.
+    pub async fn disable_system_unlock(&self) -> Result<(), AppError> {
+        if !self.is_unlocked() {
+            return Err(AppError::VAULT_LOCKED);
+        }
+        let protector = self.protector()?;
+        let _op = self.system_op.lock().await;
+        let path = self.path.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            core_sysunlock::disable(&path, protector.as_ref())
+        })
+        .await
+        .map_err(|_| AppError::INTERNAL)?
+        .map_err(AppError::from)
     }
 
     /// Stockage des clés d'hôte dans le coffre, pour `core-ssh`.
@@ -303,6 +455,10 @@ impl VaultState {
         current: SecretString,
         new: SecretString,
     ) -> Result<(), AppError> {
+        // Ordre des verrous : `system_op` puis `attempts`, comme partout. Tenir `system_op`
+        // tout du long empêche un déverrouillage par le système d'installer, pendant le
+        // changement, un coffre lu avec l'ancien mot de passe.
+        let _op = self.system_op.lock().await;
         let mut failures = self.attempts.lock().await;
         let delay = unlock_delay(*failures);
         if !delay.is_zero() {
@@ -326,6 +482,19 @@ impl VaultState {
             }
             Ok(()) => {
                 *failures = 0;
+                drop(failures);
+                // Nouvelle DEK : l'ancienne activation est inutilisable ; on l'efface (fichier
+                // et secret du système) plutôt que de la laisser traîner.
+                if let Ok(protector) = self.protector() {
+                    let path = self.path.clone();
+                    let removed = tauri::async_runtime::spawn_blocking(move || {
+                        core_sysunlock::disable(&path, protector.as_ref())
+                    })
+                    .await;
+                    if !matches!(removed, Ok(Ok(()))) {
+                        tracing::warn!("déverrouillage par le système non effacé");
+                    }
+                }
                 Ok(())
             }
             Err(error) => Err(error),
@@ -518,5 +687,148 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(*state.attempts.lock().await, 0);
+    }
+}
+
+#[cfg(test)]
+mod system_unlock_tests {
+    use std::sync::Mutex as StdMutex;
+
+    use core_sysunlock::Material;
+    use zeroize::Zeroizing;
+
+    use super::*;
+
+    const PASSWORD: &str = "cheval agrafe batterie correct 42";
+
+    /// Protecteur factice : secret en mémoire, réponse = secret ‖ défi.
+    #[derive(Default)]
+    struct Fake(StdMutex<Option<[u8; 32]>>);
+
+    impl Protector for Fake {
+        fn method(&self) -> SystemMethod {
+            SystemMethod::SecretService
+        }
+        fn enroll(&self, challenge: &[u8; 32]) -> Result<Material, SysUnlockError> {
+            *self.0.lock().unwrap() = Some([0x5A; 32]);
+            self.respond(challenge)
+        }
+        fn respond(&self, challenge: &[u8; 32]) -> Result<Material, SysUnlockError> {
+            let secret = self.0.lock().unwrap().ok_or(SysUnlockError::NotEnabled)?;
+            let mut out = Zeroizing::new(secret.to_vec());
+            out.extend_from_slice(challenge);
+            Ok(out)
+        }
+        fn remove(&self) -> Result<(), SysUnlockError> {
+            *self.0.lock().unwrap() = None;
+            Ok(())
+        }
+    }
+
+    async fn state(dir: &std::path::Path) -> (VaultState, Arc<Fake>) {
+        let fake = Arc::new(Fake::default());
+        let state = VaultState::new(dir.join("vault.younji"), dir.join("kh"))
+            .with_protector(Some(fake.clone()));
+        state.create(SecretString::from(PASSWORD)).await.unwrap();
+        (state, fake)
+    }
+
+    #[tokio::test]
+    async fn enable_requires_the_master_password_then_unlocks() {
+        let dir = tempfile::tempdir().unwrap();
+        let (state, fake) = state(dir.path()).await;
+        assert_eq!(
+            state.system_unlock_status(),
+            SystemUnlockStatus {
+                method: Some(SystemUnlockMethod::SecretService),
+                enabled: false
+            }
+        );
+        assert_eq!(
+            state
+                .enable_system_unlock(SecretString::from("mauvais mot de passe !"))
+                .await
+                .unwrap_err(),
+            AppError::from(VaultError::WrongPasswordOrCorrupted)
+        );
+        assert!(fake.0.lock().unwrap().is_none());
+        state
+            .enable_system_unlock(SecretString::from(PASSWORD))
+            .await
+            .unwrap();
+        assert!(state.system_unlock_status().enabled);
+
+        state.lock(LockReason::Manual);
+        state.unlock_system().await.unwrap();
+        assert!(state.is_unlocked());
+
+        state.disable_system_unlock().await.unwrap();
+        assert!(!state.system_unlock_status().enabled);
+        assert!(fake.0.lock().unwrap().is_none());
+        state.lock(LockReason::Manual);
+        assert_eq!(
+            state.unlock_system().await.unwrap_err(),
+            AppError::from(SysUnlockError::NotEnabled)
+        );
+        // Le mot de passe maître reste utilisable.
+        state.unlock(SecretString::from(PASSWORD)).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn system_unlock_does_not_reset_password_failures() {
+        let dir = tempfile::tempdir().unwrap();
+        let (state, _) = state(dir.path()).await;
+        state
+            .enable_system_unlock(SecretString::from(PASSWORD))
+            .await
+            .unwrap();
+        state.lock(LockReason::Manual);
+        for _ in 0..2 {
+            assert!(
+                state
+                    .unlock(SecretString::from("mauvais mot de passe !"))
+                    .await
+                    .is_err()
+            );
+        }
+        state.unlock_system().await.unwrap();
+        assert_eq!(*state.attempts.lock().await, 2);
+    }
+
+    #[tokio::test]
+    async fn changing_the_password_erases_the_activation() {
+        let dir = tempfile::tempdir().unwrap();
+        let (state, fake) = state(dir.path()).await;
+        state
+            .enable_system_unlock(SecretString::from(PASSWORD))
+            .await
+            .unwrap();
+        state
+            .change_password(
+                SecretString::from(PASSWORD),
+                SecretString::from("Tq9#mZ2!vLp8@xR-nouveau"),
+            )
+            .await
+            .unwrap();
+        assert!(!state.system_unlock_status().enabled);
+        assert!(fake.0.lock().unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn locked_vault_cannot_enable_or_disable() {
+        let dir = tempfile::tempdir().unwrap();
+        let (state, _) = state(dir.path()).await;
+        state.lock(LockReason::Manual);
+        assert_eq!(
+            state
+                .enable_system_unlock(SecretString::from(PASSWORD))
+                .await
+                .unwrap_err(),
+            AppError::VAULT_LOCKED
+        );
+        assert_eq!(
+            state.disable_system_unlock().await.unwrap_err(),
+            AppError::VAULT_LOCKED
+        );
     }
 }

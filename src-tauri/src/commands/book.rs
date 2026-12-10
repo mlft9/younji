@@ -82,6 +82,10 @@ pub struct IdentityDto {
     username: String,
     has_password: bool,
     key_id: Option<EntryId>,
+    /// Clé de sécurité FIDO2 (clé publique OpenSSH `sk-*`, non secrète).
+    agent_key: Option<String>,
+    /// Empreinte `SHA256:…` de la clé FIDO2.
+    agent_key_fingerprint: Option<String>,
 }
 
 impl From<&Identity> for IdentityDto {
@@ -92,6 +96,11 @@ impl From<&Identity> for IdentityDto {
             username: identity.username.clone(),
             has_password: identity.password.is_some(),
             key_id: identity.key_id,
+            agent_key: identity.agent_key.clone(),
+            agent_key_fingerprint: identity
+                .agent_key
+                .as_deref()
+                .and_then(core_ssh::agent::fingerprint),
         }
     }
 }
@@ -229,6 +238,8 @@ pub struct IdentityRequest {
     username: String,
     password: PasswordRequest,
     key_id: Option<EntryId>,
+    /// Clé de sécurité FIDO2 (clé publique OpenSSH `sk-*`, non secrète).
+    agent_key: Option<String>,
 }
 
 /// Import d'une clé choisie par `ssh_pick_key_file`. Pas de `Debug` : contient un secret.
@@ -361,6 +372,11 @@ pub async fn identity_save(
         username: request.username,
         password,
         key_id: request.key_id,
+        agent_key: request
+            .agent_key
+            .map(|line| core_ssh::agent::normalize_sk_public_key(&line))
+            .transpose()
+            .map_err(|_| AppError::from(core_vault::VaultError::InvalidAgentKey))?,
     };
     state
         .update_blocking(move |data| data.upsert_identity(input))
@@ -606,6 +622,7 @@ mod tests {
             username: "admin".into(),
             password: PasswordChange::Set(SecretString::from("hunter2")),
             key_id: Some(key),
+            agent_key: None,
         })
         .unwrap();
         let json = serde_json::to_string(&SnapshotDto::from(&data)).unwrap();

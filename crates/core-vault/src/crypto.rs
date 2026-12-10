@@ -11,7 +11,7 @@ use secrecy::{ExposeSecret, SecretBox, SecretString};
 use zeroize::Zeroizing;
 
 use crate::VaultError;
-use crate::format::{HEADER_LEN, Header, KEY_LEN, NONCE_LEN, TAG_LEN};
+use crate::format::{Header, KEY_LEN, NONCE_LEN, TAG_LEN};
 
 /// Clé symétrique de 32 octets (KEK ou DEK), effacée de la mémoire à sa destruction.
 pub type SecretKey = SecretBox<[u8; KEY_LEN]>;
@@ -68,7 +68,7 @@ fn cipher(key: &SecretKey) -> Result<XChaCha20Poly1305, VaultError> {
 pub fn seal(
     key: &SecretKey,
     nonce: &[u8; NONCE_LEN],
-    aad: &[u8; HEADER_LEN],
+    aad: &[u8],
     mut plaintext: Zeroizing<Vec<u8>>,
 ) -> Result<Vec<u8>, VaultError> {
     plaintext.reserve_exact(TAG_LEN);
@@ -83,7 +83,7 @@ pub fn seal(
 pub fn open(
     key: &SecretKey,
     nonce: &[u8; NONCE_LEN],
-    aad: &[u8; HEADER_LEN],
+    aad: &[u8],
     ciphertext: Vec<u8>,
 ) -> Result<Zeroizing<Vec<u8>>, VaultError> {
     let mut buffer = Zeroizing::new(ciphertext);
@@ -97,7 +97,7 @@ pub fn open(
 pub fn wrap_key(
     kek: &SecretKey,
     nonce: &[u8; NONCE_LEN],
-    aad: &[u8; HEADER_LEN],
+    aad: &[u8],
     dek: &SecretKey,
 ) -> Result<[u8; KEY_LEN + TAG_LEN], VaultError> {
     let mut buffer = Zeroizing::new(Vec::with_capacity(KEY_LEN + TAG_LEN));
@@ -110,7 +110,7 @@ pub fn wrap_key(
 pub fn unwrap_key(
     kek: &SecretKey,
     nonce: &[u8; NONCE_LEN],
-    aad: &[u8; HEADER_LEN],
+    aad: &[u8],
     wrapped: &[u8; KEY_LEN + TAG_LEN],
 ) -> Result<SecretKey, VaultError> {
     let plain = open(kek, nonce, aad, wrapped.to_vec())?;

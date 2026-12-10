@@ -95,6 +95,26 @@ Même schéma, avec la magie `"YNJB"`, un **sel distinct** et une **phrase de pa
   - **Remplacement** : après une confirmation explicite, tout le contenu est remplacé, **clés d'hôte et délai de verrouillage compris** ; le mot de passe maître ne change pas et la version précédente reste dans `vault.younji.bak`. C'est une restauration : la confirmation recommande de ne l'utiliser qu'avec sa propre sauvegarde. **Risque résiduel** : une sauvegarde reçue d'un tiers et importée en « Remplacer » impose ses clés d'hôte.
   - La phrase de passe est reçue une fois dans un `SecretString`, jamais journalisée ni renvoyée ; l'interface vide ses champs dès l'envoi.
 
+### 3.8 Déverrouillage par le système (VLT-05, étape 10, ADR-042)
+Option **désactivée par défaut**. Le mot de passe maître reste toujours valable.
+```
+clé système = HKDF-SHA256(sel = défi aléatoire 32 o, ikm = matériau du système, info = "younji/sysunlock/v1/<méthode>")
+  Windows : matériau = signature RSA PKCS#1 v1.5 du défi par une clé Windows Hello (KeyCredentialManager,
+            non exportable, TPM quand il existe), obtenue après un geste (PIN, empreinte, visage)
+  Linux   : matériau = 32 octets aléatoires (OsRng) dans le Secret Service (service « Younji »,
+            compte « deverrouillage-du-coffre »), session D-Bus chiffrée (crypto-rust)
+DEK ──XChaCha20-Poly1305(clé système, AAD = en-tête YNJS ‖ en-tête du coffre)──► vault.younji.sys
+```
+- **Format** `YNJS` v1, 111 octets : `"YNJS"` (4) | version u16 = 1 | méthode u8 | défi (32) | nonce (24) | DEK chiffrée + tag (48). Sous Windows, le fichier entier est en plus protégé par DPAPI (portée utilisateur, entropie `younji/sysunlock/v1/dpapi`). Lecture bornée (4 Kio, fichier ordinaire seulement), écriture atomique, 0600 sous Linux (§3.6).
+- **Signature déterministe** : vérifiée à l'activation en signant deux fois le même défi ; option refusée sinon.
+- **Règles** : activation par le mot de passe maître, avec le compteur et le délai progressif partagés (§3.4) ; jamais de déverrouillage automatique (bouton explicite) ; un changement de mot de passe supprime le fichier et le secret système (l'AAD contient l'en-tête du coffre : un ancien fichier ne s'applique plus) ; une activation périmée, altérée ou dont le secret système a disparu est supprimée (`vault.system_unlock_invalid`) ; un succès par le système **ne remet pas** le compteur d'échecs à zéro.
+- **Protège contre** : la copie du coffre seul (M1) ; la copie du coffre et du `.sys` vers un autre compte ou une autre machine (DPAPI et clé Hello liés à l'utilisateur et au TPM) ; la modification du fichier (AEAD).
+- **Ne protège pas contre** :
+  - un logiciel malveillant dans la session ouverte de l'utilisateur. Sous Linux, le Secret Service ne distingue pas les applications : tout processus de la session peut lire le trousseau déverrouillé, sans geste. C'est le compromis accepté de VLT-05, d'où l'option désactivée par défaut et le bouton explicite ;
+  - une WebView compromise (M4) qui appellerait `vault_unlock_system` : sous Windows, la fenêtre Windows Hello impose un geste ; sous Linux, rien ne l'empêche.
+- **Limites** : la fenêtre Windows Hello peut s'ouvrir derrière celle de l'application (on tente de la ramener au premier plan pendant 10 s) ; le tampon WinRT `IBuffer` qui contient la signature n'est pas effacé, mais sa copie Rust est en `Zeroizing`.
+- **Concurrence** : un verrou `system_op` sérialise activation, désactivation, déverrouillage par le système et changement de mot de passe ; ordre des verrous : `system_op` puis `attempts`. Le geste du système a lieu sans tenir le verrou du coffre.
+
 ## 4. Connexions
 
 ### 4.1 SSH
@@ -107,6 +127,13 @@ Même schéma, avec la magie `"YNJB"`, un **sel distinct** et une **phrase de pa
   - **Remplissage automatique du mot de passe enregistré** : une seule fois par connexion, uniquement pour une demande d'**une seule** question **sans écho** dont le texte est exactement « Password » ou « Mot de passe » (casse, espaces et « : » ignorés), et seulement si la méthode `password` ne l'a pas déjà refusé. Toute autre question (« New password », code de vérification…) est posée à l'utilisateur. Le destinataire est le même serveur, déjà authentifié par sa clé d'hôte, que pour la méthode `password`.
   - Réponses : reçues une fois (`ssh_auth_answer`) dans des `SecretString`, nombre et longueur (octets) vérifiés par le cœur, acceptées seulement pour la demande en attente **portant le même numéro de tour** (une réponse en retard ou envoyée deux fois ne peut pas servir à la question suivante) ; jamais journalisées ni renvoyées. Délai de réponse de 2 minutes par demande, distinct des délais réseau : 30 s par échange et **60 s cumulées** pour toute l'authentification, hors temps de saisie. Fermer l'onglet, annuler ou verrouiller le coffre interrompt l'authentification.
 - **Pas d'agent forwarding ni de X11 forwarding** (hors périmètre).
+- **Clés FIDO2 par l'agent OpenSSH (étape 11, AUTH-04, ADR-043)** : l'agent ne sert qu'à faire signer l'authentification par une clé de sécurité.
+  - Seuls `sk-ssh-ed25519@openssh.com` et `sk-ecdsa-sha2-nistp256@openssh.com` sont listés et acceptés ; l'identité retient la clé publique exacte, que l'agent doit détenir avant toute demande de signature. Toujours aucun transfert d'agent.
+  - Linux : `SSH_AUTH_SOCK` doit être un chemin absolu et la socket doit appartenir à l'utilisateur courant.
+  - Windows : le pipe `\\.\pipe\openssh-ssh-agent` peut être squatté par un processus de la session. Un faux agent ne peut pas forger de signature (le serveur la vérifie avec la clé publique enregistrée), mais il peut refuser le service ou observer les données signées. tokio ouvre le pipe avec `SECURITY_IDENTIFICATION`, ce qui empêche l'usurpation du jeton de Younji.
+  - Les commentaires renvoyés par l'agent sont nettoyés (caractères de contrôle et invisibles) et bornés à 256 octets ; 64 clés listées au plus.
+  - Délai de toucher : 60 s, signalé à l'interface par l'événement `securityKeyTouch`, hors budget réseau de l'authentification.
+  - Aucune clé publique complète ni aucun secret dans les journaux.
 - **Canaux ouverts par le serveur refusés** : Younji ne demande aucun canal à l'initiative du serveur. Tout canal que le serveur tente d'ouvrir vers le poste (`session`, `direct-tcpip`, `forwarded-tcpip`, `x11`, transfert d'agent, sockets Unix, et tout type inconnu, refusé explicitement plutôt que par la valeur par défaut de russh) est rejeté (`administratively prohibited`), pour toutes les connexions. Par défaut, russh les accepte et ne ferme jamais ceux qu'on abandonne : un serveur malveillant pourrait en ouvrir sans limite (épuisement de mémoire). Le refus n'est journalisé qu'une fois par connexion. Un test d'intégration le vérifie.
 - Les délais d'attente et le keepalive évitent les sessions zombies.
 

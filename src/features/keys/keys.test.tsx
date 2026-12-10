@@ -21,6 +21,7 @@ vi.mock('@/lib/ipc', async (importOriginal) => {
     keyDelete: vi.fn().mockResolvedValue(undefined),
     keyRename: vi.fn().mockResolvedValue(undefined),
     sshPickKeyFile: vi.fn(),
+    sshAgentSkKeys: vi.fn(),
     knownHostList: vi.fn(),
     knownHostDelete: vi.fn().mockResolvedValue(1),
     vaultSnapshot: vi.fn(),
@@ -40,6 +41,8 @@ const IDENTITY: IdentityEntry = {
   username: 'admin',
   hasPassword: true,
   keyId: null,
+  agentKey: null,
+  agentKeyFingerprint: null,
 };
 const KNOWN: KnownHostEntry = {
   line: 0,
@@ -66,6 +69,7 @@ describe('identités (HST-03)', () => {
       username: 'admin',
       password: { action: 'keep' },
       keyId: null,
+      agentKey: null,
     });
   });
 
@@ -94,6 +98,44 @@ describe('identités (HST-03)', () => {
     expect(ipc.identitySave).toHaveBeenCalledWith(
       expect.objectContaining({ password: { action: 'clear' }, keyId: 'k-1' }),
     );
+  });
+});
+
+describe('clé de sécurité FIDO2 (AUTH-04)', () => {
+  const SK = 'sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29t';
+
+  it('choisit une clé de l’agent à la place de la clé du coffre', async () => {
+    const user = userEvent.setup();
+    vi.mocked(ipc.sshAgentSkKeys).mockResolvedValue([
+      {
+        algorithm: 'sk-ssh-ed25519@openssh.com',
+        fingerprint: 'SHA256:yubi',
+        publicKey: SK,
+        comment: 'yubikey',
+      },
+    ]);
+    render(<IdentityForm identity={IDENTITY} keys={[KEY]} onSaved={vi.fn()} onClose={vi.fn()} />);
+    await user.selectOptions(screen.getByLabelText('Clé'), 'k-1');
+    await user.click(screen.getByRole('button', { name: "Choisir dans l'agent OpenSSH" }));
+    const list = await screen.findByRole('list', { name: "Clés de sécurité de l'agent" });
+    await user.click(within(list).getByRole('button', { name: /SHA256:yubi/ }));
+    expect(screen.getByLabelText('Clé')).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(ipc.identitySave).toHaveBeenCalledWith(
+      expect.objectContaining({ keyId: null, agentKey: SK }),
+    );
+  });
+
+  it('explique une liste vide ou un agent injoignable', async () => {
+    const user = userEvent.setup();
+    vi.mocked(ipc.sshAgentSkKeys).mockRejectedValueOnce({ code: 'ssh.agent_unavailable' });
+    render(<IdentityForm identity={IDENTITY} keys={[KEY]} onSaved={vi.fn()} onClose={vi.fn()} />);
+    const choose = screen.getByRole('button', { name: /Choisir dans l/ });
+    await user.click(choose);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Agent OpenSSH injoignable');
+    vi.mocked(ipc.sshAgentSkKeys).mockResolvedValueOnce([]);
+    await user.click(choose);
+    expect(await screen.findByText(/Aucune clé de sécurité/)).toBeInTheDocument();
   });
 });
 

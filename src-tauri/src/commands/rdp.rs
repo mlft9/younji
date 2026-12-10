@@ -155,6 +155,7 @@ mod tests {
                 username: "Administrateur".into(),
                 password: PasswordChange::Set(SecretString::from("pw-rdp")),
                 key_id: None,
+                agent_key: None,
             })
             .unwrap();
         let rdp = HostProtocol::Rdp {

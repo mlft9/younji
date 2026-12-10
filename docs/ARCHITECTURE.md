@@ -1,6 +1,6 @@
 # Architecture
 
-> Reflète le code à la fin de l'étape 9 (import OpenSSH, sauvegarde chiffrée). L'agent `docs-keeper` la met à jour à chaque étape. Les éléments marqués « à venir » sont prévus mais pas encore dans le code.
+> Reflète le code à la fin des étapes 10 et 11 (déverrouillage par le système, clés FIDO2 par l'agent OpenSSH). L'agent `docs-keeper` la met à jour à chaque étape. Les éléments marqués « à venir » sont prévus mais pas encore dans le code.
 
 ## 1. Vue d'ensemble
 
@@ -26,16 +26,21 @@ flowchart LR
             TERM[core-term]
             IMP[core-import]
             RDP[core-rdp]
+            SYSU[core-sysunlock]
         end
-        CMD --> SSH & VAULT & TERM & RDP & IMP
+        CMD --> SSH & VAULT & TERM & RDP & IMP & SYSU
+        SYSU --> VAULT
         SSH -- "clés d'hôte<br/>(trait KnownHostsStorage)" --> CMD
     end
     IPCJS -- "invoke()" --> ISO
     ISO -- "message chiffré (AES-GCM)" --> ACL
     CMD -- "réponse / Channel&lt;T&gt; (flux)" --> IPCJS
     SSH -- "SSH, SFTP" --> SRV[(Serveurs)]
+    SSH -- "signature par une clé sk-* seulement<br/>(SSH_AUTH_SOCK, pipe openssh-ssh-agent)" --> AGENT[("Agent OpenSSH<br/>+ clé FIDO2")]
     VAULT -- "vault.younji (chiffré)" --> DISK[(Disque)]
     VAULT -- "sauvegarde .younji-backup (YNJB, chiffrée)" --> DISK
+    SYSU -- "vault.younji.sys (YNJS, DEK chiffrée ;<br/>DPAPI en plus sous Windows)" --> DISK
+    SYSU -- "Windows Hello (signature),<br/>Secret Service (secret aléatoire)" --> OS[("Système d'exploitation")]
     IMP -- "lecture bornée : ~/.ssh/config (+ Include),<br/>known_hosts (fichiers ordinaires)" --> DISK
     CMD -- "settings.json (en clair, sans secret)" --> DISK
     SSH -- "fichiers transférés<br/>(dossiers choisis par le cœur)" --> DISK
@@ -54,7 +59,7 @@ Tous les éléments du schéma sont en place.
 
 ## 2. Découpage du code
 
-État actuel (étape 9) :
+État actuel (étapes 10 et 11) :
 
 ```
 .
@@ -69,8 +74,10 @@ Tous les éléments du schéma sont en place.
 │   │   └── NameDialog.tsx        Saisie d'un nom (groupe, clé), longueur bornée comme dans le cœur
 │   ├── features/
 │   │   ├── vault/                Porte du coffre (VaultGate), création avec indicateur de robustesse,
-│   │   │                         déverrouillage, verrouillage (lock.ts), lien avec le minuteur du cœur
-│   │   │                         (useVaultSession), estimation zxcvbn-ts chargée à la demande (strength.ts)
+│   │   │                         déverrouillage (UnlockForm, avec le bouton « Déverrouiller avec Windows
+│   │   │                         Hello / le trousseau du système » si l'option est active), verrouillage
+│   │   │                         (lock.ts), lien avec le minuteur du cœur (useVaultSession), estimation
+│   │   │                         zxcvbn-ts chargée à la demande (strength.ts)
 │   │   ├── hosts/                Carnet d'hôtes : liste par groupe, recherche (filter.ts), formulaire
 │   │   │                         (HostForm, protocole SSH ou RDP), ouverture d'une session depuis le
 │   │   │                         carnet (openHost.ts) ou d'un hôte RDP (HostsView → rdp_launch),
@@ -81,7 +88,8 @@ Tous les éléments du schéma sont en place.
 │   │   ├── backup/               BackupSection (section Sauvegarde des Paramètres) : export avec
 │   │   │                         phrase de passe et confirmation, import en fusion ou remplacement
 │   │   ├── keys/                 Clés générées (KeyGenerateDialog) ou importées, export de la clé
-│   │   │                         publique, déploiement sur un hôte (KeyDeployDialog), identités,
+│   │   │                         publique, déploiement sur un hôte (KeyDeployDialog), identités
+│   │   │                         (IdentityForm, avec le choix d'une clé FIDO2 de l'agent OpenSSH),
 │   │   │                         clés d'hôte connues (HKY-04) et leur import (KnownHostsList)
 │   │   ├── connect/              Connexion rapide (dont le mode « Questions du serveur (2FA) »), dialogue
 │   │   │                         des questions du serveur (AuthPromptDialog), dialogue de clé d'hôte
@@ -107,7 +115,8 @@ Tous les éléments du schéma sont en place.
 │   │   ├── shortcuts/            Raccourcis clavier (Ctrl+Maj), blocage du rechargement
 │   │   │                         hors terminal
 │   │   └── settings/             Paramètres (apparence, police, sécurité, sauvegarde, raccourcis),
-│   │                             changement du mot de passe maître
+│   │                             changement du mot de passe maître, déverrouillage par le système
+│   │                             (SystemUnlockSection : activation par le mot de passe, désactivation)
 │   ├── i18n/                     Initialisation i18next, détection de la langue
 │   ├── locales/{fr,en}.json      Traductions (embarquées, aucun chargement réseau)
 │   ├── stores/
@@ -142,14 +151,18 @@ Tous les éléments du schéma sont en place.
 │   │   │                         éditions (16 max)
 │   │   ├── editor.rs             Éditeur de texte imposé (Bloc-notes, liste fixe sous Linux, open -e)
 │   │   ├── vault_state.rs        VaultState : coffre verrouillé ou non, tentatives et délai progressif
-│   │   │                         (partagés avec export_backup), activité (double horloge), Channel de
-│   │   │                         vault_watch ; VaultKnownHosts
+│   │   │                         (partagés avec export_backup et l'activation du déverrouillage par le
+│   │   │                         système), activité (double horloge), Channel de vault_watch ;
+│   │   │                         déverrouillage par le système (protecteur de la plateforme, verrou
+│   │   │                         system_op) ; VaultKnownHosts
 │   │   ├── settings.rs           SettingsStore : settings.json validé, écriture atomique
 │   │   ├── commands/app.rs       Commande app_info
 │   │   ├── commands/ssh.rs       Commandes ssh_* : validation, appel à core-ssh, deux Channel par session ;
-│   │   │                         ssh_connect_host (identité lue dans le coffre), ssh_auth_answer (2FA),
-│   │   │                         key_deploy (déploiement de clé)
-│   │   ├── commands/vault.rs     Commandes vault_* (cycle de vie du coffre) et lock_everything
+│   │   │                         ssh_connect_host (identité lue dans le coffre, clé FIDO2 revalidée),
+│   │   │                         ssh_auth_answer (2FA), key_deploy (déploiement de clé),
+│   │   │                         ssh_agent_sk_keys (clés sk-* de l'agent)
+│   │   ├── commands/vault.rs     Commandes vault_* (cycle de vie du coffre, déverrouillage par le
+│   │   │                         système) et lock_everything
 │   │   ├── commands/book.rs      Carnet : vault_snapshot, host_*, group_*, identity_*, key_* (dont
 │   │   │                         key_generate et key_export_public), known_host_*
 │   │   ├── commands/snippets.rs  snippet_save, snippet_delete ; SnippetDto (variables calculées par le cœur)
@@ -166,7 +179,8 @@ Tous les éléments du schéma sont en place.
 │   │   │                         verrouillage et au rechargement), backup_export, backup_import ;
 │   │   │                         lecture bornée de fichiers ordinaires, écriture atomique 0600
 │   │   ├── commands/url.rs       open_external_url : revalidation http(s), ouverture via la crate open
-│   │   ├── error.rs              AppError { code } sérialisable, conversion depuis SshError, TermError, RdpError et VaultError
+│   │   ├── error.rs              AppError { code } sérialisable, conversion depuis SshError, TermError, RdpError,
+│   │   │                         VaultError et SysUnlockError
 │   │   ├── logging.rs            Journaux rotatifs (tracing)
 │   │   └── navigation.rs         Garde de navigation de la fenêtre
 │   ├── build.rs                  Déclaration des commandes applicatives (AppManifest)
@@ -178,7 +192,12 @@ Tous les éléments du schéma sont en place.
 │   │   ├── src/
 │   │   │   ├── target.rs         Cible (hôte, port, utilisateur) et taille du terminal, validées
 │   │   │   ├── auth.rs           Moyens d'authentification (Credentials : mot de passe, clé, clé puis
-│   │   │   │                     mot de passe, Interactive) ; import (ré-encodage sans passphrase)
+│   │   │   │                     mot de passe, clé FIDO2 seule ou puis mot de passe, Interactive) ;
+│   │   │   │                     import (ré-encodage sans passphrase)
+│   │   │   ├── agent.rs          Agent OpenSSH limité aux clés FIDO2 sk-* (AUTH-04, ADR-043) : connexion
+│   │   │   │                     (SSH_AUTH_SOCK absolu et à l'utilisateur, pipe openssh-ssh-agent),
+│   │   │   │                     liste filtrée et bornée, commentaires nettoyés, SecurityKeySigner
+│   │   │   │                     (clé exacte exigée, événement de toucher, 60 s)
 │   │   │   ├── prompt.rs         Questions keyboard-interactive : nettoyage, bornes, reconnaissance
 │   │   │   │                     stricte de la question « mot de passe », réponses (PromptAnswers)
 │   │   │   ├── keygen.rs         Génération de clés (Ed25519, ECDSA P-256/384/521, RSA 4096), aléa du système
@@ -226,8 +245,22 @@ Tous les éléments du schéma sont en place.
 │   │       │                     PATH), lancement, supervision (fin du client ou 60 s), nettoyage,
 │   │       │                     ActiveCredentials (un lancement par serveur), restes supprimés au démarrage
 │   │       ├── wincred.rs        Windows seulement : CredWriteW / CredReadW / CredEnumerateW / CredDeleteW,
-│   │       │                     seul module unsafe du projet (ADR-040)
+│   │       │                     premier module unsafe du projet (ADR-040)
 │   │       └── error.rs          RdpError et ses codes stables rdp.*
+│   ├── core-sysunlock/           Déverrouillage par le système (VLT-05, ADR-042), sans dépendance à Tauri ;
+│   │   │                         dépend de core-vault
+│   │   └── src/
+│   │       ├── lib.rs            Trait Protector (enroll, respond, remove, seal_file/open_file), platform(),
+│   │       │                     enroll / enable / unlock / disable ; activation périmée, altérée ou sans
+│   │       │                     secret système supprimée ; tests avec un protecteur factice
+│   │       ├── windows.rs        Windows seulement : clé Windows Hello (KeyCredentialManager), contrôle
+│   │       │                     de signature déterministe, DPAPI, fenêtre Hello ramenée au premier plan ;
+│   │       │                     seul module unsafe de la crate (commentaires SAFETY:)
+│   │       ├── linux.rs          Linux seulement : secret de 32 octets dans le Secret Service
+│   │       │                     (keyring-core, session D-Bus chiffrée)
+│   │       ├── file.rs           vault.younji.sys : lecture bornée (4 Kio, fichier ordinaire), écriture
+│   │       │                     atomique (0600 sous Linux), suppression
+│   │       └── error.rs          SysUnlockError et ses codes stables sysunlock.*
 │   ├── core-term/                Terminal local (LOC-01, LOC-02), sans dépendance à Tauri
 │   │   └── src/
 │   │       ├── profiles.rs       Détection des shells (Windows : PowerShell, pwsh, CMD, distributions WSL ;
@@ -242,11 +275,15 @@ Tous les éléments du schéma sont en place.
 │           ├── backup.rs         Sauvegarde chiffrée (VLT-06) : export (sel et DEK neufs), lecture et
 │           │                     revalidation complète
 │           ├── crypto.rs         Argon2id → KEK, enveloppe de la DEK, XChaCha20-Poly1305, aléa du système
+│           ├── sysunlock.rs      Format YNJS (vault.younji.sys), clé système par HKDF-SHA256, DEK chiffrée
+│           │                     avec l'en-tête du coffre en AAD (ADR-042)
 │           ├── store.rs          Vault : création, déverrouillage, sauvegarde atomique + .bak,
 │           │                     changement de mot de passe, permissions, export_backup (phrase de
-│           │                     passe refusée si elle ouvre le coffre)
+│           │                     passe refusée si elle ouvre le coffre), seal_dek_for_system et
+│           │                     unlock_with_system_key
 │           ├── model.rs          Hôtes (protocole HostProtocol : SSH, ou RDP avec domaine et
-│           │                     RdpResolution), groupes, identités, clés, clés d'hôte, réglages, snippets ;
+│           │                     RdpResolution), groupes, identités (dont agent_key, clé FIDO2 sk-*
+│           │                     exclusive avec key_id), clés, clés d'hôte, réglages, snippets ;
 │           │                     validation (revérifiée au chargement, délai de verrouillage compris)
 │           │                     et intégrité référentielle ; validate_all et merge_from (MergeCounts)
 │           │                     pour l'import d'une sauvegarde
@@ -259,7 +296,7 @@ Tous les éléments du schéma sont en place.
 │   ├── vitest.mjs                Lanceur Vitest (normalise la lettre de lecteur sous Windows)
 │   └── integration.mjs           Lanceur des tests d'intégration (charge .env.test s'il existe)
 ├── Cargo.toml                    Workspace (src-tauri, crates/core-import, crates/core-rdp, crates/core-ssh,
-│                                 crates/core-term, crates/core-vault), profils
+│                                 crates/core-sysunlock, crates/core-term, crates/core-vault), profils
 ├── deny.toml                     Règles cargo-deny (avis, licences, sources)
 └── rust-toolchain.toml           Toolchain stable + rustfmt + clippy
 ```
@@ -322,15 +359,26 @@ Aucune dépendance npm.
 ### Étape 9
 Aucune nouvelle dépendance externe : `core-import` ne dépend que de `tracing` (motifs `*`/`?` et analyse écrits à la main) ; la sauvegarde réutilise la crypto du coffre. `src-tauri` dépend de `core-import`.
 
+### Dépendances ajoutées aux étapes 10 et 11
+| Dépendance | Rôle | Note |
+|---|---|---|
+| `keyring-core` 1.1.0, dans `core-sysunlock`, **Linux seulement** | API du trousseau (écosystème `keyring` v4) | MIT OR Apache-2.0, nouvelle (ADR-042) |
+| `dbus-secret-service-keyring-store` 1.1.0 (`crypto-rust`, sans fonctionnalités par défaut), dans `core-sysunlock`, **Linux seulement** | Magasin Secret Service, session D-Bus chiffrée | MIT OR Apache-2.0, nouvelle ; `dbus` / `libdbus` déjà dans l'arbre via tao |
+| `hkdf` 0.13 + `sha2` 0.11 (RustCrypto), dans `core-vault` | Dérivation de la clé système (HKDF-SHA256) | MIT OR Apache-2.0 ; déjà dans l'arbre via russh |
+| `windows` 0.62 (`Security_Credentials`, `Security_Cryptography`, `Storage_Streams`), dans `core-sysunlock`, **Windows seulement** | WinRT `KeyCredentialManager`, `CryptographicBuffer` | MIT OR Apache-2.0 ; déjà dans l'arbre via Tauri |
+| `windows-sys` 0.61 (`Win32_Security_Cryptography`, `Win32_UI_WindowsAndMessaging`), dans `core-sysunlock`, **Windows seulement** | DPAPI (`CryptProtectData`, `CryptUnprotectData`), mise au premier plan de la fenêtre Hello | MIT OR Apache-2.0 ; déjà utilisé par `core-rdp` |
+
+Aucune dépendance npm. Le client de l'agent OpenSSH (`AgentClient`) est fourni par russh.
+
 **Dépendances entre crates** : `core-ssh` et `core-vault` ne dépendent pas l'une de l'autre (ADR-004). C'est `src-tauri` qui fait le lien :
 - il lit une identité dans le coffre (mot de passe, clé privée) et la passe à `core-ssh` sous forme de `Credentials` ;
 - il stocke dans le coffre une clé générée par `core-ssh` (`generate_key`), comme une clé importée ;
 - pour un déploiement, il re-dérive la ligne de clé publique de la clé privée du coffre (`AuthorizedKeyLine::from_private`) ;
 - il implémente le trait `KnownHostsStorage` de `core-ssh` pour le coffre (`VaultKnownHosts`, ADR-027).
 
-`core-term` et `core-rdp` suivent la même règle : elles ne dépendent ni de `core-ssh` ni de `core-vault`, et c'est `src-tauri` qui vérifie l'état du coffre avant d'ouvrir un terminal local, ou lit l'hôte RDP et son identité dans le coffre pour construire une `RdpTarget` et passer le mot de passe à `core-rdp`. `core-import` aussi : elle ne connaît ni le coffre ni `core-ssh`. `src-tauri` lui passe le contenu actuel des clés d'hôte et la fonction de validation des clés (`core_ssh::known_hosts::is_valid_public_key`), puis revalide chaque hôte importé comme une saisie (`core_ssh::Target::new`, `upsert_host`).
+`core-term` et `core-rdp` suivent la même règle : elles ne dépendent ni de `core-ssh` ni de `core-vault`, et c'est `src-tauri` qui vérifie l'état du coffre avant d'ouvrir un terminal local, ou lit l'hôte RDP et son identité dans le coffre pour construire une `RdpTarget` et passer le mot de passe à `core-rdp`. `core-import` aussi : elle ne connaît ni le coffre ni `core-ssh`. `src-tauri` lui passe le contenu actuel des clés d'hôte et la fonction de validation des clés (`core_ssh::known_hosts::is_valid_public_key`), puis revalide chaque hôte importé comme une saisie (`core_ssh::Target::new`, `upsert_host`). `core-sysunlock` dépend de `core-vault` (format `YNJS`, `Vault::seal_dek_for_system`, `Vault::unlock_with_system_key`) mais pas de `core-ssh`. Pour une clé FIDO2, `src-tauri` revalide la ligne `agent_key` de l'identité avec `core_ssh::agent::parse_sk_public_key` avant de la passer à `core-ssh` (`Credentials::SecurityKey`).
 
-**Règles de compilation communes (workspace)** : edition 2024, `unsafe_code = "forbid"`, et `unwrap`, `expect`, `panic`, `dbg!`, `todo!` interdits par clippy hors tests. Seule exception : `core-rdp` reprend ces règles avec `unsafe_code = "deny"`, pour que le module `wincred` (Windows) puisse l'autoriser localement, et ajoute `undocumented_unsafe_blocks = "deny"` (commentaire `SAFETY:` obligatoire, ADR-040). En profil `dev`, `argon2`, `blake2`, `rsa`, `crypto-bigint` et `crypto-primes` sont compilés en `opt-level = 3` : sans cela, une dérivation Argon2id (64 Mio, 3 passes) ou la génération d'une clé RSA 4096 rendraient les tests et `npm run tauri dev` très lents. Sans effet sur la compilation de production.
+**Règles de compilation communes (workspace)** : edition 2024, `unsafe_code = "forbid"`, et `unwrap`, `expect`, `panic`, `dbg!`, `todo!` interdits par clippy hors tests. Deux exceptions : `core-rdp` et `core-sysunlock` reprennent ces règles avec `unsafe_code = "deny"`, pour que leur module Windows (`wincred`, ADR-040 ; `windows`, ADR-042) puisse l'autoriser localement, et ajoutent `undocumented_unsafe_blocks = "deny"` (commentaire `SAFETY:` obligatoire). En profil `dev`, `argon2`, `blake2`, `rsa`, `crypto-bigint` et `crypto-primes` sont compilés en `opt-level = 3` : sans cela, une dérivation Argon2id (64 Mio, 3 passes) ou la génération d'une clé RSA 4096 rendraient les tests et `npm run tauri dev` très lents. Sans effet sur la compilation de production.
 
 ## 3. Communication interface ↔ cœur
 
@@ -357,6 +405,7 @@ Session SSH et utilitaires :
 | `ssh_auth_answer` | `sessionId`, `round` (numéro de la demande), `answers[] \| null` (`null` = annuler) ; une réponse par question, 1 Kio max chacune | aucune ; `ssh.no_pending_prompt` si rien n'attend pour ce tour | `allow-ssh-auth-answer` |
 | `ssh_close` | `sessionId` | aucune | `allow-ssh-close` |
 | `ssh_pick_key_file` | aucune (boîte de dialogue ouverte par le cœur) | `{ id, name } \| null` : identifiant opaque et nom du fichier, jamais le chemin | `allow-ssh-pick-key-file` |
+| `ssh_agent_sk_keys` | aucune (coffre déverrouillé) | `[{ algorithm, fingerprint, publicKey, comment }]` : clés `sk-*` de l'agent OpenSSH seulement, 64 au plus, commentaire nettoyé (256 octets max) ; `ssh.agent_unavailable` | `allow-ssh-agent-sk-keys` |
 | `open_external_url` | `url` (`http:`/`https:`, 2048 caractères max, revalidée) | aucune | `allow-open-external-url` |
 
 Coffre :
@@ -372,6 +421,10 @@ Coffre :
 | `vault_watch` | `onEvent: Channel<VaultEventDto>` | aucune | `allow-vault-watch` |
 | `vault_set_auto_lock` | `minutes` (1, 5, 10, 15, 30 ou 60) | aucune | `allow-vault-set-auto-lock` |
 | `vault_snapshot` | aucune | `{ hosts[], groups[], identities[], keys[], snippets[], autoLockMinutes }` (voir ci-dessous) | `allow-vault-snapshot` |
+| `vault_system_unlock_status` | aucune (appelable coffre verrouillé) | `{ method: "windowsHello" \| "secretService" \| null, enabled }` | `allow-vault-system-unlock-status` |
+| `vault_unlock_system` | aucune ; toujours sur clic de l'utilisateur, jamais automatique | aucune ; délai progressif en cours appliqué, compteur d'échecs non remis à zéro ; `sysunlock.*`, `vault.system_unlock_invalid` (activation supprimée) | `allow-vault-unlock-system` |
+| `vault_system_unlock_enable` | `password` (mot de passe maître, compté dans le délai progressif) | aucune ; `vault.wrong_password_or_corrupted`, `vault.locked`, `sysunlock.*` | `allow-vault-system-unlock-enable` |
+| `vault_system_unlock_disable` | aucune (coffre déverrouillé) | aucune ; fichier `.sys` et secret système supprimés | `allow-vault-system-unlock-disable` |
 
 Carnet, clés et paramètres :
 
@@ -381,7 +434,7 @@ Carnet, clés et paramètres :
 | `host_delete` | `id` | aucune | `allow-host-delete` |
 | `group_save` | `request { id \| null, name }` | `EntryId` | `allow-group-save` |
 | `group_delete` | `id` (ses hôtes passent « sans groupe ») | aucune | `allow-group-delete` |
-| `identity_save` | `request { id \| null, name, username, password, keyId }` | `EntryId` | `allow-identity-save` |
+| `identity_save` | `request { id \| null, name, username, password, keyId, agentKey }` ; `agentKey` = ligne de clé publique `sk-*` ou `null`, exclusive avec `keyId` | `EntryId` ; `vault.invalid_agent_key`, `vault.identity_key_conflict` | `allow-identity-save` |
 | `identity_delete` | `id` (refusé si un hôte l'utilise) | aucune | `allow-identity-delete` |
 | `key_import` | `request { keyFileId, name, passphrase \| null }` (`keyFileId` issu de `ssh_pick_key_file`) | `{ id, name, algorithm, fingerprint, publicKey }` | `allow-key-import` |
 | `key_generate` | `request { name, kind }`, `kind` = `ed25519`, `ecdsaP256`, `ecdsaP384`, `ecdsaP521` ou `rsa4096` | même forme que `key_import` | `allow-key-generate` |
@@ -448,10 +501,10 @@ Import OpenSSH et sauvegarde (étape 9, ADR-041). Aucun chemin n'est accepté de
 
 Aucune commande n'accepte de politique de conflit : tout transfert démarre en « demander ». Les structures de requête refusent les champs inconnus, si bien qu'un chemin absolu ne peut pas être glissé dans `target` ou `source`.
 
-**Secrets en entrée** : seuls `ssh_connect` (`auth`), `ssh_auth_answer` (`answers`), `vault_create`, `vault_unlock`, `vault_change_password`, `identity_save` (`password`), `key_import` (`passphrase`), `key_deploy` (`password`), `backup_export` et `backup_import` (`passphrase`) en transportent, une seule fois. Côté Rust, ils sont placés dans un `SecretString` dès la désérialisation. **Aucune commande n'en renvoie** :
+**Secrets en entrée** : seuls `ssh_connect` (`auth`), `ssh_auth_answer` (`answers`), `vault_create`, `vault_unlock`, `vault_change_password`, `vault_system_unlock_enable`, `identity_save` (`password`), `key_import` (`passphrase`), `key_deploy` (`password`), `backup_export` et `backup_import` (`passphrase`) en transportent, une seule fois. Côté Rust, ils sont placés dans un `SecretString` dès la désérialisation. **Aucune commande n'en renvoie** :
 - `auth` vaut `{ kind: "password", password }`, `{ kind: "key", keyFileId, passphrase | null }` ou `{ kind: "interactive" }` (aucun secret d'avance : le serveur pose ses questions, ADR-031) ;
 - le `password` d'une identité vaut `{ action: "keep" }`, `{ action: "clear" }` ou `{ action: "set", value }` ;
-- une identité renvoyée par `vault_snapshot` est `{ id, name, username, hasPassword, keyId }` : la présence d'un mot de passe, jamais sa valeur ;
+- une identité renvoyée par `vault_snapshot` est `{ id, name, username, hasPassword, keyId, agentKey, agentKeyFingerprint }` : la présence d'un mot de passe, jamais sa valeur ; `agentKey` est une clé publique FIDO2 (non secrète) ;
 - un snippet est renvoyé comme `{ id, name, content, description, variables[] }` : ce n'est pas un secret (ADR-037), et ses variables sont calculées par le cœur ;
 - une clé, importée ou générée, est renvoyée avec sa seule partie publique (sans commentaire) et son empreinte ; un hôte avec ses champs descriptifs et son protocole. Aucune commande n'exporte une clé privée (ADR-032).
 
@@ -467,6 +520,7 @@ Aucune commande n'accepte de politique de conflit : tout transfert démarre en �
 | `hostKeyChanged` | `key`, `known[]`, `hostPattern` | Clé différente de celle enregistrée : connexion refusée. L'alerte renvoie vers Clés > Clés d'hôte connues pour débloquer (HKY-04) |
 | `authenticating` | aucun | Clé d'hôte acceptée, authentification en cours ; émis à nouveau après chaque réponse aux questions du serveur |
 | `authPrompt` | `round`, `name`, `instructions`, `prompts[{ text, echo }]` | Le serveur pose des questions (keyboard-interactive) : attendre `ssh_auth_answer` avec le même `round` (2 min). Texte nettoyé et borné par le cœur, affiché en texte brut |
+| `securityKeyTouch` | aucun | L'agent OpenSSH attend que l'utilisateur touche sa clé FIDO2 (60 s au plus) ; suivi de `authenticating` (ADR-043) |
 | `keyDeployed` | `added` (`true` : ajoutée ; `false` : déjà présente) | Déploiement réussi (`key_deploy`) ; `disconnected` (`ssh.session_ended`) suit aussitôt |
 | `connected` | aucun | Shell ouvert |
 | `disconnected` | `code` (`ssh.*`) | Fin de session, toujours le dernier événement |
@@ -508,6 +562,7 @@ stateDiagram-v2
     [*] --> locked: vault.younji présent
     missing --> unlocked: vault_create (politique vérifiée par le cœur)
     locked --> unlocked: vault_unlock (Argon2id, délai progressif)
+    locked --> unlocked: vault_unlock_system (option activée, clic de l'utilisateur)
     unlocked --> locked: vault_lock, inactivité ou rechargement
 ```
 
@@ -516,7 +571,8 @@ stateDiagram-v2
 - **Déverrouillage** : tentatives sérialisées dans `VaultState` ; après 3 échecs consécutifs, chaque tentative attend 1 s, 2 s, 4 s… jusqu'à 30 s. La vérification du mot de passe actuel dans `vault_change_password` partage ce compteur, comme chaque export de sauvegarde (`VaultState::export_backup`, qui compte une tentative à chaque appel, ADR-041).
 - **Verrouillage** (`lock_everything`, ADR-026) : le coffre est verrouillé d'abord (DEK et secrets effacés de la mémoire), puis toutes les sessions sont fermées, avec leurs clients SFTP, transferts et éditions, ainsi que tous les terminaux locaux (processus tués) et les clients RDP lancés par Younji (identifiants et fichiers temporaires supprimés) ; les dossiers locaux choisis et les aperçus d'import (`ImportState`) sont oubliés. Une session enregistrée pendant ce temps revérifie l'état du coffre et se referme aussitôt. Déclencheurs : `vault_lock` (bouton de la barre latérale, Ctrl+Maj+L), minuteur d'inactivité, rechargement de la page (`PageLoadEvent::Started`).
 - **Minuteur d'inactivité** (`lib.rs`, `vault_state.rs`) : tâche tokio qui vérifie toutes les 5 s. L'interface signale l'activité au clavier, à la souris ou à la molette par `vault_touch`, au plus toutes les 15 s. Le délai (dans le coffre, 15 min par défaut) est comparé à deux horloges, monotone et murale : la mise en veille compte, et une horloge murale qui recule n'empêche pas le verrouillage.
-- **Changement de mot de passe** : nouveau sel, nouvelle DEK, rechiffrement complet ; le `.bak` est ensuite recopié depuis le nouveau fichier, ou supprimé si la copie échoue (`SECURITE.md` §3.6).
+- **Changement de mot de passe** : nouveau sel, nouvelle DEK, rechiffrement complet ; le `.bak` est ensuite recopié depuis le nouveau fichier, ou supprimé si la copie échoue (`SECURITE.md` §3.6). Le déverrouillage par le système est désactivé (fichier `.sys` et secret système supprimés).
+- **Déverrouillage par le système** (VLT-05, ADR-042) : `VaultState` reçoit le protecteur de la plateforme (`core_sysunlock::platform()`). Activation : mot de passe vérifié (compteur partagé), puis geste du système (`enroll`) **sans** tenir le verrou du coffre, puis écriture du fichier `.sys` (`enable`) ; si le coffre a été verrouillé entre-temps, le secret tout juste créé est supprimé. Déverrouillage : lecture du `.sys`, réponse du système au défi, HKDF, ouverture de la DEK ; une activation périmée, altérée ou dont le secret a disparu est supprimée (`vault.system_unlock_invalid`). Le verrou `system_op` sérialise activation, désactivation, déverrouillage par le système et changement de mot de passe (ordre : `system_op` puis `attempts`).
 
 ### Trajet d'un appel IPC
 
@@ -617,6 +673,11 @@ sequenceDiagram
     loop selon les méthodes restantes (succès partiels compris), chaque moyen une fois
         alt publickey proposée et clé disponible
             S->>SRV: clé (RSA en SHA-2)
+        else publickey proposée et clé FIDO2 dans l'identité (ADR-043)
+            S->>S: l'agent détient-il exactement cette clé sk-* ?
+            S-->>UI: securityKeyTouch
+            S->>SRV: signature obtenue de l'agent après le toucher (60 s au plus)
+            S-->>UI: authenticating
         else password proposée et mot de passe disponible
             S->>SRV: mot de passe
         else keyboard-interactive proposée (une fois)
@@ -637,7 +698,7 @@ sequenceDiagram
     end
 ```
 
-Aucun moyen restant compatible avec ce que propose le serveur : `ssh.auth_failed`. Annulation : `ssh.auth_cancelled` ; délai de saisie dépassé : `ssh.auth_prompt_timeout` ; demande hors bornes : `ssh.auth_prompt_invalid`. Fermer l'onglet ou verrouiller le coffre interrompt l'authentification.
+Ordre des moyens : clé du coffre, clé FIDO2 par l'agent, mot de passe, keyboard-interactive. Agent injoignable : `ssh.agent_unavailable` ; clé absente de l'agent : `ssh.agent_key_missing` ; clé non touchée à temps ou signature refusée : `ssh.security_key_failed`. Aucun moyen restant compatible avec ce que propose le serveur : `ssh.auth_failed`. Annulation : `ssh.auth_cancelled` ; délai de saisie dépassé : `ssh.auth_prompt_timeout` ; demande hors bornes : `ssh.auth_prompt_invalid`. Fermer l'onglet ou verrouiller le coffre interrompt l'authentification.
 
 ### Déploiement d'une clé (KEY-03, ADR-033)
 
@@ -754,6 +815,7 @@ sequenceDiagram
 | Fichier | Contenu | Protection | Disponible |
 |---|---|---|---|
 | `vault.younji` | Hôtes (protocole SSH ou RDP depuis l'étape 8, champ `protocol` absent = SSH), groupes, identités, clés, clés d'hôte connues (format OpenSSH), délai de verrouillage, snippets (étape 5, champ `snippets` ajouté sans changer `SCHEMA_VERSION`, ADR-037) | Chiffré et authentifié, format v1 (`SECURITE.md` §3.3). Écriture atomique, 0600 (dossier 0700) sous Linux. Charge utile limitée à 64 Mio, vérifiée avant toute allocation. | Oui (étape 2) |
+| `vault.younji.sys` | DEK chiffrée par la clé système (VLT-05), format `YNJS` v1, 111 octets : `"YNJS"` \| version \| méthode \| défi (32) \| nonce (24) \| DEK chiffrée + tag (48) | XChaCha20-Poly1305, clé = HKDF-SHA256 de la signature Windows Hello ou du secret du Secret Service ; AAD = en-tête du fichier + en-tête du coffre. Sous Windows, fichier entier protégé en plus par DPAPI. Écriture atomique, 0600 sous Linux. Présent seulement si l'option est activée ; supprimé à la désactivation et au changement de mot de passe | Oui (étape 10) |
 | `vault.younji.bak` | Version précédente du coffre | Chiffré. Copié de façon atomique avant chaque remplacement ; recopié depuis le nouveau fichier après un changement de mot de passe, ou supprimé si la copie échoue | Oui (étape 2) |
 | `edits/` (dans `app_local_data_dir`) | Copies temporaires des fichiers distants ouverts en édition (`younji-edit-*`) | Dossier 0700, fichier 0600 sous Linux. Supprimées à la fin de l'édition, de la session et au verrouillage ; copies abandonnées depuis plus de 24 h supprimées au démarrage | Oui (étape 4) |
 | `rdp/` (dans `app_local_data_dir`) | Fichiers `.rdp` temporaires de mstsc (`younji-*.rdp`) : adresse, utilisateur, domaine, résolution, **aucun mot de passe** | Dossier 0700 sous Unix, nom aléatoire. Supprimés à la fin de mstsc, au plus tard 60 s après le lancement, au verrouillage et à la fermeture ; restes supprimés au démarrage | Oui (étape 8) |
@@ -780,19 +842,20 @@ sequenceDiagram
 ## 5. Gestion des erreurs
 1. Les crates renvoient des erreurs `thiserror` précises. `SshError` (`core-ssh`) et `VaultError` (`core-vault`) ne transportent aucune donnée : ni secret, ni entrée utilisateur, ni texte du serveur.
 2. `src-tauri` les convertit en `AppError { code }`. Seul le code est sérialisé. Un test Rust vérifie que chaque code a sa traduction FR et EN.
-   - `ssh.*` : par exemple `ssh.auth_failed`, `ssh.host_key_changed`, `ssh.connection_lost`. Ajoutés à l'étape 3 : `auth_prompt_invalid`, `auth_prompt_timeout`, `auth_cancelled`, `no_pending_prompt`, `invalid_answers`, `key_generation_failed`, `invalid_public_key`, `deploy_failed`. Ajoutés à l'étape 4 : `sftp_unavailable`, `sftp_failed`, `sftp_not_found`, `sftp_permission_denied`, `sftp_already_exists`, `sftp_not_directory`, `sftp_invalid_path`, `sftp_not_file`, `sftp_invalid_mode`, `sftp_unsafe_name`, `sftp_too_many_entries`, `local_io`, `local_outside_root`, `local_root_forbidden`, `transfer_cancelled`, `transfer_not_found`, `edit_too_large`, `edit_conflict`. Le texte d'état renvoyé par le serveur SFTP n'est jamais recopié : il est traduit en code.
-   - `vault.*` (`VaultError`) : `not_found`, `already_exists`, `backup_only`, `locked`, `wrong_password_or_corrupted`, `invalid_file`, `unsupported_version`, `kdf_params_rejected`, `io`, `random_unavailable`, `password_too_short`, `password_too_weak`, `invalid_name`, `invalid_address`, `invalid_port`, `invalid_username`, `invalid_tags`, `invalid_notes`, `invalid_secret`, `identity_incomplete`, `invalid_auto_lock`, `too_many_entries`, `entry_not_found`, `key_in_use`, `identity_in_use`, `known_hosts_too_large` ; depuis l'étape 5 : `invalid_snippet` ; depuis l'étape 8 : `invalid_rdp` ; depuis l'étape 9 : `backup_passphrase_reused`.
+   - `ssh.*` : par exemple `ssh.auth_failed`, `ssh.host_key_changed`, `ssh.connection_lost`. Ajoutés à l'étape 3 : `auth_prompt_invalid`, `auth_prompt_timeout`, `auth_cancelled`, `no_pending_prompt`, `invalid_answers`, `key_generation_failed`, `invalid_public_key`, `deploy_failed`. Ajoutés à l'étape 4 : `sftp_unavailable`, `sftp_failed`, `sftp_not_found`, `sftp_permission_denied`, `sftp_already_exists`, `sftp_not_directory`, `sftp_invalid_path`, `sftp_not_file`, `sftp_invalid_mode`, `sftp_unsafe_name`, `sftp_too_many_entries`, `local_io`, `local_outside_root`, `local_root_forbidden`, `transfer_cancelled`, `transfer_not_found`, `edit_too_large`, `edit_conflict`. Le texte d'état renvoyé par le serveur SFTP n'est jamais recopié : il est traduit en code. Ajoutés à l'étape 11 : `agent_unavailable`, `agent_key_missing`, `security_key_failed`, `not_security_key`.
+   - `vault.*` (`VaultError`) : `not_found`, `already_exists`, `backup_only`, `locked`, `wrong_password_or_corrupted`, `invalid_file`, `unsupported_version`, `kdf_params_rejected`, `io`, `random_unavailable`, `password_too_short`, `password_too_weak`, `invalid_name`, `invalid_address`, `invalid_port`, `invalid_username`, `invalid_tags`, `invalid_notes`, `invalid_secret`, `identity_incomplete`, `invalid_auto_lock`, `too_many_entries`, `entry_not_found`, `key_in_use`, `identity_in_use`, `known_hosts_too_large` ; depuis l'étape 5 : `invalid_snippet` ; depuis l'étape 8 : `invalid_rdp` ; depuis l'étape 9 : `backup_passphrase_reused` ; depuis l'étape 10 : `system_unlock_invalid` ; depuis l'étape 11 : `invalid_agent_key`, `identity_key_conflict`.
    - `term.*` (`TermError`, étape 7) : `unknown_profile`, `invalid_size`, `input_too_large`, `spawn_failed`, `closed` ; plus `term.exited`, envoyé par `src-tauri` dans l'événement `disconnected` à la fin du processus. Un terminal local inconnu ou en surnombre reprend les codes `ssh.session_not_found` et `ssh.too_many_sessions`. Toute erreur de déchiffrement donne **le même** code, `vault.wrong_password_or_corrupted`, pour ne pas distinguer un mauvais mot de passe d'un fichier altéré.
    - `rdp.*` (`RdpError`, étape 8) : `invalid_address`, `invalid_port`, `invalid_username`, `invalid_domain`, `invalid_resolution`, `invalid_password`, `client_not_found`, `password_required`, `credential_failed`, `temp_file_failed`, `busy`, `launch_failed`.
+   - `sysunlock.*` (`SysUnlockError`, étape 10) : `unavailable`, `cancelled`, `failed`, `not_enabled`, `io` ; une erreur du coffre pendant le déverrouillage par le système reprend son code `vault.*`.
    - Codes propres à `src-tauri` : `ssh.session_not_found`, `ssh.too_many_sessions`, `ssh.key_file_unknown`, `dialog.failed`, `url.invalid`, `url.open_failed`, `book.no_identity`, `settings.invalid`, `settings.io`, `keys.export_failed`, `internal` ; depuis l'étape 4 : `sftp.not_found`, `sftp.too_many`, `sftp.edit_not_found`, `sftp.too_many_edits`, `local.root_unknown`, `editor.open_failed` ; depuis l'étape 8 : `book.not_ssh`, `book.not_rdp` ; depuis l'étape 9 : `import.stale`, `import.read_failed`, `import.too_large`.
 3. `src/lib/ipc.ts` normalise toute erreur reçue en `{ code }` ; un message brut n'est jamais propagé, et une erreur de forme inattendue devient `unknown`.
 4. L'interface affiche `t('errors.<code>')`. Le détail technique part dans les journaux, **sans secret**.
 
 ## 6. Interface
-- **Porte du coffre** (`features/vault/`) : au premier lancement, création du coffre (mot de passe et confirmation, indicateur de robustesse en direct, avertissement « aucune récupération possible ») ; ensuite, écran de déverrouillage, avec la cause du dernier verrouillage. Rien d'autre n'est affiché tant que le coffre est verrouillé.
+- **Porte du coffre** (`features/vault/`) : au premier lancement, création du coffre (mot de passe et confirmation, indicateur de robustesse en direct, avertissement « aucune récupération possible ») ; ensuite, écran de déverrouillage, avec la cause du dernier verrouillage et, si l'option est activée, un bouton « Déverrouiller avec Windows Hello » ou « … avec le trousseau du système » (`vault_unlock_system`, jamais déclenché automatiquement). Rien d'autre n'est affiché tant que le coffre est verrouillé.
 - Mise en page type Termius : barre latérale (Hôtes, Terminal local, Clés, Snippets, SFTP, Paramètres, et bouton « Verrouiller ») et zone d'onglets. Le premier onglet (accueil) affiche la section choisie.
 - **Carnet d'hôtes** (`features/hosts/`, HST-01, HST-02) : hôtes classés par groupe (un seul niveau), filtre « tous / sans groupe / groupe », recherche instantanée sur le nom, l'adresse, l'utilisateur et les étiquettes (insensible à la casse et aux accents) ; création, modification, suppression (avec confirmation) ; double-clic pour se connecter (`openHost.ts`). Depuis l'étape 8 (RDP-01, RDP-02), le formulaire propose le protocole SSH ou RDP : en RDP, le port par défaut passe à 3389 et apparaissent le domaine et la résolution (plein écran, ou largeur × hauteur). Un hôte RDP porte une icône d'écran et un badge « RDP » ; le double-clic ou « Ouvrir en RDP » appelle `rdp_launch` et affiche un message d'état (client lancé, identifiant Windows de l'utilisateur utilisé, ou erreur traduite). Le dialogue de déploiement de clé ne propose que les hôtes SSH.
-- **Clés** (`features/keys/`, KEY-01 à KEY-03, HST-03, HKY-04) : clés générées dans le coffre (`KeyGenerateDialog`, Ed25519 par défaut) ou importées (boîte de dialogue du système) ; renommage, copie et export `.pub` de la clé publique, déploiement sur un hôte du carnet (`KeyDeployDialog`, qui reprend les dialogues de clé d'hôte et de questions du serveur), suppression ; identités (utilisateur, mot de passe et/ou clé), clés d'hôte connues (liste, suppression après un avertissement qui rappelle de vérifier l'empreinte). Depuis l'étape 9 (IMP-02), `KnownHostsList` propose « Importer known_hosts » et « Autre fichier… » : `KnownHostsImportDialog` affiche les ajouts, les doublons et les lignes refusées avec leur raison (conflit, `@cert-authority`, motif, ligne invalide), puis applique l'aperçu par son identifiant.
+- **Clés** (`features/keys/`, KEY-01 à KEY-03, HST-03, HKY-04) : clés générées dans le coffre (`KeyGenerateDialog`, Ed25519 par défaut) ou importées (boîte de dialogue du système) ; renommage, copie et export `.pub` de la clé publique, déploiement sur un hôte du carnet (`KeyDeployDialog`, qui reprend les dialogues de clé d'hôte et de questions du serveur), suppression ; identités (utilisateur, mot de passe et/ou clé du coffre ou clé FIDO2 choisie dans l'agent OpenSSH par `ssh_agent_sk_keys`, avec son empreinte ; les deux clés sont exclusives), clés d'hôte connues (liste, suppression après un avertissement qui rappelle de vérifier l'empreinte). Depuis l'étape 9 (IMP-02), `KnownHostsList` propose « Importer known_hosts » et « Autre fichier… » : `KnownHostsImportDialog` affiche les ajouts, les doublons et les lignes refusées avec leur raison (conflit, `@cert-authority`, motif, ligne invalide), puis applique l'aperçu par son identifiant.
 - **Import de `~/.ssh/config`** (`features/import/`, IMP-01) : boutons « Importer ~/.ssh/config » et « Autre fichier… » du carnet (`HostsView`). `SshConfigImportDialog` liste les hôtes à cocher (alias, adresse, port, utilisateur, avertissements : proxy ou redirections ignorés, clé à importer à part, utilisateur local), décoche ceux déjà dans le carnet, montre les entrées ignorées avec leur raison, puis n'envoie que les **indices** cochés. Un aperçu périmé (verrouillage entre-temps) affiche `import.stale`.
 - **Onglets de session** (`stores/sessions.ts`, `TabBar`) : deux sortes d'onglets, `kind: 'terminal'` et `kind: 'sftp'` (voir SFTP ci-dessous). Ouvrir, fermer, renommer (double-clic ou F2), réordonner (glisser ou raccourci). États : `form` → `connecting` → `hostKey` → `authenticating` (↔ `authPrompt`) → `connected` → `disconnected`, ou `blocked` si la clé d'hôte a changé. En `authPrompt`, l'onglet affiche `AuthPromptDialog` : hôte qui pose les questions, texte du serveur encadré comme « Message envoyé par le serveur », rappel que Younji ne demande jamais le mot de passe maître ici ; réponses masquées sauf si le serveur autorise l'écho, champs vidés dès l'envoi. Le store garde la demande en attente, jamais les réponses. La connexion rapide propose un troisième mode, « Questions du serveur (2FA) », sans aucun secret saisi d'avance. Le store ne contient **aucun secret** : pour un hôte du carnet, il garde l'identifiant de l'hôte ; pour une connexion rapide, la cible sert à pré-remplir le formulaire de reconnexion, qui redemande le mot de passe ou la passphrase (ADR-021). L'alerte de clé modifiée propose d'ouvrir la gestion des clés d'hôte.
 - **Terminal** (`features/terminal/`) : un contrôleur `TerminalSession` par panneau, hors de React, qui garde l'instance xterm.js, son tampon (10 000 lignes) et sa session quand l'onglet est masqué. Taille de police réglable, appliquée à chaud. Addons fit (avec `ResizeObserver` et anti-rebond de 100 ms vers `ssh_resize`), search, web-links, unicode11 et WebGL (repli sur le rendu DOM si WebGL est indisponible). Au verrouillage, tous les contrôleurs sont détruits.
@@ -807,7 +870,7 @@ sequenceDiagram
   - **Opérations distantes** : navigation, dossier parent et personnel, création de dossier, renommage, suppression (confirmation ; récursive pour un dossier, liens supprimés sans être suivis), chmod (cases ou valeur octale), téléchargement, envoi de fichiers ou d'un dossier, ouverture dans l'éditeur. Les noms suspects (caractères invisibles, réservés) sont signalés.
   - **File de transferts** (`TransferList`, store `useSftp`) : progression, annulation, bilan (copiés, ignorés, liens non copiés, noms refusés, échecs) ; dialogue de conflit (écraser, ignorer, garder les deux, « appliquer aux suivants ») ; état des éditions (renvoyé, conflit avec renvoi forcé, arrêt). Le store est vidé au verrouillage.
 - **Raccourcis** (`features/shortcuts/`) : tous en Ctrl+Maj (ou Ctrl+Tab, Ctrl+PgPréc/PgSuiv) pour laisser au shell ses propres raccourcis, dont Ctrl+Maj+L pour verrouiller, Ctrl+Maj+E pour le panneau SFTP, Ctrl+Maj+D / Ctrl+Maj+O pour découper à droite / en bas, Ctrl+Maj+X pour fermer un panneau, Ctrl+Maj+flèches pour passer au panneau voisin (Ctrl+Alt+flèches change d'espace de travail sous GNOME), Ctrl+Maj+S pour envoyer un snippet et Ctrl+Maj+I pour activer ou arrêter la diffusion ; liste affichée dans les Paramètres. Hors du terminal, F5 et Ctrl+R sont bloqués, car un rechargement verrouille le coffre et ferme toutes les sessions ; pour la même raison, le menu contextuel natif de la WebView (Précédent, Recharger…) est bloqué hors des champs de saisie (`lib/contextMenu.ts`).
-- **Paramètres** (APP-05, VLT-03, VLT-04) : langue (système, français, anglais), thème (système, clair, sombre) et taille de police du terminal (8 à 32), appliqués à chaud et enregistrés dans `settings.json` ; délai de verrouillage automatique (1, 5, 10, 15, 30 ou 60 min, enregistré dans le coffre) ; changement du mot de passe maître ; section **Sauvegarde** (`features/backup/BackupSection`, VLT-06) : export avec phrase de passe, confirmation et indicateur de robustesse (mêmes règles que le mot de passe maître), import en « Fusionner » (par défaut) ou « Remplacer » (confirmation qui mentionne les clés d'hôte), bilan des éléments ajoutés ; champs vidés dès l'envoi ; raccourcis clavier ; nom et version via `app_info`.
+- **Paramètres** (APP-05, VLT-03, VLT-04) : langue (système, français, anglais), thème (système, clair, sombre) et taille de police du terminal (8 à 32), appliqués à chaud et enregistrés dans `settings.json` ; délai de verrouillage automatique (1, 5, 10, 15, 30 ou 60 min, enregistré dans le coffre) ; changement du mot de passe maître ; section **Déverrouillage par le système** (`SystemUnlockSection`, VLT-05), affichée seulement si la plateforme a un mécanisme : activation avec le mot de passe maître, désactivation, rappel que le mot de passe reste utilisable (et, sous Linux, que tout programme de la session peut lire le trousseau) ; section **Sauvegarde** (`features/backup/BackupSection`, VLT-06) : export avec phrase de passe, confirmation et indicateur de robustesse (mêmes règles que le mot de passe maître), import en « Fusionner » (par défaut) ou « Remplacer » (confirmation qui mentionne les clés d'hôte), bilan des éléments ajoutés ; champs vidés dès l'envoi ; raccourcis clavier ; nom et version via `app_info`.
 - **Langue** : en mode « système », détectée depuis `navigator.languages` (première langue prise en charge), repli sur l'anglais. Fixée avant le premier rendu pour éviter un affichage dans la mauvaise langue.
 - **Thème** : en mode « système », suit `prefers-color-scheme` à chaud ; classe `light` / `dark` sur `<html>`.
 - Stores zustand : `useSettings`, `useUi`, `useSessions` (onglets et panneaux), `useBroadcast` (cibles de la diffusion), `useSnippetRun` (dialogues d'envoi de snippet), `useSftp` (transferts et éditions affichés) et `useVault` (état du coffre et contenu affichable, sans secret, vidé dès le verrouillage).
@@ -832,6 +895,9 @@ sequenceDiagram
 
 ### Tests de l'import et de la sauvegarde
 `cargo test -p core-import` : tokenisation comme OpenSSH, première valeur gagnante et valeurs par défaut des blocs à jokers, négations, `Include` relatif, absolu et à joker, boucles et profondeur bornées, `Match` signalé, jetons `%`, ports et valeurs invalides, avertissements et doublons, fichiers spéciaux non ouverts, fichiers trop gros ; config réaliste (`tests/fixture_config.rs`, `fixtures/test_ssh/`) ; `known_hosts` : ajout, doublon, conflit (jamais une autre clé pour un hôte connu), marqueurs, motifs, lignes invalides, taille bornée. `cargo test -p core-vault` : aller-retour export / import identique, un octet modifié rejeté, mauvaise phrase de passe (code générique), phrase faible ou égale au mot de passe maître refusée, sauvegarde et coffre non interchangeables, fusion sans écrasement, entrées invalides refusées. `src-tauri` : aperçu validé comme une saisie, lecture bornée limitée aux fichiers ordinaires, clés d'une sauvegarde recalculées depuis la clé privée. Vitest (`features/import/import.test.tsx`) : avertissements et raisons affichés, hôtes déjà présents décochés, indices seuls envoyés, aperçu périmé, conflits, confirmation de la phrase de passe, champs vidés, confirmation du remplacement, fusion par défaut.
+
+### Tests du déverrouillage par le système et des clés FIDO2
+`cargo test -p core-vault` : aller-retour `YNJS`, un octet modifié refusé, autre matériau, autre coffre (AAD) ou autre méthode refusés, structure et longueur du matériau vérifiées, HKDF déterministe et séparé par méthode, `Debug` sans matériau ; `agent_key` validée (types `sk-*` seulement, forme stricte) et exclusive avec `key_id`. `cargo test -p core-sysunlock` (protecteur factice) : activation, déverrouillage, désactivation ; geste annulé sans perte de l'option ; activation supprimée après un changement de mot de passe, un secret système disparu ou remplacé, un fichier altéré ; fichier sans matériau en clair, trop gros ou spécial refusé, 0600 sous Unix. `src-tauri` : activation exigeant le mot de passe, succès par le système sans remise à zéro du compteur, changement de mot de passe qui efface l'activation, refus sur un coffre verrouillé ; identité FIDO2 traduite en `Credentials::SecurityKey`. `cargo test -p core-ssh` : seules les clés `sk-*` acceptées et normalisées, liste de l'agent filtrée et commentaires nettoyés, `SSH_AUTH_SOCK` absolu et appartenant à l'utilisateur. Les modules `windows` (Windows Hello, DPAPI) et `linux` (Secret Service) et le dialogue avec un vrai agent ne sont exercés qu'en recette manuelle. Vitest (`systemUnlock.test.tsx`, `vault.test.tsx`, `keys.test.tsx`) : bouton visible seulement si l'option est active, section des paramètres, choix d'une clé de l'agent, liste vide ou agent injoignable.
 
 ### Tests du RDP
 `cargo test -p core-rdp` : cible (cibles usuelles acceptées ; retours à la ligne, caractères invisibles, options déguisées `/p:`, `-x` refusés), fichier `.rdp` (clés fixes, aucun mot de passe), arguments FreeRDP (un par option, jamais de mot de passe, `/cert:tofu,deny`), entrée standard (ligne de domaine seulement si nécessaire, mots de passe inutilisables refusés) ; sous Unix, lancement d'un faux `xfreerdp3` (script) qui vérifie que le mot de passe arrive sur l'entrée standard et jamais dans ses arguments, mot de passe obligatoire, fichier `.rdp` privé et supprimé, recherche limitée aux dossiers absolus du `PATH`, double réservation d'un serveur refusée, nettoyage des restes. Le module `wincred` n'est compilé et exercé que sous Windows (recette manuelle). `core-vault` : protocole SSH par défaut pour un coffre existant, domaine et résolution validés. `src-tauri` : cible et mot de passe lus dans le coffre, hôte SSH refusé par `rdp_launch`, hôte RDP refusé pour une session ou un déploiement SSH, traduction de chaque code `rdp.*`. Interface (Vitest) : formulaire RDP (champs, port, envoi), ouverture d'un hôte RDP par son seul identifiant.

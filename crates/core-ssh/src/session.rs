@@ -26,6 +26,7 @@ use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::time::{Instant, sleep_until, timeout};
 use tokio_util::sync::CancellationToken;
 
+use crate::agent::{self, SecurityKeySigner, SignFailure};
 use crate::auth::Credentials;
 use crate::config::{Timeouts, client_config};
 use crate::deploy::{self, AuthorizedKeyLine, DeployOutcome};
@@ -78,6 +79,9 @@ pub enum SessionEvent {
         /// Questions du serveur.
         prompt: AuthPrompt,
     },
+    /// L'agent OpenSSH attend que l'utilisateur touche sa clé de sécurité FIDO2 (AUTH-04).
+    /// Suivi de [`SessionEvent::Authenticating`] une fois la signature obtenue ou refusée.
+    SecurityKeyTouch,
     /// Déploiement de clé terminé avec succès (le dernier événement suit aussitôt).
     KeyDeployed {
         /// `true` si la clé a été ajoutée, `false` si elle était déjà présente.
@@ -559,11 +563,15 @@ impl SessionTask {
         credentials: Credentials,
         timeouts: &Timeouts,
     ) -> Result<(), SshError> {
-        let (mut key, mut password) = match credentials {
-            Credentials::Password(password) => (None, Some(password)),
-            Credentials::PrivateKey(key) => (Some(key), None),
-            Credentials::KeyThenPassword(key, password) => (Some(key), Some(password)),
-            Credentials::Interactive => (None, None),
+        let (mut key, mut security_key, mut password) = match credentials {
+            Credentials::Password(password) => (None, None, Some(password)),
+            Credentials::PrivateKey(key) => (Some(key), None, None),
+            Credentials::KeyThenPassword(key, password) => (Some(key), None, Some(password)),
+            Credentials::SecurityKey(public) => (None, Some(public), None),
+            Credentials::SecurityKeyThenPassword(public, password) => {
+                (None, Some(public), Some(password))
+            }
+            Credentials::Interactive => (None, None, None),
         };
         let mut budget = NetBudget::new(timeouts);
         let first = budget
@@ -579,6 +587,11 @@ impl SessionTask {
                 && let Some(key) = key.take()
             {
                 key_auth(handle, username.clone(), key, &mut budget).await?
+            } else if remaining.contains(&MethodKind::PublicKey)
+                && let Some(public) = security_key.take()
+            {
+                self.security_key_auth(handle, username.clone(), public)
+                    .await?
             } else if remaining.contains(&MethodKind::Password)
                 && let Some(password) = password.take()
             {
@@ -604,6 +617,36 @@ impl SessionTask {
                 AuthStep::Success => return Ok(()),
                 AuthStep::Failure(methods) => remaining = methods,
             }
+        }
+    }
+
+    /// Authentification par une clé de sécurité FIDO2 via l'agent OpenSSH (AUTH-04, ADR-043).
+    /// Le temps laissé pour toucher la clé (60 s) ne compte pas dans le budget réseau de
+    /// l'authentification ; l'échange entier est borné à part.
+    async fn security_key_auth(
+        &self,
+        handle: &mut Handle<ClientHandler>,
+        username: String,
+        public: PublicKey,
+    ) -> Result<AuthStep, SshError> {
+        let sink = self.sink.clone();
+        let mut signer = SecurityKeySigner::new(
+            public,
+            Box::new(move || sink.event(SessionEvent::SecurityKeyTouch)),
+        )
+        .await?;
+        let key = signer.key().clone();
+        let limit = agent::TOUCH_TIMEOUT + Duration::from_secs(30);
+        let result = timeout(
+            limit,
+            handle.authenticate_publickey_with(username, key, None, &mut signer),
+        )
+        .await;
+        self.sink.event(SessionEvent::Authenticating);
+        match result {
+            Ok(Ok(result)) => Ok(AuthStep::from(result)),
+            Ok(Err(SignFailure::Send)) => Err(SshError::ConnectionLost),
+            Ok(Err(SignFailure::Agent)) | Err(_) => Err(SshError::SecurityKeyFailed),
         }
     }
 

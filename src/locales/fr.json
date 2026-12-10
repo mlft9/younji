@@ -58,7 +58,27 @@
       "current": "Mot de passe actuel",
       "new": "Nouveau mot de passe",
       "changePasswordSubmit": "Changer le mot de passe",
-      "passwordChanged": "Mot de passe maître changé. L'ancien ne fonctionne plus."
+      "passwordChanged": "Mot de passe maître changé. L'ancien ne fonctionne plus. Le déverrouillage par le système, s'il était activé, doit être réactivé."
+    },
+    "systemUnlock": {
+      "title": {
+        "windowsHello": "Déverrouillage par Windows Hello",
+        "secretService": "Déverrouillage par le trousseau du système"
+      },
+      "description": {
+        "windowsHello": "Ouvrez le coffre avec votre PIN, votre empreinte ou votre visage. La clé du coffre est chiffrée par une clé Windows Hello qui ne quitte pas cet ordinateur (TPM) et ne sert qu'après votre geste.",
+        "secretService": "Ouvrez le coffre d'un clic tant que votre session est ouverte. Un secret rangé dans le trousseau du système (GNOME Keyring, KWallet) protège la clé du coffre. Attention : tout programme de votre session peut lire ce trousseau."
+      },
+      "fallback": "Le mot de passe maître reste toujours utilisable. Changer de mot de passe maître désactive cette option.",
+      "password": "Mot de passe maître (confirmation)",
+      "enable": {
+        "windowsHello": "Activer Windows Hello",
+        "secretService": "Activer le trousseau du système"
+      },
+      "disable": "Désactiver",
+      "active": "Activé sur cet ordinateur.",
+      "enabled": "Déverrouillage par le système activé.",
+      "disabled": "Déverrouillage par le système désactivé : la clé protégée a été effacée."
     }
   },
   "common": {
@@ -100,7 +120,8 @@
     "closeTab": "Fermer l'onglet",
     "hostFailedTitle": "Connexion à {{host}} impossible",
     "retry": "Réessayer",
-    "closePane": "Fermer le panneau"
+    "closePane": "Fermer le panneau",
+    "securityKeyTouch": "Touchez votre clé de sécurité pour vous connecter…"
   },
   "hostKey": {
     "presented": "Clé présentée par le serveur",
@@ -256,7 +277,11 @@
       "transfer_not_found": "Ce transfert est terminé.",
       "edit_too_large": "Fichier trop volumineux pour l'édition (16 Mio au plus).",
       "edit_conflict": "Le fichier a été modifié sur le serveur depuis son ouverture : enregistrement non envoyé.",
-      "local_root_forbidden": "Ce dossier ne peut pas être choisi : prenez un sous-dossier précis (pas la racine d’un disque, ni le dossier personnel entier, ni ~/.ssh ou les données de Younji)."
+      "local_root_forbidden": "Ce dossier ne peut pas être choisi : prenez un sous-dossier précis (pas la racine d’un disque, ni le dossier personnel entier, ni ~/.ssh ou les données de Younji).",
+      "agent_unavailable": "Agent OpenSSH injoignable. Sous Windows, démarrez le service « OpenSSH Authentication Agent » ; sous Linux, vérifiez que ssh-agent tourne (SSH_AUTH_SOCK).",
+      "agent_key_missing": "La clé de sécurité de cette identité n'est pas dans l'agent OpenSSH. Ajoutez-la avec « ssh-add » (et branchez la clé).",
+      "security_key_failed": "Signature par la clé de sécurité impossible : clé non touchée à temps, retirée ou PIN refusé.",
+      "not_security_key": "Ce n'est pas une clé de sécurité FIDO2 (sk-ssh-ed25519 ou sk-ecdsa)."
     },
     "connect": {
       "missing_fields": "Renseignez l'hôte et l'utilisateur.",
@@ -294,7 +319,10 @@
       "current_password_required": "Saisissez le mot de passe actuel.",
       "backup_only": "Le coffre est introuvable, mais sa copie de sauvegarde (vault.younji.bak) existe. Pour ne pas l'écraser, Younji ne crée pas de nouveau coffre : renommez vault.younji.bak en vault.younji dans le dossier de données, puis relancez.",
       "invalid_rdp": "Réglages RDP invalides : domaine (lettres, chiffres, « . », « - », « _ ») ou résolution hors limites.",
-      "backup_passphrase_reused": "La phrase de passe de la sauvegarde doit être différente du mot de passe maître."
+      "backup_passphrase_reused": "La phrase de passe de la sauvegarde doit être différente du mot de passe maître.",
+      "system_unlock_invalid": "Le déverrouillage par le système n'est plus valable (mot de passe changé, coffre restauré ou secret du système modifié). Il a été désactivé : utilisez le mot de passe maître.",
+      "invalid_agent_key": "Clé de sécurité invalide : une clé FIDO2 (sk-ssh-ed25519 ou sk-ecdsa) est attendue.",
+      "identity_key_conflict": "Une identité utilise soit une clé du coffre, soit une clé de sécurité FIDO2, pas les deux."
     },
     "book": {
       "no_identity": "Cet hôte n'a pas d'identité enregistrée.",
@@ -355,6 +383,13 @@
     },
     "backup": {
       "passphrase_required": "Saisissez la phrase de passe de la sauvegarde."
+    },
+    "sysunlock": {
+      "unavailable": "Déverrouillage par le système indisponible : Windows Hello n'est pas configuré, ou aucun trousseau (Secret Service) n'est accessible.",
+      "cancelled": "Opération annulée.",
+      "failed": "Le système a refusé l'opération. Réessayez ou utilisez le mot de passe maître.",
+      "not_enabled": "Le déverrouillage par le système n'est pas activé.",
+      "io": "Le fichier de déverrouillage par le système n'a pas pu être lu ou écrit."
     }
   },
   "vault": {
@@ -377,6 +412,10 @@
       "reason": {
         "idle": "Le coffre a été verrouillé après une période d'inactivité. Les sessions ouvertes ont été fermées.",
         "reload": "Le coffre a été verrouillé au rechargement de l'interface."
+      },
+      "system": {
+        "windowsHello": "Déverrouiller avec Windows Hello",
+        "secretService": "Déverrouiller avec le trousseau du système"
       }
     },
     "strength": {
@@ -516,7 +555,16 @@
     "edit": "Modifier {{name}}",
     "delete": "Supprimer {{name}}",
     "deleteTitle": "Supprimer l'identité ?",
-    "deleteMessage": "L'identité « {{name}} » et son mot de passe seront effacés du coffre."
+    "deleteMessage": "L'identité « {{name}} » et son mot de passe seront effacés du coffre.",
+    "securityKey": {
+      "title": "Clé de sécurité FIDO2 (YubiKey…)",
+      "hint": "Utilisée par l'agent OpenSSH, qui vous demande de toucher la clé à chaque connexion. Créez-la avec « ssh-keygen -t ed25519-sk », puis ajoutez-la à l'agent avec « ssh-add ». Remplace la clé du coffre.",
+      "choose": "Choisir dans l'agent OpenSSH",
+      "remove": "Retirer",
+      "list": "Clés de sécurité de l'agent",
+      "none": "Aucune clé de sécurité dans l'agent. Ajoutez-la avec « ssh-add », puis réessayez."
+    },
+    "withSecurityKey": "clé de sécurité FIDO2"
   },
   "knownHosts": {
     "title": "Clés d'hôte connues",

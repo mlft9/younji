@@ -19,6 +19,7 @@ import { useVault } from '@/stores/vault';
 import { BackupSection } from '@/features/backup/BackupSection';
 
 import { ChangePasswordForm } from './ChangePasswordForm';
+import { SystemUnlockSection } from './SystemUnlockSection';
 
 const LANGUAGE_OPTIONS: readonly LanguagePreference[] = ['system', ...SUPPORTED_LANGUAGES];
 /** Délais proposés (minutes), identiques à ceux acceptés par le cœur. Pas d'option « jamais ». */
@@ -82,6 +83,9 @@ export function SettingsView() {
   const autoLock = useVault((s) => s.snapshot.autoLockMinutes);
   const refreshVault = useVault((s) => s.refresh);
   const [securityError, setSecurityError] = useState<string | null>(null);
+  // Change après un changement de mot de passe : la section du déverrouillage par le système
+  // relit son état (le cœur l'a désactivé).
+  const [passwordVersion, setPasswordVersion] = useState(0);
   const version = useAppVersion();
   const languageId = useId();
   const themeId = useId();
@@ -198,7 +202,12 @@ export function SettingsView() {
             ))}
           </NativeSelect>
         </Field>
-        <ChangePasswordForm />
+        <SystemUnlockSection key={passwordVersion} />
+        <ChangePasswordForm
+          onChanged={() => {
+            setPasswordVersion((v) => v + 1);
+          }}
+        />
       </section>
 
       <BackupSection />

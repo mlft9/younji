@@ -58,7 +58,27 @@
       "current": "Current password",
       "new": "New password",
       "changePasswordSubmit": "Change password",
-      "passwordChanged": "Master password changed. The old one no longer works."
+      "passwordChanged": "Master password changed. The old one no longer works. System unlock, if it was enabled, must be turned on again."
+    },
+    "systemUnlock": {
+      "title": {
+        "windowsHello": "Windows Hello unlock",
+        "secretService": "System keyring unlock"
+      },
+      "description": {
+        "windowsHello": "Open the vault with your PIN, fingerprint or face. The vault key is encrypted with a Windows Hello key that never leaves this computer (TPM) and only works after your gesture.",
+        "secretService": "Open the vault with one click while your session is open. A secret stored in the system keyring (GNOME Keyring, KWallet) protects the vault key. Warning: any program in your session can read this keyring."
+      },
+      "fallback": "The master password always keeps working. Changing the master password turns this option off.",
+      "password": "Master password (confirmation)",
+      "enable": {
+        "windowsHello": "Turn on Windows Hello",
+        "secretService": "Turn on the system keyring"
+      },
+      "disable": "Turn off",
+      "active": "Enabled on this computer.",
+      "enabled": "System unlock enabled.",
+      "disabled": "System unlock disabled: the protected key was erased."
     }
   },
   "common": {
@@ -100,7 +120,8 @@
     "closeTab": "Close tab",
     "hostFailedTitle": "Cannot connect to {{host}}",
     "retry": "Retry",
-    "closePane": "Close pane"
+    "closePane": "Close pane",
+    "securityKeyTouch": "Touch your security key to sign in…"
   },
   "hostKey": {
     "presented": "Key presented by the server",
@@ -256,7 +277,11 @@
       "transfer_not_found": "This transfer has finished.",
       "edit_too_large": "File too large to edit (16 MiB at most).",
       "edit_conflict": "The file was modified on the server since it was opened: save not uploaded.",
-      "local_root_forbidden": "This folder cannot be chosen: pick a specific subfolder (not a drive root, nor your whole home folder, nor ~/.ssh or Younji’s data)."
+      "local_root_forbidden": "This folder cannot be chosen: pick a specific subfolder (not a drive root, nor your whole home folder, nor ~/.ssh or Younji’s data).",
+      "agent_unavailable": "OpenSSH agent unreachable. On Windows, start the \"OpenSSH Authentication Agent\" service; on Linux, check that ssh-agent is running (SSH_AUTH_SOCK).",
+      "agent_key_missing": "This identity's security key is not in the OpenSSH agent. Add it with \"ssh-add\" (and plug the key in).",
+      "security_key_failed": "Signing with the security key failed: key not touched in time, removed, or PIN refused.",
+      "not_security_key": "This is not a FIDO2 security key (sk-ssh-ed25519 or sk-ecdsa)."
     },
     "connect": {
       "missing_fields": "Enter the host and the user.",
@@ -294,7 +319,10 @@
       "current_password_required": "Enter the current password.",
       "backup_only": "The vault is missing, but its backup copy (vault.younji.bak) exists. To avoid overwriting it, Younji does not create a new vault: rename vault.younji.bak to vault.younji in the data folder, then restart.",
       "invalid_rdp": "Invalid RDP settings: domain (letters, digits, “.”, “-”, “_”) or resolution out of range.",
-      "backup_passphrase_reused": "The backup passphrase must be different from the master password."
+      "backup_passphrase_reused": "The backup passphrase must be different from the master password.",
+      "system_unlock_invalid": "System unlock is no longer valid (password changed, vault restored or system secret modified). It was turned off: use the master password.",
+      "invalid_agent_key": "Invalid security key: a FIDO2 key (sk-ssh-ed25519 or sk-ecdsa) is expected.",
+      "identity_key_conflict": "An identity uses either a vault key or a FIDO2 security key, not both."
     },
     "book": {
       "no_identity": "This host has no saved identity.",
@@ -355,6 +383,13 @@
     },
     "backup": {
       "passphrase_required": "Enter the backup passphrase."
+    },
+    "sysunlock": {
+      "unavailable": "System unlock unavailable: Windows Hello is not set up, or no keyring (Secret Service) is reachable.",
+      "cancelled": "Operation cancelled.",
+      "failed": "The system refused the operation. Try again or use the master password.",
+      "not_enabled": "System unlock is not enabled.",
+      "io": "The system unlock file could not be read or written."
     }
   },
   "vault": {
@@ -377,6 +412,10 @@
       "reason": {
         "idle": "The vault was locked after a period of inactivity. Open sessions were closed.",
         "reload": "The vault was locked when the interface reloaded."
+      },
+      "system": {
+        "windowsHello": "Unlock with Windows Hello",
+        "secretService": "Unlock with the system keyring"
       }
     },
     "strength": {
@@ -516,7 +555,16 @@
     "edit": "Edit {{name}}",
     "delete": "Delete {{name}}",
     "deleteTitle": "Delete the identity?",
-    "deleteMessage": "The identity “{{name}}” and its password will be erased from the vault."
+    "deleteMessage": "The identity “{{name}}” and its password will be erased from the vault.",
+    "securityKey": {
+      "title": "FIDO2 security key (YubiKey…)",
+      "hint": "Used through the OpenSSH agent, which asks you to touch the key on every connection. Create it with \"ssh-keygen -t ed25519-sk\", then add it to the agent with \"ssh-add\". Replaces the vault key.",
+      "choose": "Choose from the OpenSSH agent",
+      "remove": "Remove",
+      "list": "Security keys in the agent",
+      "none": "No security key in the agent. Add it with \"ssh-add\", then try again."
+    },
+    "withSecurityKey": "FIDO2 security key"
   },
   "knownHosts": {
     "title": "Known host keys",
