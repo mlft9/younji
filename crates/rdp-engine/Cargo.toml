@@ -1,0 +1,64 @@
+# Moteur RDP de Younji (étape 12, RDP-03/04, ADR-044) : processus séparé, lancé par Younji, qui
+# parle RDP avec le serveur (IronRDP) et échange avec Younji par l'entrée et la sortie standard
+# (crate `rdp-protocol`).
+#
+# Workspace distinct, avec son propre Cargo.lock : IronRDP (picky/sspi) et russh exigent des
+# versions incompatibles de `pkcs1`, qui ne peuvent pas cohabiter dans un même graphe. Le
+# découpage en processus isole en plus l'analyse des données d'un serveur RDP non fiable.
+[package]
+name = "younji-rdp"
+description = "Moteur RDP isolé de Younji (IronRDP)"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "GPL-3.0-only"
+repository = "https://github.com/mlft9/younji"
+publish = false
+
+[workspace]
+
+[dependencies]
+rdp-protocol = { path = "../rdp-protocol" }
+sha2 = "0.11.1"
+x509-cert = { version = "0.3", default-features = false, features = ["std"] }
+tokio = { version = "1.54", features = ["rt", "net", "time", "sync", "macros", "io-util", "io-std"] }
+zeroize = "1.9"
+
+# Pile IronRDP (Devolutions, MIT OR Apache-2.0), crates individuelles aux versions cohérentes.
+ironrdp-cliprdr = "0.9.0"
+ironrdp-connector = "0.12.0"
+ironrdp-core = "0.3.1"
+ironrdp-displaycontrol = "0.10.0"
+ironrdp-dvc = "0.10.0"
+ironrdp-graphics = "0.11.0"
+ironrdp-input = "0.9.0"
+ironrdp-pdu = "0.11.0"
+ironrdp-session = "0.13.0"
+ironrdp-svc = "0.10.0"
+ironrdp-tokio = "0.12.0"
+# rustls avec ring : pas d'aws-lc-rs, qui exige cmake et nasm sous Windows.
+ironrdp-tls = { version = "0.3.0", default-features = false, features = ["rustls-ring"] }
+
+[dev-dependencies]
+tokio = { version = "1.54", features = ["rt-multi-thread", "test-util"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+dbg_macro = "deny"
+todo = "deny"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+# Décodage graphique utilisable en développement (sinon trop lent pour une session fluide).
+[profile.dev]
+opt-level = 2

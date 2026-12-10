@@ -656,9 +656,13 @@ dependencies = [
 name = "core-rdp"
 version = "0.1.0"
 dependencies = [
+ "rdp-protocol",
  "secrecy",
+ "sha2 0.11.3",
  "tempfile",
  "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
  "tracing",
  "windows-sys 0.61.2",
  "zeroize",
@@ -3752,6 +3756,14 @@ name = "raw-window-handle"
 version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
+
+[[package]]
+name = "rdp-protocol"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+ "zeroize",
+]
 
 [[package]]
 name = "redox_syscall"
