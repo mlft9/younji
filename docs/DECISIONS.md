@@ -725,3 +725,12 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 - Aucune requête réseau tant que la clé n'est pas configurée, puis seulement sur clic.
 - La publication d'une release signée (workflow qui manipule les secrets de signature) reste réservée au porteur.
 - Un attaquant capable de servir un faux `latest.json` ne peut pas faire installer un binaire non signé, ni une ancienne version signée.
+
+## ADR-046 — Presse-papiers RDP désactivé par défaut
+**Statut** : Acceptée (10/12/2026) — prise en autonomie, à relire par le porteur.
+**Contexte** : avec le partage du presse-papiers, le serveur RDP peut écrire dans le presse-papiers local dès qu'un texte est copié de son côté, sans action de l'utilisateur. Un serveur compromis pourrait y placer une commande piégée que l'utilisateur collerait ensuite dans un terminal (« pastejacking »). La revue de sécurité de l'étape 12 l'a relevé. Le critère d'acceptation demande un copier-coller fonctionnel dans les deux sens.
+**Décision** : `rdpClipboard` vaut `false` par défaut. L'utilisateur l'active dans Paramètres › RDP, avec un avertissement à côté de l'option. Une fois activé, le comportement est celui décrit dans `SECURITE.md` §4.3.
+**Alternatives écartées** :
+- Activé par défaut (confort, comme mstsc) : expose tout utilisateur à un serveur malveillant sans qu'il l'ait choisi.
+- Confirmation à chaque copie du serveur : trop intrusive pour un usage normal ; à envisager par serveur plus tard.
+**Conséquences** : le critère « copier-coller dans les deux sens » se teste après activation de l'option. Pour revenir en arrière : changer la valeur par défaut dans `src-tauri/src/settings.rs` et `src/stores/settings.ts` (un nouvel ADR remplace celui-ci).

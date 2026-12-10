@@ -117,7 +117,7 @@ Vérification : `cargo deny check` après ajout.
 2. **Vérification manuelle seulement** (pas de vérification automatique au démarrage) : règle 9.
 3. **NLA obligatoire**, pas de repli TLS/RDP standard.
 4. **TOFU dans le coffre** (comme les clés SSH, ADR-027) plutôt que dans un fichier.
-5. **Presse-papiers activé**, texte seul, envoi au serveur au focus de l'onglet.
+5. **Presse-papiers** texte seul, envoi au serveur au focus de l'onglet ; **désactivé par défaut** après revue de sécurité (voir 12).
 6. **Pas de Kerberos** (NTLM via CredSSP) : aucune requête réseau vers un KDC.
 7. RDP natif par défaut, client du système conservé en second choix.
 8. **Moteur IronRDP dans un processus séparé** (`younji-rdp`, workspace et `Cargo.lock` propres,
@@ -128,6 +128,11 @@ Vérification : `cargo deny check` après ajout.
 9. **Disposition du clavier** : paramètre (automatique d'après la langue du système, ou liste
    fermée de 14 dispositions) ; touches envoyées par position physique.
 10. **Presse-papiers lu et écrit par le cœur** (plugin officiel sans permission côté interface),
-    désactivable dans les Paramètres ; activé par défaut pour satisfaire RDP-04.
+    activable dans les Paramètres (désactivé par défaut, voir 12).
 11. **Licence BSL-1.0** admise par exception pour `clipboard-win` et `error-code` (dépendances du
     plugin presse-papiers), pas dans la liste globale.
+12. **Corrections après la revue de sécurité** : TLS propre au moteur (signatures du handshake
+    vérifiées, sans `SSLKEYLOGFILE`) au lieu d'`ironrdp_tls::upgrade` ; environnement du moteur
+    vidé ; contrôle de flux des images (64 Mio non acquittés) ; presse-papiers désactivé par
+    défaut (ADR-046) ; paquet de mise à jour borné à 512 Mio. Dépendance de test `rcgen`
+    (MIT/Apache-2.0) pour générer les certificats à l'exécution.
