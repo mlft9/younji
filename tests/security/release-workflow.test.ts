@@ -58,7 +58,9 @@ describe('workflow de release', () => {
     expect(sign).toMatch(/^ {4}environment: release\s*$/m);
     expect(sign).not.toMatch(/^ {4}permissions:/m);
 
-    const withSecret = steps(sign).filter((step) => SECRET.test(step));
+    const withSecret = steps(sign).filter((step) =>
+      step.includes('secrets.TAURI_SIGNING_PRIVATE_KEY'),
+    );
     expect(withSecret).toHaveLength(1);
     const [step = ''] = withSecret;
     // Variables d'environnement d'étape, et seule la CLI Tauri est lancée.

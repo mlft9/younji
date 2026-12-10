@@ -25,12 +25,16 @@ La clé publique (minisign, ID `F3C4AA0D8A83B02C`) est renseignée dans `plugins
 `src-tauri/tauri.conf.json` (ADR-047). La clé publique n'est pas un secret. En cas de rotation de la
 paire, remplace cette valeur par le contenu de la nouvelle `younji.key.pub`.
 
-## 3. Ranger la clé privée dans les secrets GitHub
+## 3. Ranger la clé privée dans les secrets GitHub — fait
 
-Dépôt › Settings › Secrets and variables › Actions :
+Dans l'**environnement** `release` (Dépôt › Settings › Environments › release), et non dans les
+secrets du dépôt :
 
 - `TAURI_SIGNING_PRIVATE_KEY` : contenu de `~/.tauri/younji.key` ;
 - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` : sa passphrase.
+
+L'environnement est limité aux tags `v*` et exige ton approbation : un workflow lancé depuis une
+branche ou une PR ne peut pas lire la clé.
 
 ## 4. Produire les artefacts de mise à jour
 
@@ -43,14 +47,36 @@ Dépôt › Settings › Secrets and variables › Actions :
   $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "<passphrase>"   # ou laisse la CLI la demander
   npm run build:app:signed
   ```
-- Le workflow de release (étape 13, `/release`) compilera avec
-  `--config src-tauri/tauri.bundle.conf.json --config src-tauri/tauri.updater.conf.json`, en exposant
-  les deux secrets ci-dessus à `tauri build`. Il produit les installeurs, leurs fichiers `.sig` et
-  le fichier `latest.json`.
-- La release GitHub doit contenir `latest.json` : c'est l'adresse interrogée par Younji
-  (`https://github.com/mlft9/younji/releases/latest/download/latest.json`). **Tant que le dépôt est
-  privé, cette adresse répond 404 sans authentification** : la vérification échouera avec une
-  erreur réseau. Il faut un dépôt public ou un autre point d'accès HTTPS public (nouvel ADR).
+- En CI, `release.yml` (ADR-048) n'utilise pas `createUpdaterArtifacts` : il compile **sans la
+  clé**, puis signe chaque installeur dans un job séparé avec `tauri signer sign --app-version`.
+- La release GitHub contient `latest.json` : c'est l'adresse interrogée par Younji
+  (`https://github.com/mlft9/younji/releases/latest/download/latest.json`). Le dépôt étant public,
+  elle est accessible sans authentification une fois la release publiée.
+
+## 4 bis. Publier une version
+
+1. Sur `main` à jour : `/release 0.x.y` (versions synchronisées, section `## [0.x.y]` du
+   `CHANGELOG.md`), puis PR et fusion comme d'habitude.
+2. Crée le tag sur le commit fusionné et pousse-le (réservé aux administrateurs) :
+   ```bash
+   git tag -a v0.x.y -m "Version 0.x.y" && git push origin v0.x.y
+   ```
+   Pour un premier essai, préfère une pré-version (`v0.2.0-rc.1`) : elle est marquée
+   « pre-release », et `releases/latest` l'ignore.
+3. Onglet Actions › run « Release » : `verify` puis `build` (≈ 30 min, sans secret). Le job `sign`
+   attend ton **approbation** (« Review deployments »). Vérifie que le run vient bien du tag attendu
+   avant d'approuver.
+4. `publish` revérifie chaque signature avec la clé publique de l'application, écrit `latest.json`,
+   `SHA256SUMS.txt`, l'attestation de provenance, puis crée la release **en brouillon**.
+5. Onglet Releases : relis le brouillon (fichiers, notes), puis « Publish release ». C'est seulement
+   à ce moment que les applications installées voient la mise à jour.
+6. Facultatif, contrôle de provenance d'un installeur téléchargé :
+   ```bash
+   gh attestation verify Younji_0.x.y_x64-setup.exe --repo mlft9/younji
+   ```
+
+En cas d'échec : supprime le brouillon et le tag (`git push origin :refs/tags/v0.x.y`), corrige, et
+recommence avec un nouveau numéro si la version a déjà été publiée.
 
 ## 5. Vérifier
 

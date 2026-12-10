@@ -28,7 +28,7 @@ crates/core-term/    Terminal local (PTY)
 crates/core-import/  Import ~/.ssh/config, known_hosts
 crates/core-rdp/     RDP (étapes 8 et 12)
 docs/                Documentation projet
-.github/workflows/   CI (ci.yml) et compilation des installeurs (build.yml)
+.github/workflows/   CI (ci.yml), compilation des installeurs (build.yml), publication signée (release.yml)
 ```
 Règle d'or : **la logique métier vit dans `crates/`**, testable sans Tauri. `src-tauri` ne fait que relier les commandes IPC aux crates.
 
