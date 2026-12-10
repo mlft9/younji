@@ -59,6 +59,10 @@ pub fn run() {
         // Plugin utilisé uniquement depuis Rust (sélection d'une clé privée) : aucune de ses
         // permissions n'est accordée à l'interface.
         .plugin(tauri_plugin_dialog::init())
+        // Presse-papiers des sessions RDP intégrées et mises à jour signées : utilisés
+        // uniquement depuis Rust, aucune permission accordée à l'interface.
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             // Sans dossier de journaux connu, on se replie sur la console : jamais sur un
             // dossier temporaire partagé, dont le nom serait prévisible pour un autre utilisateur.
@@ -80,6 +84,8 @@ pub fn run() {
             app.manage(vault);
             app.manage(LocalTerminals::default());
             app.manage(commands::rdp::RdpClients::default());
+            app.manage(commands::rdp::RdpSessions::default());
+            app.manage(commands::update::PendingUpdate::default());
             app.manage(commands::import::ImportState::default());
             // Fichiers .rdp et identifiants Windows temporaires restés d'une exécution
             // interrompue (arrêt brutal pendant le délai de nettoyage).
@@ -216,6 +222,16 @@ pub fn run() {
             commands::term::term_ack,
             commands::term::term_close,
             commands::rdp::rdp_launch,
+            commands::rdp::rdp_native_open,
+            commands::rdp::rdp_native_certificate_decision,
+            commands::rdp::rdp_native_input,
+            commands::rdp::rdp_native_resize,
+            commands::rdp::rdp_native_clipboard_sync,
+            commands::rdp::rdp_native_close,
+            commands::rdp::rdp_certificate_list,
+            commands::rdp::rdp_certificate_delete,
+            commands::update::app_update_check,
+            commands::update::app_update_install,
             commands::import::import_ssh_config_preview,
             commands::import::import_ssh_config_apply,
             commands::import::import_known_hosts_preview,
@@ -228,9 +244,11 @@ pub fn run() {
             app.run(|handle, event| {
                 // Fermeture de l'application : le processus se termine sans détruire l'état
                 // géré. Les clients RDP lancés sont arrêtés et leurs identifiants temporaires
-                // supprimés ici, sans attendre le délai de nettoyage.
+                // supprimés ici, sans attendre le délai de nettoyage. Les moteurs RDP intégrés
+                // sont arrêtés.
                 if let tauri::RunEvent::Exit = event {
                     handle.state::<commands::rdp::RdpClients>().terminate_all();
+                    handle.state::<commands::rdp::RdpSessions>().close_all();
                 }
             });
         });

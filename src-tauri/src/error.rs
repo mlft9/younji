@@ -67,6 +67,16 @@ impl AppError {
     pub const TOO_MANY_EDITS: Self = Self::new("sftp.too_many_edits");
     /// L'éditeur de texte n'a pas pu être lancé.
     pub const EDITOR_FAILED: Self = Self::new("editor.open_failed");
+    /// Mises à jour non configurées (aucune clé publique de signature).
+    pub const UPDATE_NOT_CONFIGURED: Self = Self::new("update.not_configured");
+    /// Serveur de mises à jour injoignable.
+    pub const UPDATE_NETWORK: Self = Self::new("update.network");
+    /// Signature de la mise à jour absente ou invalide : installation refusée.
+    pub const UPDATE_SIGNATURE: Self = Self::new("update.signature_invalid");
+    /// Mise à jour impossible (autre cause).
+    pub const UPDATE_FAILED: Self = Self::new("update.failed");
+    /// Aucune mise à jour en attente (vérifier d'abord).
+    pub const UPDATE_NONE: Self = Self::new("update.none");
 
     /// Codes propres à `src-tauri` (hors `SshError`), pour le test des traductions.
     #[cfg(test)]
@@ -95,6 +105,11 @@ impl AppError {
         Self::EDIT_NOT_FOUND,
         Self::TOO_MANY_EDITS,
         Self::EDITOR_FAILED,
+        Self::UPDATE_NOT_CONFIGURED,
+        Self::UPDATE_NETWORK,
+        Self::UPDATE_SIGNATURE,
+        Self::UPDATE_FAILED,
+        Self::UPDATE_NONE,
     ];
 
     /// Crée une erreur à partir d'un code. Le code doit exister dans `src/locales/*.json`.

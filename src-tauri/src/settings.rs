@@ -25,6 +25,13 @@ pub const DEFAULT_FONT_SIZE: u32 = 14;
 
 const LANGUAGES: [&str; 3] = ["system", "fr", "en"];
 const THEMES: [&str; 3] = ["system", "light", "dark"];
+/// Disposition du clavier RDP « automatique » (déduite de la langue du système par
+/// l'interface) ; sinon, une valeur de `core_rdp::native::KEYBOARD_LAYOUTS`.
+pub const RDP_KEYBOARD_AUTO: u32 = 0;
+
+fn is_rdp_keyboard_layout(value: u32) -> bool {
+    value == RDP_KEYBOARD_AUTO || core_rdp::native::KEYBOARD_LAYOUTS.contains(&value)
+}
 
 /// Paramètres d'apparence.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,6 +43,10 @@ pub struct Settings {
     pub theme: String,
     /// Taille de police du terminal, en pixels.
     pub terminal_font_size: u32,
+    /// Disposition du clavier envoyée aux serveurs RDP (0 : automatique).
+    pub rdp_keyboard_layout: u32,
+    /// Partage du presse-papiers (texte) avec les sessions RDP intégrées.
+    pub rdp_clipboard: bool,
 }
 
 impl Default for Settings {
@@ -44,6 +55,8 @@ impl Default for Settings {
             language: "system".into(),
             theme: "system".into(),
             terminal_font_size: DEFAULT_FONT_SIZE,
+            rdp_keyboard_layout: RDP_KEYBOARD_AUTO,
+            rdp_clipboard: true,
         }
     }
 }
@@ -53,7 +66,8 @@ impl Settings {
     pub fn validate(&self) -> Result<(), AppError> {
         let valid = LANGUAGES.contains(&self.language.as_str())
             && THEMES.contains(&self.theme.as_str())
-            && (MIN_FONT_SIZE..=MAX_FONT_SIZE).contains(&self.terminal_font_size);
+            && (MIN_FONT_SIZE..=MAX_FONT_SIZE).contains(&self.terminal_font_size)
+            && is_rdp_keyboard_layout(self.rdp_keyboard_layout);
         if valid {
             Ok(())
         } else {
@@ -80,10 +94,22 @@ impl Settings {
             .and_then(|v| u32::try_from(v).ok())
             .filter(|v| (MIN_FONT_SIZE..=MAX_FONT_SIZE).contains(v))
             .unwrap_or(defaults.terminal_font_size);
+        let layout = value
+            .get("rdpKeyboardLayout")
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|v| u32::try_from(v).ok())
+            .filter(|v| is_rdp_keyboard_layout(*v))
+            .unwrap_or(defaults.rdp_keyboard_layout);
+        let clipboard = value
+            .get("rdpClipboard")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(defaults.rdp_clipboard);
         Self {
             language: text_field("language", &LANGUAGES, defaults.language),
             theme: text_field("theme", &THEMES, defaults.theme),
             terminal_font_size: font,
+            rdp_keyboard_layout: layout,
+            rdp_clipboard: clipboard,
         }
     }
 }
@@ -205,6 +231,8 @@ mod tests {
             language: "fr".into(),
             theme: "dark".into(),
             terminal_font_size: 16,
+            rdp_keyboard_layout: 0x040C,
+            rdp_clipboard: false,
         };
         store.save(&settings).unwrap();
         let loaded = store.load();
@@ -229,6 +257,10 @@ mod tests {
                 terminal_font_size: 200,
                 ..Settings::default()
             },
+            Settings {
+                rdp_keyboard_layout: 0x1234,
+                ..Settings::default()
+            },
         ] {
             assert_eq!(store.save(&settings), Err(AppError::SETTINGS_INVALID));
         }
@@ -240,13 +272,15 @@ mod tests {
         let path = dir.path().join("settings.json");
         fs::write(
             &path,
-            r#"{"language":"en","theme":"<script>","terminalFontSize":9999,"extra":1}"#,
+            r#"{"language":"en","theme":"<script>","terminalFontSize":9999,"rdpKeyboardLayout":7,"rdpClipboard":"oui","extra":1}"#,
         )
         .unwrap();
         let loaded = SettingsStore::new(path.clone()).load().settings;
         assert_eq!(loaded.language, "en");
         assert_eq!(loaded.theme, "system");
         assert_eq!(loaded.terminal_font_size, DEFAULT_FONT_SIZE);
+        assert_eq!(loaded.rdp_keyboard_layout, RDP_KEYBOARD_AUTO);
+        assert!(loaded.rdp_clipboard);
 
         fs::write(&path, "pas du json").unwrap();
         assert_eq!(
@@ -258,7 +292,8 @@ mod tests {
     #[test]
     fn unknown_fields_are_refused_from_the_interface() {
         let result = serde_json::from_value::<Settings>(serde_json::json!({
-            "language": "fr", "theme": "dark", "terminalFontSize": 14, "autoLockMinutes": 0
+            "language": "fr", "theme": "dark", "terminalFontSize": 14, "rdpKeyboardLayout": 0,
+            "rdpClipboard": true, "autoLockMinutes": 0
         }));
         assert!(result.is_err());
     }
