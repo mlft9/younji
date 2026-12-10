@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use rdp_protocol::{
     ClipboardText, DESKTOP_RANGE, EndReason, EngineMessage, HostMessage, MAX_CLIPBOARD_LEN,
-    MAX_INPUT_EVENTS, MAX_PASSWORD_LEN, StartParams, body_len,
+    MAX_PASSWORD_LEN, StartParams, body_len,
 };
 use secrecy::{ExposeSecret, SecretString};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -29,7 +29,9 @@ use zeroize::Zeroizing;
 
 use crate::{RdpError, RdpTarget};
 
-pub use rdp_protocol::{InputEvent, MouseButton, Stage};
+pub use rdp_protocol::{
+    InputEvent, MAX_CLIPBOARD_LEN as MAX_CLIPBOARD_TEXT, MAX_INPUT_EVENTS, MouseButton, Stage,
+};
 
 /// Délai laissé à l'utilisateur pour accepter un certificat inconnu.
 pub const CERTIFICATE_DECISION_TIMEOUT: Duration = Duration::from_secs(120);
