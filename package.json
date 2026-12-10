@@ -21,7 +21,8 @@
     "test:integration": "node scripts/integration.mjs",
     "audit": "cargo deny check && cargo deny --manifest-path crates/rdp-engine/Cargo.toml check && npm audit --omit=dev --audit-level=high",
     "check": "npm run lint && npm run test && npm run check:rust && npm run test:rust",
-    "build:app": "tauri build --config src-tauri/tauri.bundle.conf.json"
+    "build:app": "tauri build --config src-tauri/tauri.bundle.conf.json",
+    "build:app:signed": "tauri build --config src-tauri/tauri.bundle.conf.json --config src-tauri/tauri.updater.conf.json"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.5",

@@ -737,3 +737,13 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 - Activé par défaut (confort, comme mstsc) : expose tout utilisateur à un serveur malveillant sans qu'il l'ait choisi.
 - Confirmation à chaque copie du serveur : trop intrusive pour un usage normal ; à envisager par serveur plus tard.
 **Conséquences** : le critère « copier-coller dans les deux sens » se teste après activation de l'option. Pour revenir en arrière : changer la valeur par défaut dans `src-tauri/src/settings.rs` et `src/stores/settings.ts` (un nouvel ADR remplace celui-ci).
+
+## ADR-047 — Clé publique de mise à jour renseignée, artefacts signés dans une config à part
+**Statut** : Acceptée (10/12/2026) — validée par le porteur. Complète ADR-045.
+**Contexte** : le porteur a généré la paire de clés minisign (`tauri signer generate`) et fourni la clé publique (ID `F3C4AA0D8A83B02C`). Avec `createUpdaterArtifacts: true` dans `tauri.conf.json`, tout `tauri build` sans `TAURI_SIGNING_PRIVATE_KEY` échouerait, y compris `npm run build:app` et le workflow `build.yml`, qui n'a pas accès aux secrets.
+**Décision** :
+- `plugins.updater.pubkey` contient la clé publique du porteur : `update.not_configured` disparaît et la vérification interroge le point d'accès sur clic.
+- `createUpdaterArtifacts: true` vit dans `src-tauri/tauri.updater.conf.json`, ajoutée seulement aux builds signés (`npm run build:app:signed`, futur workflow de release).
+**Conséquences** :
+- Les builds non signés restent possibles sans secret ; seuls les builds signés produisent les `.sig`.
+- Tant que le dépôt est privé, `releases/latest/download/latest.json` répond 404 : la recherche de mise à jour renvoie une erreur réseau. À trancher par le porteur (dépôt public ou autre point d'accès HTTPS public, par un nouvel ADR). Aucun jeton GitHub ne sera embarqué dans l'application.
