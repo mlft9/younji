@@ -40,11 +40,56 @@ pub enum RdpError {
     /// Le client n'a pas pu être lancé.
     #[error("lancement du client impossible")]
     LaunchFailed,
+    /// Moteur RDP intégré introuvable ou impossible à lancer.
+    #[error("moteur RDP introuvable")]
+    EngineNotFound,
+    /// Le moteur RDP s'est arrêté ou a envoyé un message invalide.
+    #[error("moteur RDP défaillant")]
+    EngineFailed,
+    /// Session RDP intégrée déjà terminée.
+    #[error("session RDP terminée")]
+    SessionClosed,
+    /// Événement d'entrée, taille ou texte hors bornes.
+    #[error("entrée RDP invalide")]
+    InvalidInput,
+    /// Aucune décision de certificat n'est attendue.
+    #[error("aucune décision de certificat attendue")]
+    NoPendingCertificate,
+    /// Le certificat du serveur a changé depuis la dernière connexion : connexion refusée.
+    #[error("certificat du serveur modifié")]
+    CertificateChanged,
+    /// Certificat refusé par l'utilisateur (ou décision non prise à temps).
+    #[error("certificat refusé")]
+    CertificateRejected,
+    /// Le certificat n'a pas pu être enregistré (coffre verrouillé, limite atteinte).
+    #[error("certificat non enregistré")]
+    CertificateStoreFailed,
+    /// Serveur injoignable ou connexion refusée.
+    #[error("serveur injoignable")]
+    ConnectFailed,
+    /// Le serveur n'accepte pas NLA, seule méthode autorisée.
+    #[error("NLA requise")]
+    NlaRequired,
+    /// Négociation TLS impossible.
+    #[error("échec TLS")]
+    TlsFailed,
+    /// Identifiants refusés par le serveur.
+    #[error("authentification refusée")]
+    AuthFailed,
+    /// Délai dépassé.
+    #[error("délai dépassé")]
+    Timeout,
+    /// Erreur de protocole RDP.
+    #[error("erreur de protocole RDP")]
+    ProtocolError,
+    /// Session fermée par le serveur.
+    #[error("session fermée par le serveur")]
+    ServerClosed,
 }
 
 impl RdpError {
     /// Toutes les variantes (test des traductions).
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 27] = [
         Self::InvalidAddress,
         Self::InvalidPort,
         Self::InvalidUsername,
@@ -57,6 +102,21 @@ impl RdpError {
         Self::TempFileFailed,
         Self::Busy,
         Self::LaunchFailed,
+        Self::EngineNotFound,
+        Self::EngineFailed,
+        Self::SessionClosed,
+        Self::InvalidInput,
+        Self::NoPendingCertificate,
+        Self::CertificateChanged,
+        Self::CertificateRejected,
+        Self::CertificateStoreFailed,
+        Self::ConnectFailed,
+        Self::NlaRequired,
+        Self::TlsFailed,
+        Self::AuthFailed,
+        Self::Timeout,
+        Self::ProtocolError,
+        Self::ServerClosed,
     ];
 
     /// Code stable, clé i18n `errors.<code>`.
@@ -74,6 +134,21 @@ impl RdpError {
             Self::TempFileFailed => "rdp.temp_file_failed",
             Self::Busy => "rdp.busy",
             Self::LaunchFailed => "rdp.launch_failed",
+            Self::EngineNotFound => "rdp.engine_not_found",
+            Self::EngineFailed => "rdp.engine_failed",
+            Self::SessionClosed => "rdp.session_closed",
+            Self::InvalidInput => "rdp.invalid_input",
+            Self::NoPendingCertificate => "rdp.no_pending_certificate",
+            Self::CertificateChanged => "rdp.certificate_changed",
+            Self::CertificateRejected => "rdp.certificate_rejected",
+            Self::CertificateStoreFailed => "rdp.certificate_store_failed",
+            Self::ConnectFailed => "rdp.connect_failed",
+            Self::NlaRequired => "rdp.nla_required",
+            Self::TlsFailed => "rdp.tls_failed",
+            Self::AuthFailed => "rdp.auth_failed",
+            Self::Timeout => "rdp.timeout",
+            Self::ProtocolError => "rdp.protocol_error",
+            Self::ServerClosed => "rdp.server_closed",
         }
     }
 }

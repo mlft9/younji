@@ -1,17 +1,30 @@
-//! Commande IPC RDP (étape 8, RDP-02). L'interface ne désigne qu'un hôte du carnet : adresse,
-//! utilisateur, domaine et mot de passe sont lus dans le coffre par le cœur. Le mot de passe ne
-//! revient jamais vers l'interface et ne passe jamais en argument de processus.
+//! Commandes IPC RDP : client du système (étape 8, RDP-02) et session intégrée (étape 12,
+//! RDP-03 / RDP-04). L'interface ne désigne qu'un hôte du carnet : adresse, utilisateur, domaine
+//! et mot de passe sont lus dans le coffre par le cœur. Le mot de passe ne revient jamais vers
+//! l'interface et ne passe jamais en argument de processus.
+//!
+//! Le presse-papiers est lu et écrit ici, côté Rust (plugin officiel, sans permission accordée
+//! à l'interface) : le texte copié ne transite jamais par la page web.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 
-use core_rdp::{ActiveCredentials, RdpProcess, RdpTarget, Resolution};
+use core_rdp::native::{
+    InputEvent, MouseButton, NativeEvent, NativeParams, NativeSession, NativeSink, Stage,
+};
+use core_rdp::{ActiveCredentials, RdpError, RdpProcess, RdpTarget, Resolution};
 use core_vault::{EntryId, HostProtocol, RdpResolution, VaultData};
 use secrecy::SecretString;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State};
+use tauri_plugin_clipboard_manager::ClipboardExt;
+use zeroize::Zeroizing;
 
 use crate::error::AppError;
+use crate::settings::SettingsStore;
 use crate::vault_state::VaultState;
 
 /// Clients RDP lancés en même temps au plus.
@@ -120,6 +133,424 @@ pub async fn rdp_launch(
     Ok(RdpLaunchDto {
         existing_credential: process.used_existing_credential(),
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Session RDP intégrée (moteur `younji-rdp`, ADR-044)
+// ---------------------------------------------------------------------------------------------
+
+/// Sessions RDP intégrées ouvertes en même temps au plus (chacune est un processus).
+pub const MAX_NATIVE_SESSIONS: usize = 8;
+
+/// Identifiant opaque d'une session intégrée.
+pub type RdpSessionId = u64;
+
+type NativeMap = Arc<Mutex<HashMap<RdpSessionId, Arc<NativeSession>>>>;
+
+/// Sessions intégrées, fermées au verrouillage et à la fermeture de l'application.
+#[derive(Default)]
+pub struct RdpSessions {
+    sessions: NativeMap,
+    next_id: AtomicU64,
+}
+
+impl RdpSessions {
+    fn lock(&self) -> Result<MutexGuard<'_, HashMap<RdpSessionId, Arc<NativeSession>>>, AppError> {
+        self.sessions.lock().map_err(|_| AppError::INTERNAL)
+    }
+
+    fn session(&self, id: RdpSessionId) -> Result<Arc<NativeSession>, AppError> {
+        self.lock()?
+            .get(&id)
+            .cloned()
+            .ok_or(AppError::SESSION_NOT_FOUND)
+    }
+
+    /// Ferme toutes les sessions intégrées (les moteurs sont arrêtés).
+    pub fn close_all(&self) {
+        let sessions: Vec<_> = match self.sessions.lock() {
+            Ok(mut sessions) => sessions.drain().map(|(_, s)| s).collect(),
+            Err(_) => return,
+        };
+        for session in sessions {
+            session.close();
+        }
+    }
+}
+
+/// Événement d'une session intégrée, envoyé par `Channel`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum RdpEventDto {
+    /// Connexion en cours (`connecting`) ou authentification (`authenticating`).
+    Stage { stage: &'static str },
+    /// Certificat inconnu : `rdp_native_certificate_decision` attendu.
+    CertificateUnknown { sha256: String, endpoint: String },
+    /// Certificat modifié : connexion refusée, sans contournement. Pour débloquer,
+    /// l'utilisateur supprime l'ancien certificat dans la gestion des clés.
+    CertificateChanged {
+        expected: String,
+        presented: String,
+        endpoint: String,
+    },
+    /// Session active (ou bureau redimensionné).
+    Connected { width: u16, height: u16 },
+    /// Fin de la session (dernier événement). Sans code : fermée par l'utilisateur.
+    Ended { code: Option<&'static str> },
+}
+
+/// Relie une session intégrée aux `Channel` de l'interface et au presse-papiers local.
+struct NativeChannelSink {
+    app: AppHandle,
+    events: Channel<RdpEventDto>,
+    frames: Channel<InvokeResponseBody>,
+    endpoint: String,
+    clipboard: bool,
+    sessions: NativeMap,
+    id: RdpSessionId,
+}
+
+impl NativeSink for NativeChannelSink {
+    fn event(&self, event: NativeEvent) {
+        let dto = match event {
+            NativeEvent::Stage(stage) => RdpEventDto::Stage {
+                stage: match stage {
+                    Stage::Connecting => "connecting",
+                    Stage::Authenticating => "authenticating",
+                },
+            },
+            NativeEvent::CertificateUnknown { sha256 } => RdpEventDto::CertificateUnknown {
+                sha256,
+                endpoint: self.endpoint.clone(),
+            },
+            NativeEvent::CertificateChanged {
+                expected,
+                presented,
+            } => {
+                tracing::warn!("certificat RDP modifié : connexion refusée");
+                RdpEventDto::CertificateChanged {
+                    expected,
+                    presented,
+                    endpoint: self.endpoint.clone(),
+                }
+            }
+            NativeEvent::Connected { width, height } => RdpEventDto::Connected { width, height },
+            NativeEvent::Ended { error } => {
+                if let Ok(mut sessions) = self.sessions.lock() {
+                    sessions.remove(&self.id);
+                }
+                if let Some(error) = error {
+                    tracing::info!(code = error.code(), "session RDP intégrée terminée");
+                }
+                RdpEventDto::Ended {
+                    code: error.map(RdpError::code),
+                }
+            }
+        };
+        if self.events.send(dto).is_err() {
+            tracing::debug!("événement RDP non délivré (interface fermée)");
+        }
+    }
+
+    fn frame(&self, frame: Vec<u8>) {
+        if self.frames.send(InvokeResponseBody::Raw(frame)).is_err() {
+            tracing::debug!("image RDP non délivrée (interface fermée)");
+        }
+    }
+
+    fn clipboard(&self, text: Zeroizing<String>) {
+        if !self.clipboard {
+            return;
+        }
+        // Le plugin demande un `String` : la copie n'est pas effacée par Younji, mais le texte
+        // finit de toute façon dans le presse-papiers du système.
+        if self.app.clipboard().write_text(text.as_str()).is_err() {
+            tracing::debug!("presse-papiers local non modifié");
+        }
+    }
+}
+
+/// Moteur RDP livré à côté de l'exécutable de Younji (`bundle.externalBin`).
+fn engine_path() -> Result<PathBuf, AppError> {
+    let name = if cfg!(windows) {
+        "younji-rdp.exe"
+    } else {
+        "younji-rdp"
+    };
+    let exe = std::env::current_exe().map_err(|_| AppError::from(RdpError::EngineNotFound))?;
+    let path = exe
+        .parent()
+        .ok_or(AppError::from(RdpError::EngineNotFound))?
+        .join(name);
+    if path.is_file() {
+        Ok(path)
+    } else {
+        Err(RdpError::EngineNotFound.into())
+    }
+}
+
+/// Ouvre un hôte RDP du carnet dans un onglet (moteur intégré). La session est utilisable
+/// après l'événement `connected` ; les images arrivent par `on_frame` (octets bruts : en-tête
+/// `x, y, largeur, hauteur` en u16 LE, puis pixels RGBA).
+#[tauri::command]
+#[allow(clippy::too_many_arguments)] // Une commande IPC reçoit ses paramètres un par un.
+pub async fn rdp_native_open(
+    host_id: EntryId,
+    width: u16,
+    height: u16,
+    keyboard_layout: u32,
+    on_event: Channel<RdpEventDto>,
+    on_frame: Channel<InvokeResponseBody>,
+    app: AppHandle,
+    vault: State<'_, VaultState>,
+    settings: State<'_, SettingsStore>,
+    sessions: State<'_, RdpSessions>,
+) -> Result<RdpSessionId, AppError> {
+    let (target, password) = vault.read(|vault| rdp_target(vault.data(), host_id))?;
+    vault.touch();
+    let engine = engine_path()?;
+    let endpoint = core_vault::rdp_endpoint(target.address(), target.port());
+    let params = NativeParams {
+        target,
+        password,
+        width,
+        height,
+        keyboard_layout,
+    };
+    let clipboard = settings.load().settings.rdp_clipboard;
+    let store = Arc::new(vault.rdp_certificates_storage());
+    let mut map = sessions.lock()?;
+    if map.len() >= MAX_NATIVE_SESSIONS {
+        return Err(AppError::TOO_MANY_SESSIONS);
+    }
+    let id = sessions.next_id.fetch_add(1, Ordering::Relaxed) + 1;
+    let sink = NativeChannelSink {
+        app: app.clone(),
+        events: on_event,
+        frames: on_frame,
+        endpoint,
+        clipboard,
+        sessions: sessions.sessions.clone(),
+        id,
+    };
+    // Le verrou est tenu pendant le lancement : une fin immédiate de la session (moteur
+    // absent) ne peut pas retirer l'entrée avant son insertion.
+    let session = NativeSession::spawn(&engine, params, store, Arc::new(sink))?;
+    map.insert(id, Arc::new(session));
+    drop(map);
+    // Un verrouillage pendant le lancement : la session est refermée aussitôt (ADR-026).
+    if !vault.is_unlocked() {
+        if let Ok(session) = sessions.session(id) {
+            session.close();
+        }
+        return Err(AppError::VAULT_LOCKED);
+    }
+    tracing::debug!(session = id, "session RDP intégrée ouverte");
+    Ok(id)
+}
+
+/// Décision de l'utilisateur sur un certificat inconnu.
+#[tauri::command]
+pub fn rdp_native_certificate_decision(
+    session_id: RdpSessionId,
+    accept: bool,
+    sessions: State<'_, RdpSessions>,
+) -> Result<(), AppError> {
+    Ok(sessions.session(session_id)?.answer_certificate(accept)?)
+}
+
+/// Bouton de souris tel qu'envoyé par l'interface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MouseButtonDto {
+    Left,
+    Right,
+    Middle,
+    X1,
+    X2,
+}
+
+/// Événement d'entrée envoyé par l'interface (codes physiques, positions en pixels du bureau).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum InputEventDto {
+    Key {
+        scancode: u8,
+        extended: bool,
+        pressed: bool,
+    },
+    MouseMove {
+        x: u16,
+        y: u16,
+    },
+    MouseButton {
+        button: MouseButtonDto,
+        pressed: bool,
+    },
+    Wheel {
+        delta: i16,
+        horizontal: bool,
+    },
+    ReleaseAll,
+}
+
+impl From<InputEventDto> for InputEvent {
+    fn from(dto: InputEventDto) -> Self {
+        match dto {
+            InputEventDto::Key {
+                scancode,
+                extended,
+                pressed,
+            } => Self::Key {
+                scancode,
+                extended,
+                pressed,
+            },
+            InputEventDto::MouseMove { x, y } => Self::MouseMove { x, y },
+            InputEventDto::MouseButton { button, pressed } => Self::MouseButton {
+                button: match button {
+                    MouseButtonDto::Left => MouseButton::Left,
+                    MouseButtonDto::Right => MouseButton::Right,
+                    MouseButtonDto::Middle => MouseButton::Middle,
+                    MouseButtonDto::X1 => MouseButton::X1,
+                    MouseButtonDto::X2 => MouseButton::X2,
+                },
+                pressed,
+            },
+            InputEventDto::Wheel { delta, horizontal } => Self::Wheel { delta, horizontal },
+            InputEventDto::ReleaseAll => Self::ReleaseAll,
+        }
+    }
+}
+
+/// Transmet des événements clavier / souris (validés par le cœur).
+#[tauri::command]
+pub async fn rdp_native_input(
+    session_id: RdpSessionId,
+    events: Vec<InputEventDto>,
+    sessions: State<'_, RdpSessions>,
+    vault: State<'_, VaultState>,
+) -> Result<(), AppError> {
+    if events.len() > core_rdp::native::MAX_INPUT_EVENTS {
+        return Err(RdpError::InvalidInput.into());
+    }
+    let session = sessions.session(session_id)?;
+    vault.touch();
+    session
+        .input(events.into_iter().map(Into::into).collect())
+        .await
+        .map_err(Into::into)
+}
+
+/// Demande une nouvelle taille de bureau (onglet redimensionné).
+#[tauri::command]
+pub async fn rdp_native_resize(
+    session_id: RdpSessionId,
+    width: u16,
+    height: u16,
+    sessions: State<'_, RdpSessions>,
+) -> Result<(), AppError> {
+    let session = sessions.session(session_id)?;
+    session.resize(width, height).await.map_err(Into::into)
+}
+
+/// Acquitte des octets d'image dessinés par l'interface (contrôle de flux : sans acquittement,
+/// le cœur cesse de lire le moteur, qui cesse de lire le serveur).
+#[tauri::command]
+pub fn rdp_native_frame_ack(
+    session_id: RdpSessionId,
+    bytes: u32,
+    sessions: State<'_, RdpSessions>,
+) -> Result<(), AppError> {
+    sessions.session(session_id)?.ack_frames(bytes as usize);
+    Ok(())
+}
+
+/// Propose au serveur le texte du presse-papiers local (onglet RDP activé). Le texte est lu ici
+/// et ne passe pas par l'interface ; sans effet si le partage est désactivé.
+#[tauri::command]
+pub async fn rdp_native_clipboard_sync(
+    session_id: RdpSessionId,
+    app: AppHandle,
+    settings: State<'_, SettingsStore>,
+    sessions: State<'_, RdpSessions>,
+) -> Result<(), AppError> {
+    let session = sessions.session(session_id)?;
+    if !settings.load().settings.rdp_clipboard {
+        return Ok(());
+    }
+    let Ok(text) = app.clipboard().read_text() else {
+        // Presse-papiers vide ou non textuel : rien à proposer.
+        return Ok(());
+    };
+    let text = Zeroizing::new(text);
+    if text.is_empty() || text.len() > core_rdp::native::MAX_CLIPBOARD_TEXT {
+        return Ok(());
+    }
+    session.clipboard(text).await.map_err(Into::into)
+}
+
+/// Ferme une session intégrée.
+#[tauri::command]
+pub fn rdp_native_close(
+    session_id: RdpSessionId,
+    sessions: State<'_, RdpSessions>,
+) -> Result<(), AppError> {
+    let session = sessions
+        .lock()?
+        .remove(&session_id)
+        .ok_or(AppError::SESSION_NOT_FOUND)?;
+    session.close();
+    Ok(())
+}
+
+/// Certificat RDP accepté, tel qu'affiché dans la gestion des clés.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RdpCertificateDto {
+    endpoint: String,
+    sha256: String,
+}
+
+/// Certificats RDP acceptés.
+#[tauri::command]
+pub fn rdp_certificate_list(
+    vault: State<'_, VaultState>,
+) -> Result<Vec<RdpCertificateDto>, AppError> {
+    vault.read(|vault| {
+        Ok(vault
+            .data()
+            .rdp_certificates()
+            .iter()
+            .map(|c| RdpCertificateDto {
+                endpoint: c.endpoint.clone(),
+                sha256: c.sha256.clone(),
+            })
+            .collect())
+    })
+}
+
+/// Supprime un certificat accepté (après avertissement dans l'interface) : la prochaine
+/// connexion redemandera une décision.
+#[tauri::command]
+pub async fn rdp_certificate_delete(
+    certificate: RdpCertificateDto,
+    vault: State<'_, VaultState>,
+) -> Result<(), AppError> {
+    vault
+        .update_blocking(move |data| {
+            data.remove_rdp_certificate(&certificate.endpoint, &certificate.sha256)
+        })
+        .await
 }
 
 #[cfg(test)]

@@ -26,6 +26,7 @@ import { KeyDeployDialog } from './KeyDeployDialog';
 import { KeyGenerateDialog } from './KeyGenerateDialog';
 import { KeyImportDialog } from './KeyImportDialog';
 import { KnownHostsList } from './KnownHostsList';
+import { RdpCertificatesList } from './RdpCertificatesList';
 
 type Dialog =
   | { kind: 'import' }
@@ -259,6 +260,7 @@ export function KeysView() {
       </section>
 
       <KnownHostsList />
+      <RdpCertificatesList />
 
       {dialog?.kind === 'generate' && (
         <KeyGenerateDialog onGenerated={() => void refresh()} onClose={close} />

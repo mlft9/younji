@@ -53,6 +53,7 @@ function terminal(id: string, host: string, paneOf: string | null = null): Sessi
     sessionId: 1,
     remoteCwd: null,
     sftpPanelOpen: false,
+    rdp: null,
   };
 }
 

@@ -47,6 +47,16 @@ allow = [
     "GPL-3.0-only",
 ]
 
+# Boost Software License 1.0 : permissive, approuvée OSI et FSF, compatible GPL-3.0. Admise
+# uniquement pour le presse-papiers Windows (arboard ← tauri-plugin-clipboard-manager, étape 12).
+[[licenses.exceptions]]
+crate = "clipboard-win"
+allow = ["BSL-1.0"]
+
+[[licenses.exceptions]]
+crate = "error-code"
+allow = ["BSL-1.0"]
+
 [licenses.private]
 # Nos propres crates (publish = false) ne sont pas vérifiées comme des dépendances.
 ignore = true

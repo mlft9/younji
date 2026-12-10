@@ -43,7 +43,7 @@ Règle d'or : **la logique métier vit dans `crates/`**, testable sans Tauri. `s
 | `npm run test:rust` | `cargo test --workspace` |
 | `npm run test:integration` | Tests d'intégration SSH (nécessitent un serveur de test, voir `docs/ENVIRONNEMENT_DE_TEST.md`) |
 | `npm run audit` | `cargo deny check` + `npm audit --audit-level=high` |
-| `npm run tauri build` | Construire les installeurs en local |
+| `npm run build:app` | Construire les installeurs en local, moteur RDP `younji-rdp` inclus (`npm run tauri build` seul ne l'embarque pas) |
 
 ## Conventions
 - **Langue** : identifiants de code en anglais ; commentaires, documentation et messages de commit en français.

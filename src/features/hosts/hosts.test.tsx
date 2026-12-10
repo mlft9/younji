@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import * as ipc from '@/lib/ipc';
 import type * as IpcModule from '@/lib/ipc';
 import type { HostEntry, VaultSnapshot } from '@/lib/types';
+import { useSessions } from '@/stores/sessions';
 import { EMPTY_SNAPSHOT, useVault } from '@/stores/vault';
 
 import { effectiveUsername, filterHosts, parseTags } from './filter';
@@ -236,7 +237,7 @@ describe('carnet d’hôtes', () => {
     expect(within(dialog).getByRole('alert')).toBeInTheDocument();
   });
 
-  it('ouvre un hôte RDP dans le client du système, sans onglet de terminal', async () => {
+  it('ouvre un hôte RDP dans un onglet intégré, ou dans le client du système', async () => {
     const user = userEvent.setup();
     const rdpHost: HostEntry = host({
       id: 'h-rdp',
@@ -252,8 +253,14 @@ describe('carnet d’hôtes', () => {
     });
     render(<HostsView />);
     await user.dblClick(screen.getByText('Poste Windows'));
-    expect(ipc.rdpLaunch).toHaveBeenCalledWith('h-rdp');
+    // Action par défaut : onglet RDP intégré, sans terminal ni client externe.
+    const tab = useSessions.getState().tabs.at(-1);
+    expect(tab).toMatchObject({ kind: 'rdp', rdp: { hostId: 'h-rdp' }, status: 'connecting' });
+    expect(ipc.rdpLaunch).not.toHaveBeenCalled();
     expect(openHost).not.toHaveBeenCalled();
+    // Second choix : le client du système.
+    await user.click(screen.getByRole('button', { name: /Poste Windows.*client du système/ }));
+    expect(ipc.rdpLaunch).toHaveBeenCalledWith('h-rdp');
     expect(await screen.findByRole('status')).toHaveTextContent('Poste Windows');
   });
 });

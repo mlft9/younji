@@ -32,16 +32,18 @@ core-term = { version = "0.1.0", path = "../crates/core-term" }
 core-vault = { version = "0.1.0", path = "../crates/core-vault" }
 tauri-plugin-dialog = "2.8.4"
 secrecy = { version = "0.10.3", features = ["serde"] }
-tokio = { version = "1.54", features = ["sync", "time"] }
+tokio = { version = "1.54", features = ["macros", "sync", "time"] }
 tempfile = "3"
 open = "5.4.5"
+tauri-plugin-clipboard-manager = "2.5.0"
+tauri-plugin-updater = "2.14.1"
+zeroize = "1.9"
 
 
 [dev-dependencies]
 rand = "0.10"
 russh = { version = "0.65.2", default-features = false, features = ["ring", "rsa"] }
 tokio = { version = "1.54", features = ["macros", "rt-multi-thread"] }
-zeroize = "1.9"
 
 [lints]
 workspace = true

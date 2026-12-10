@@ -59,8 +59,28 @@ export interface HostKeyChange {
   hostPattern: string;
 }
 
-/** `terminal` : session SSH avec terminal ; `sftp` : explorateur double panneau (SFTP-02). */
-export type TabKind = 'terminal' | 'sftp';
+/**
+ * `terminal` : session SSH avec terminal ; `sftp` : explorateur double panneau (SFTP-02) ;
+ * `rdp` : bureau distant intégré (RDP-03).
+ */
+export type TabKind = 'terminal' | 'sftp' | 'rdp';
+
+/** Certificat RDP présenté par le serveur (données non fiables, affichées telles quelles). */
+export interface RdpCertificateInfo {
+  sha256: string;
+  endpoint: string;
+}
+
+/** État propre à un onglet RDP intégré. */
+export interface RdpTabState {
+  hostId: EntryId;
+  /** Certificat inconnu en attente de décision. */
+  pendingCertificate: RdpCertificateInfo | null;
+  /** Certificat modifié (connexion refusée). */
+  certificateChange: (RdpCertificateInfo & { expected: string }) | null;
+  /** Taille du bureau distant, une fois la session active. */
+  desktop: { width: number; height: number } | null;
+}
 
 export interface SessionTab {
   id: string;
@@ -97,6 +117,8 @@ export interface SessionTab {
   remoteCwd: string | null;
   /** Panneau SFTP latéral ouvert (onglet de terminal). */
   sftpPanelOpen: boolean;
+  /** Onglet RDP intégré (`kind === 'rdp'`). */
+  rdp: RdpTabState | null;
 }
 
 interface SessionsState {
@@ -121,6 +143,8 @@ interface SessionsState {
   focusPane: (paneId: string) => void;
   /** Ouvre un onglet de connexion et l'active. Renvoie son identifiant. */
   openTab: () => string;
+  /** Ouvre un onglet RDP intégré vers un hôte du carnet et l'active. Renvoie son identifiant. */
+  openRdpTab: (target: ConnectTarget & { hostId: EntryId }) => string;
   /** Ouvre un onglet de terminal local (profil détecté) et l'active. Renvoie son identifiant. */
   openLocalTab: (profile: LocalProfile) => string;
   /**
@@ -169,6 +193,7 @@ function blankTerminal(id: string, paneOf: string | null): SessionTab {
     sessionId: null,
     remoteCwd: null,
     sftpPanelOpen: false,
+    rdp: null,
   };
 }
 
@@ -205,6 +230,27 @@ export const useSessions = create<SessionsState>()((set, get) => ({
     set((s) => ({
       // Les panneaux secondaires restent en fin de liste : l'ordre des onglets visibles ne
       // dépend que des onglets eux-mêmes.
+      tabs: [...s.tabs.filter((t) => t.paneOf === null), tab, ...s.tabs.filter((t) => t.paneOf)],
+      activeTabId: id,
+    }));
+    return id;
+  },
+
+  openRdpTab: (target) => {
+    const id = newTabId();
+    const tab: SessionTab = {
+      ...blankTerminal(id, null),
+      kind: 'rdp',
+      target,
+      status: 'connecting',
+      rdp: {
+        hostId: target.hostId,
+        pendingCertificate: null,
+        certificateChange: null,
+        desktop: null,
+      },
+    };
+    set((s) => ({
       tabs: [...s.tabs.filter((t) => t.paneOf === null), tab, ...s.tabs.filter((t) => t.paneOf)],
       activeTabId: id,
     }));
@@ -285,6 +331,7 @@ export const useSessions = create<SessionsState>()((set, get) => ({
       sessionId: null,
       remoteCwd: parent.remoteCwd,
       sftpPanelOpen: false,
+      rdp: null,
     };
     set((s) => {
       // Placé juste après l'onglet du terminal (et les onglets SFTP de ses panneaux).

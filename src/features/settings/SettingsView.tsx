@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { NativeSelect } from '@/components/ui/native-select';
 import { ErrorMessage } from '@/features/connect/ErrorMessage';
+import { AUTO_LAYOUT, KEYBOARD_LAYOUTS } from '@/features/rdp/keyboard';
 import { SHORTCUTS, shortcutKeys } from '@/features/shortcuts/shortcuts';
 import { SUPPORTED_LANGUAGES } from '@/i18n/languages';
 import { appInfo, toAppError, vaultSetAutoLock } from '@/lib/ipc';
@@ -20,6 +21,7 @@ import { BackupSection } from '@/features/backup/BackupSection';
 
 import { ChangePasswordForm } from './ChangePasswordForm';
 import { SystemUnlockSection } from './SystemUnlockSection';
+import { UpdateSection } from './UpdateSection';
 
 const LANGUAGE_OPTIONS: readonly LanguagePreference[] = ['system', ...SUPPORTED_LANGUAGES];
 /** Délais proposés (minutes), identiques à ceux acceptés par le cœur. Pas d'option « jamais ». */
@@ -80,6 +82,12 @@ export function SettingsView() {
   const setTheme = useSettings((s) => s.setTheme);
   const setLanguage = useSettings((s) => s.setLanguage);
   const setFontSize = useSettings((s) => s.setTerminalFontSize);
+  const rdpLayout = useSettings((s) => s.rdpKeyboardLayout);
+  const rdpClipboard = useSettings((s) => s.rdpClipboard);
+  const setRdpLayout = useSettings((s) => s.setRdpKeyboardLayout);
+  const setRdpClipboard = useSettings((s) => s.setRdpClipboard);
+  const rdpId = useId();
+  const rdpClipboardId = useId();
   const autoLock = useVault((s) => s.snapshot.autoLockMinutes);
   const refreshVault = useVault((s) => s.refresh);
   const [securityError, setSecurityError] = useState<string | null>(null);
@@ -179,6 +187,53 @@ export function SettingsView() {
         </Field>
       </section>
 
+      <section aria-labelledby={`${rdpId}-heading`} className="flex flex-col gap-5">
+        <h2 id={`${rdpId}-heading`} className="text-sm font-semibold text-muted-foreground">
+          {t('settings.rdp.title')}
+        </h2>
+        <Field
+          id={rdpId}
+          label={t('settings.rdp.layout')}
+          description={t('settings.rdp.layoutDescription')}
+        >
+          <NativeSelect
+            id={rdpId}
+            aria-describedby={`${rdpId}-description`}
+            value={rdpLayout}
+            onChange={(e) => {
+              setRdpLayout(Number(e.target.value));
+            }}
+          >
+            <option value={AUTO_LAYOUT}>{t('settings.rdp.layoutAuto')}</option>
+            {KEYBOARD_LAYOUTS.map((layout) => (
+              <option key={layout.id} value={layout.id}>
+                {t(`rdpLayouts.${layout.key}`)}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+        <div className="flex items-start gap-2">
+          <input
+            id={rdpClipboardId}
+            type="checkbox"
+            className="mt-1"
+            aria-describedby={`${rdpClipboardId}-description`}
+            checked={rdpClipboard}
+            onChange={(e) => {
+              setRdpClipboard(e.target.checked);
+            }}
+          />
+          <div className="flex flex-col gap-0.5">
+            <label htmlFor={rdpClipboardId} className="text-sm font-medium">
+              {t('settings.rdp.clipboard')}
+            </label>
+            <p id={`${rdpClipboardId}-description`} className="text-xs text-muted-foreground">
+              {t('settings.rdp.clipboardDescription')}
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section aria-labelledby={`${autoLockId}-heading`} className="flex flex-col gap-5">
         <h2 id={`${autoLockId}-heading`} className="text-sm font-semibold text-muted-foreground">
           {t('settings.security.title')}
@@ -238,6 +293,8 @@ export function SettingsView() {
         </table>
         <p className="text-xs text-muted-foreground">{t('shortcuts.pasteAlternative')}</p>
       </section>
+
+      <UpdateSection />
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold text-muted-foreground">{t('settings.about.title')}</h2>

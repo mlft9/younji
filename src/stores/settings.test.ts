@@ -12,7 +12,13 @@ vi.mock('@/lib/ipc', async (importOriginal) => {
   };
 });
 
-const DEFAULTS = { theme: 'system', language: 'system', terminalFontSize: 14 } as const;
+const DEFAULTS = {
+  theme: 'system',
+  language: 'system',
+  terminalFontSize: 14,
+  rdpKeyboardLayout: 0,
+  rdpClipboard: false,
+} as const;
 
 describe('useSettings', () => {
   beforeEach(() => {
@@ -35,8 +41,20 @@ describe('useSettings', () => {
       theme: 'dark',
       language: 'en',
       terminalFontSize: 16,
+      rdpKeyboardLayout: 0,
+      rdpClipboard: false,
     });
     expect(localStorage.length).toBe(0);
+  });
+
+  it('ne retient que les dispositions de clavier RDP connues', () => {
+    useSettings.getState().setRdpKeyboardLayout(0x1234);
+    expect(ipc.settingsSet).not.toHaveBeenCalled();
+    useSettings.getState().setRdpKeyboardLayout(0x040c);
+    useSettings.getState().setRdpClipboard(true);
+    expect(ipc.settingsSet).toHaveBeenLastCalledWith(
+      expect.objectContaining({ rdpKeyboardLayout: 0x040c, rdpClipboard: true }),
+    );
   });
 
   it('refuse une taille de police hors bornes', () => {
@@ -52,6 +70,8 @@ describe('useSettings', () => {
         // Valeur inattendue : un cœur ou un fichier altéré ne doit rien injecter.
         language: '<script>' as unknown as 'fr',
         terminalFontSize: 18,
+        rdpKeyboardLayout: 0x1234,
+        rdpClipboard: true,
       },
       firstRun: false,
     });
@@ -60,6 +80,8 @@ describe('useSettings', () => {
       theme: 'light',
       language: 'system',
       terminalFontSize: 18,
+      rdpKeyboardLayout: 0,
+      rdpClipboard: true,
     });
   });
 
@@ -78,6 +100,8 @@ describe('useSettings', () => {
       theme: 'dark',
       language: 'fr',
       terminalFontSize: 14,
+      rdpKeyboardLayout: 0,
+      rdpClipboard: false,
     });
     expect(localStorage.getItem(LEGACY_STORAGE_KEY)).toBeNull();
   });

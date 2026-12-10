@@ -47,6 +47,8 @@ pub enum LockReason {
     Idle,
     /// Rechargement de l'interface.
     Reload,
+    /// Installation d'une mise à jour (l'application va redémarrer).
+    Update,
 }
 
 /// Événement envoyé à l'interface par le `Channel` de `vault_watch`.
@@ -295,6 +297,13 @@ impl VaultState {
     /// Stockage des clés d'hôte dans le coffre, pour `core-ssh`.
     pub fn known_hosts_storage(&self) -> VaultKnownHosts {
         VaultKnownHosts {
+            shared: self.shared.clone(),
+        }
+    }
+
+    /// Certificats RDP acceptés, stockés dans le coffre, pour `core-rdp`.
+    pub fn rdp_certificates_storage(&self) -> VaultRdpCertificates {
+        VaultRdpCertificates {
             shared: self.shared.clone(),
         }
     }
@@ -560,6 +569,57 @@ impl KnownHostsStorage for VaultKnownHosts {
             .map_err(|error| {
                 tracing::warn!(code = error.code(), "clés d'hôte non enregistrées");
                 SshError::KnownHostsIo
+            })
+    }
+}
+
+/// Certificats RDP acceptés (TOFU, SECURITE.md §4.3), stockés dans le coffre comme les clés
+/// d'hôte SSH.
+pub struct VaultRdpCertificates {
+    shared: Arc<Shared>,
+}
+
+impl core_rdp::native::CertificateStore for VaultRdpCertificates {
+    fn status(
+        &self,
+        address: &str,
+        port: u16,
+        sha256: &str,
+    ) -> Result<core_rdp::native::CertificateStatus, core_rdp::RdpError> {
+        use core_rdp::native::CertificateStatus;
+        let guard = self
+            .shared
+            .vault
+            .lock()
+            .map_err(|_| core_rdp::RdpError::CertificateStoreFailed)?;
+        let vault = guard
+            .as_ref()
+            .ok_or(core_rdp::RdpError::CertificateStoreFailed)?;
+        let endpoint = core_vault::rdp_endpoint(address, port);
+        Ok(match vault.data().rdp_certificate(&endpoint) {
+            None => CertificateStatus::Unknown,
+            Some(known) if known == sha256 => CertificateStatus::Trusted,
+            Some(known) => CertificateStatus::Changed {
+                expected: known.to_owned(),
+            },
+        })
+    }
+
+    fn trust(&self, address: &str, port: u16, sha256: &str) -> Result<(), core_rdp::RdpError> {
+        let mut guard = self
+            .shared
+            .vault
+            .lock()
+            .map_err(|_| core_rdp::RdpError::CertificateStoreFailed)?;
+        let vault = guard
+            .as_mut()
+            .ok_or(core_rdp::RdpError::CertificateStoreFailed)?;
+        let endpoint = core_vault::rdp_endpoint(address, port);
+        vault
+            .update(|data| data.trust_rdp_certificate(&endpoint, sha256))
+            .map_err(|error| {
+                tracing::warn!(code = error.code(), "certificat RDP non enregistré");
+                core_rdp::RdpError::CertificateStoreFailed
             })
     }
 }

@@ -2,7 +2,7 @@
 
 Client **SSH / SFTP / RDP** de bureau pour **Windows et Linux**, dans l'esprit de MobaXterm et Termius, avec la sécurité comme priorité.
 
-> 🚧 **Statut** : étapes 1 à 9 validées (l'étape 6, tunnels SSH, est retirée). Disponible : connexion SSH par mot de passe, par clé ou avec 2FA (code TOTP), vérification stricte des clés d'hôte, terminal en onglets, coffre chiffré avec verrouillage manuel et automatique, carnet d'hôtes, identités, clés importées ou générées, export et déploiement de la clé publique, explorateur SFTP, écran partagé, snippets avec variables, diffusion de la saisie vers plusieurs serveurs, terminal local (PowerShell, CMD, WSL, bash, zsh), ouverture d'un hôte RDP dans le client du système sans exposer le mot de passe, import de `~/.ssh/config` et `known_hosts`, sauvegarde chiffrée du coffre. Prêtes à tester : étape 10 (déverrouillage du coffre par Windows Hello ou le trousseau Linux, en option) et étape 11 (clés FIDO2 via l'agent OpenSSH). Avancement détaillé dans la [feuille de route](docs/ROADMAP.md).
+> 🚧 **Statut** : étapes 1 à 11 validées (l'étape 6, tunnels SSH, est retirée). Disponible : connexion SSH par mot de passe, par clé ou avec 2FA (code TOTP), vérification stricte des clés d'hôte, terminal en onglets, coffre chiffré avec verrouillage manuel et automatique, carnet d'hôtes, identités, clés importées ou générées, export et déploiement de la clé publique, explorateur SFTP, écran partagé, snippets avec variables, diffusion de la saisie vers plusieurs serveurs, terminal local (PowerShell, CMD, WSL, bash, zsh), ouverture d'un hôte RDP dans le client du système sans exposer le mot de passe, import de `~/.ssh/config` et `known_hosts`, sauvegarde chiffrée du coffre, déverrouillage du coffre par Windows Hello ou le trousseau Linux (en option), clés FIDO2 via l'agent OpenSSH. Prête à tester : étape 12 (bureau à distance intégré dans un onglet avec IronRDP, certificats RDP vérifiés, mises à jour signées vérifiées à la demande). Avancement détaillé dans la [feuille de route](docs/ROADMAP.md).
 
 ## Fonctionnalités prévues
 - Terminal SSH multi-onglets, écran partagé, diffusion de commandes vers plusieurs serveurs
@@ -28,6 +28,7 @@ Tauri 2 · Rust (russh, IronRDP, RustCrypto) · React · TypeScript · Tailwind 
 | [Sécurité](docs/SECURITE.md) | Modèle de menace, cryptographie, durcissement |
 | [Décisions](docs/DECISIONS.md) | Journal des choix d'architecture (ADR) |
 | [Environnement de test](docs/ENVIRONNEMENT_DE_TEST.md) | Lab Proxmox |
+| [Mises à jour](docs/MISES_A_JOUR.md) | Clés de signature et publication d'une mise à jour |
 
 ---
 
@@ -77,7 +78,7 @@ Puis démarre :
 npm ci --ignore-scripts
 npm run tauri dev
 ```
-`--ignore-scripts` : aucun script d'installation npm n'est exécuté, comme en CI. Avant de livrer : `npm run check` (lint, types, tests front et Rust). Liste complète des commandes : [AGENTS.md](AGENTS.md).
+`--ignore-scripts` : aucun script d'installation npm n'est exécuté, comme en CI. Le premier `npm run tauri dev` compile aussi le moteur RDP `younji-rdp` (`scripts/build-rdp.mjs`, workspace Rust séparé, ADR-044) : comptez quelques minutes de plus. Pour des installeurs locaux qui l'embarquent, utilisez `npm run build:app` (et non `npm run tauri build`). Avant de livrer : `npm run check` (lint, types, tests front et Rust). Liste complète des commandes : [AGENTS.md](AGENTS.md).
 
 ### 6. Le cycle de travail
 ```

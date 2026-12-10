@@ -19,7 +19,7 @@ Les identifiants (SSH-01, VLT-02…) renvoient au `docs/CAHIER_DES_CHARGES.md`.
 | 9 | Import OpenSSH, export/import chiffré | ✅ |
 | 10 | Déverrouillage par le système | ✅ |
 | 11 | Clés FIDO2 | ✅ |
-| 12 | RDP natif (IronRDP) | ⬜ |
+| 12 | RDP natif (IronRDP) + mises à jour intégrées | 🟨 |
 | 13 | Finitions et publication | ⬜ |
 | **Phase 2** | **Younji, le client qui protège** | |
 | 14 | Observer et tracer | ⬜ |
@@ -196,8 +196,10 @@ Contenu : **étude de faisabilité d'abord** (support `sk-*` dans russh ou via u
 
 ---
 
-## Étape 12 — RDP natif (IronRDP)
+## Étape 12 — RDP natif (IronRDP) + mises à jour intégrées
 Contenu : crate `core-rdp`, rendu dans un onglet (canvas, envoi de régions modifiées), clavier/souris, presse-papiers texte, redimensionnement, NLA/CredSSP, vérification TOFU du certificat. RDP-03, RDP-04.
+
+> Livrée, en attente de validation par le porteur. IronRDP tourne dans un processus séparé, `younji-rdp` (ADR-044) ; le presse-papiers est désactivé par défaut (ADR-046). **APP-07 (mises à jour signées) est avancée depuis l'étape 13** à la demande du porteur (ADR-045) : vérification à la demande dans les Paramètres, inactive tant que la paire de clés de signature n'est pas générée (procédure dans [`MISES_A_JOUR.md`](MISES_A_JOUR.md)).
 
 **Critères d'acceptation**
 - [ ] Session Windows utilisable dans un onglet : fluidité acceptable sur le réseau local, clavier AZERTY correct.
@@ -209,7 +211,7 @@ Contenu : crate `core-rdp`, rendu dans un onglet (canvas, envoi de régions modi
 ## Étape 13 — Finitions et publication
 > Avancés à la fin de l'étape 0 (ADR-016) : `LICENSE` GPL-3.0, `SECURITY.md` et passage du dépôt en public.
 
-Contenu : version portable (APP-06), mises à jour signées (APP-07, clés dans les secrets GitHub), README illustré (captures, GIF), `ARCHITECTURE.md` finalisé, demande de signature à la SignPath Foundation, vérification que le nom « Younji » n'est pas une marque déposée dans le domaine logiciel (INPI, EUIPO) avant la publication.
+Contenu : version portable (APP-06), mises à jour signées (APP-07 : mécanisme livré à l'étape 12, ADR-045 ; reste la génération des clés, leurs secrets GitHub et le workflow de publication signée, réservés au porteur), README illustré (captures, GIF), `ARCHITECTURE.md` finalisé, demande de signature à la SignPath Foundation, vérification que le nom « Younji » n'est pas une marque déposée dans le domaine logiciel (INPI, EUIPO) avant la publication.
 
 **Critères d'acceptation**
 - [ ] La version portable fonctionne depuis une clé USB, sans rien écrire dans le profil utilisateur.

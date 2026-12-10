@@ -11,6 +11,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 
+import { disposeRdpSession } from '@/features/rdp/RdpSession';
 import type { ResolvedTheme } from '@/features/settings/theme';
 import {
   openExternalUrl,
@@ -717,6 +718,7 @@ export function closePane(paneId: string): void {
   }
   registry.get(paneId)?.dispose();
   registry.delete(paneId);
+  disposeRdpSession(paneId);
   useSessions.getState().removeTab(paneId);
 }
 

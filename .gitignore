@@ -3,6 +3,8 @@ node_modules/
 dist/
 target/
 src-tauri/target/
+# Moteur RDP compilé par scripts/build-rdp.mjs (bundle.externalBin).
+src-tauri/binaries/
 src-tauri/gen/schemas/
 coverage/
 *.tsbuildinfo

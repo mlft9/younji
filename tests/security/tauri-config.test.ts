@@ -257,6 +257,17 @@ describe('capabilities', () => {
       'allow-term-close',
       // Étape 8 : RDP v1 (hôte du carnet désigné par identifiant, client du système).
       'allow-rdp-launch',
+      'allow-rdp-native-open',
+      'allow-rdp-native-certificate-decision',
+      'allow-rdp-native-input',
+      'allow-rdp-native-resize',
+      'allow-rdp-native-frame-ack',
+      'allow-rdp-native-clipboard-sync',
+      'allow-rdp-native-close',
+      'allow-rdp-certificate-list',
+      'allow-rdp-certificate-delete',
+      'allow-app-update-check',
+      'allow-app-update-install',
       // Étape 9 : import OpenSSH (aperçu gardé par le cœur) et sauvegarde chiffrée.
       'allow-import-ssh-config-preview',
       'allow-import-ssh-config-apply',
