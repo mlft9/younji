@@ -13,6 +13,17 @@ updates:
       cargo-mineures:
         update-types: [minor, patch]
 
+  # Moteur RDP intégré : workspace séparé avec son propre Cargo.lock (ADR-044).
+  - package-ecosystem: cargo
+    directory: /crates/rdp-engine
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      rdp-mineures:
+        update-types: [minor, patch]
+
   - package-ecosystem: npm
     directory: /
     schedule:
