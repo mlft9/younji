@@ -3,7 +3,7 @@
   "productName": "Younji",
   "identifier": "io.github.mlft9.younji",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "node scripts/build-rdp.mjs && npm run dev",
     "devUrl": "http://127.0.0.1:1420",
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
@@ -14,11 +14,15 @@
     "security": {
       "pattern": {
         "use": "isolation",
-        "options": { "dir": "../isolation" }
+        "options": {
+          "dir": "../isolation"
+        }
       },
       "capabilities": ["main"],
       "freezePrototype": true,
-      "assetProtocol": { "enable": false },
+      "assetProtocol": {
+        "enable": false
+      },
       "csp": {
         "default-src": "'self'",
         "script-src": "'self'",
@@ -60,5 +64,15 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": ["https://github.com/mlft9/younji/releases/latest/download/latest.json"],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

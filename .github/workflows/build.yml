@@ -59,13 +59,15 @@ jobs:
       # Aucun script d'installation npm n'est exécuté (chaîne d'approvisionnement, menace M4).
       - run: npm ci --ignore-scripts
       # Compilation directe avec la CLI Tauri : pas d'action tierce supplémentaire, aucun secret.
+      # tauri.bundle.conf.json ajoute le moteur RDP intégré (compilé par scripts/build-rdp.mjs,
+      # avec son propre Cargo.lock en --locked) à l'installeur (ADR-044).
       # --locked impose les versions de Cargo.lock. La valeur de la matrice passe par env:
       # (jamais d'expression interpolée directement dans un script) ; bash sur les deux systèmes.
       - name: Compiler les installeurs
         shell: bash
         env:
           BUNDLES: ${{ matrix.bundles }}
-        run: npx tauri build --ci --bundles "$BUNDLES" -- --locked
+        run: npx tauri build --ci --config src-tauri/tauri.bundle.conf.json --bundles "$BUNDLES" -- --locked
       # archive: false publie l'installeur tel quel (pas de .zip) ; l'artefact porte alors le nom
       # du fichier. Cette option n'accepte qu'un fichier par envoi, d'où deux étapes.
       - name: Publier le premier installeur
