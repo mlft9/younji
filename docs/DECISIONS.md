@@ -48,6 +48,9 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 | 041 | Import OpenSSH et sauvegarde chiffrée | Acceptée, prise en autonomie, à relire |
 | 042 | Liaison de la DEK au déverrouillage par le système | Acceptée, prise en autonomie, à relire |
 | 043 | FIDO2 (AUTH-04) par l'agent OpenSSH, plan B du cahier des charges | Acceptée, prise en autonomie, à relire |
+| 044 | RDP intégré : moteur IronRDP dans un processus séparé | Acceptée, prise en autonomie, à relire |
+| 045 | Mises à jour intégrées, vérifiées à la demande et signées | Acceptée, prise en autonomie, à relire |
+| 046 | Presse-papiers RDP désactivé par défaut | Acceptée, prise en autonomie, à relire |
 
 ---
 
