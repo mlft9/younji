@@ -5,6 +5,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+### Sécurité
+- Passage à Tauri 2.13 (gtk-rs 0.19, glib 0.22) : corrige l'avis RUSTSEC-2024-0429 / GHSA-wrw7-89jp-8q8g (comportement indéfini dans `glib::VariantStrIter`, code jamais appelé par Younji) et supprime `proc-macro-error`, non maintenue, dont l'exception cargo-deny (RUSTSEC-2024-0370) est retirée. Version minimale de Rust relevée à 1.94, exigée par les nouvelles versions de Tauri.
+
 ### Ajouté
 - Mises à jour intégrées configurées : clé publique de signature renseignée, et commande `npm run build:app:signed` pour produire des installeurs signés avec leurs fichiers `.sig` (ADR-047).
 - Cadrage du projet : cahier des charges, feuille de route, architecture, règles de sécurité, journal des décisions, environnement de test.

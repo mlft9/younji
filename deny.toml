@@ -14,10 +14,6 @@ unmaintained = "all"
 yanked = "deny"
 # Toute exception est justifiée ici et réexaminée à chaque mise à jour de Tauri.
 ignore = [
-    # proc-macro-error n'est plus maintenue. Dépendance de compilation uniquement (macros de
-    # gtk-rs, chaîne Linux de Tauri) : aucun code embarqué dans l'application. Pas d'alternative
-    # tant que Tauri dépend de gtk-rs 0.18.
-    { id = "RUSTSEC-2024-0370", reason = "macro de compilation transitive de gtk-rs (Tauri), non maintenue, sans code à l'exécution" },
     # chrono n'est plus maintenue (avis « unmaintained », aucune vulnérabilité connue).
     # Dépendance de russh-sftp 3.0.1, qui ne s'en sert que pour fabriquer des attributs côté
     # serveur (`protocol::File::longname`, `FileAttributes::from(&Metadata)`) : chemins jamais
