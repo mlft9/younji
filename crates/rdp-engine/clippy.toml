@@ -1,3 +1,7 @@
+# Repris de la configuration racine (ce fichier la remplace pour le moteur).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+
 # `ironrdp_tls::upgrade` n'aurait vérifié ni le certificat ni les signatures du handshake :
 # le moteur passe par `crate::tls::upgrade` (SECURITE.md §4.3).
 disallowed-methods = [
