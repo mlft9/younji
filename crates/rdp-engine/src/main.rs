@@ -11,6 +11,7 @@ mod clipboard;
 mod frame;
 mod input;
 mod session;
+mod tls;
 
 use std::time::Duration;
 

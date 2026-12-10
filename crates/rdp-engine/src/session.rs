@@ -220,9 +220,9 @@ async fn connect(
     )
     .await?;
     let (initial, leftover) = framed.into_inner();
-    let (tls, _) = match tokio::time::timeout(
+    let tls = match tokio::time::timeout(
         HANDSHAKE_TIMEOUT,
-        ironrdp_tls::upgrade(initial, &params.address),
+        crate::tls::upgrade(initial, &params.address),
     )
     .await
     {

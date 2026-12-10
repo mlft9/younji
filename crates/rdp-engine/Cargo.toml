@@ -38,8 +38,12 @@ ironrdp-svc = "0.10.0"
 ironrdp-tokio = "0.12.0"
 # rustls avec ring : pas d'aws-lc-rs, qui exige cmake et nasm sous Windows.
 ironrdp-tls = { version = "0.3.0", default-features = false, features = ["rustls-ring"] }
+# TLS propre au moteur (src/tls.rs) : vérifie les signatures du handshake, sans journal des clés.
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
 
 [dev-dependencies]
+# Certificats de test générés à l'exécution (aucune clé privée dans le dépôt).
+rcgen = "0.14"
 tokio = { version = "1.54", features = ["rt-multi-thread", "test-util"] }
 
 [lints.rust]
