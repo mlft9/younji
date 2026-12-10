@@ -19,7 +19,7 @@ Les identifiants (SSH-01, VLT-02…) renvoient au `docs/CAHIER_DES_CHARGES.md`.
 | 9 | Import OpenSSH, export/import chiffré | ✅ |
 | 10 | Déverrouillage par le système | ✅ |
 | 11 | Clés FIDO2 | ✅ |
-| 12 | RDP natif (IronRDP) | ⬜ |
+| 12 | RDP natif (IronRDP) + mises à jour intégrées | 🟨 |
 | 13 | Finitions et publication | ⬜ |
 | **Phase 2** | **Younji, le client qui protège** | |
 | 14 | Observer et tracer | ⬜ |
