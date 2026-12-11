@@ -122,13 +122,22 @@ export class RdpSession {
     });
   }
 
-  /** Ouvre la session vers un hôte du carnet. */
-  open(hostId: EntryId, width: number, height: number, keyboardLayout: number): Promise<void> {
+  /**
+   * Ouvre la session vers un hôte du carnet. `password` : saisi dans l'onglet quand le coffre
+   * n'en a aucun ; transmis une seule fois au cœur, jamais conservé ici.
+   */
+  open(
+    hostId: EntryId,
+    width: number,
+    height: number,
+    keyboardLayout: number,
+    password?: string,
+  ): Promise<void> {
     if (this.opening) return this.opening;
     const size = desktopSize(width, height);
     this.update({ status: 'connecting', errorCode: null });
     this.opening = rdpNativeOpen(
-      { hostId, ...size, keyboardLayout },
+      { hostId, ...size, keyboardLayout, ...(password === undefined ? {} : { password }) },
       {
         onEvent: (event) => {
           this.onEvent(event);

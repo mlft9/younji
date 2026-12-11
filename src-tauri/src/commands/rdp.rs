@@ -109,6 +109,20 @@ fn rdp_target(
     Ok((target, password))
 }
 
+/// Mot de passe de la session intégrée : celui du coffre, ou à défaut celui saisi dans l'onglet
+/// pour cette seule connexion (jamais enregistré). Les deux à la fois sont refusés : le coffre
+/// fait foi, un mot de passe en plus serait ignoré en silence.
+fn native_password(
+    stored: Option<SecretString>,
+    entered: Option<SecretString>,
+) -> Result<Option<SecretString>, AppError> {
+    match (stored, entered) {
+        (Some(_), Some(_)) => Err(RdpError::InvalidInput.into()),
+        (stored, None) => Ok(stored),
+        (None, entered) => Ok(entered),
+    }
+}
+
 /// Ouvre un hôte RDP du carnet dans le client du système.
 #[tauri::command]
 pub async fn rdp_launch(
@@ -301,6 +315,9 @@ fn engine_path() -> Result<PathBuf, AppError> {
 /// Ouvre un hôte RDP du carnet dans un onglet (moteur intégré). La session est utilisable
 /// après l'événement `connected` ; les images arrivent par `on_frame` (octets bruts : en-tête
 /// `x, y, largeur, hauteur` en u16 LE, puis pixels RGBA).
+///
+/// `password` n'est accepté que si le coffre n'en a aucun pour l'hôte : saisi dans l'onglet,
+/// il sert à cette seule ouverture (NLA) puis est effacé, sans jamais être enregistré.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)] // Une commande IPC reçoit ses paramètres un par un.
 pub async fn rdp_native_open(
@@ -308,6 +325,7 @@ pub async fn rdp_native_open(
     width: u16,
     height: u16,
     keyboard_layout: u32,
+    password: Option<SecretString>,
     on_event: Channel<RdpEventDto>,
     on_frame: Channel<InvokeResponseBody>,
     app: AppHandle,
@@ -315,7 +333,8 @@ pub async fn rdp_native_open(
     settings: State<'_, SettingsStore>,
     sessions: State<'_, RdpSessions>,
 ) -> Result<RdpSessionId, AppError> {
-    let (target, password) = vault.read(|vault| rdp_target(vault.data(), host_id))?;
+    let (target, stored) = vault.read(|vault| rdp_target(vault.data(), host_id))?;
+    let password = native_password(stored, password)?;
     vault.touch();
     let engine = engine_path()?;
     let endpoint = core_vault::rdp_endpoint(target.address(), target.port());
@@ -639,5 +658,19 @@ mod tests {
         let (target, password) = rdp_target(&data, id).unwrap();
         assert_eq!(target.username(), "admin");
         assert_eq!(password.unwrap().expose_secret(), "pw-direct");
+    }
+
+    #[test]
+    fn entered_password_only_without_a_stored_one() {
+        let pw = |s: &str| Some(SecretString::from(s));
+        let only_stored = native_password(pw("coffre"), None).unwrap();
+        assert_eq!(only_stored.unwrap().expose_secret(), "coffre");
+        let only_entered = native_password(None, pw("saisi")).unwrap();
+        assert_eq!(only_entered.unwrap().expose_secret(), "saisi");
+        assert!(native_password(None, None).unwrap().is_none());
+        assert_eq!(
+            native_password(pw("coffre"), pw("saisi")).unwrap_err(),
+            AppError::from(RdpError::InvalidInput)
+        );
     }
 }

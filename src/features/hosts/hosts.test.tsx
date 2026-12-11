@@ -303,7 +303,7 @@ describe('carnet d’hôtes', () => {
     const dialog = screen.getByRole('dialog');
     await user.selectOptions(within(dialog).getByLabelText('Protocole'), 'rdp');
     expect(within(dialog).getByLabelText('Port')).toHaveValue('3389');
-    expect(within(dialog).getByText(/prévu à l'étape 12/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/s'ouvre dans un onglet de Younji/)).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText('Adresse'), 'win11.lab');
     await user.selectOptions(within(dialog).getByLabelText('Identifiants'), 'identity');
     await user.selectOptions(within(dialog).getByLabelText('Identité'), 'i-1');

@@ -14,7 +14,11 @@ import { useUi } from '@/stores/ui';
 import { resolveLayout } from './keyboard';
 import { RdpCertificateChangedAlert } from './RdpCertificateChangedAlert';
 import { RdpCertificateDialog } from './RdpCertificateDialog';
+import { RdpPasswordForm } from './RdpPasswordForm';
 import { disposeRdpSession, rdpSession } from './RdpSession';
+
+/** Erreur du cœur quand le coffre n'a aucun mot de passe pour l'hôte (NLA l'exige). */
+const PASSWORD_REQUIRED = 'rdp.password_required';
 
 /** Délai avant de demander une nouvelle taille de bureau (redimensionnement en cours). */
 const RESIZE_DEBOUNCE_MS = 500;
@@ -71,14 +75,27 @@ export function RdpTabPanel({ tab, active }: { tab: SessionTab; active: boolean 
 
   if (!rdp) return null;
 
-  const reconnect = () => {
+  const reconnect = (password?: string) => {
     disposeRdpSession(tab.id);
     useSessions.getState().update(tab.id, {
       status: 'connecting',
       errorCode: null,
       rdp: { ...rdp, pendingCertificate: null, certificateChange: null, desktop: null },
     });
+    if (password === undefined) return;
+    // Ouverture lancée ici, avec le mot de passe saisi : l'effet d'ouverture voit une session
+    // déjà démarrée et ne relance rien. Le mot de passe n'entre jamais dans le store.
+    const element = viewport.current;
+    const rect = element?.getBoundingClientRect();
+    void rdpSession(tab.id).open(
+      rdp.hostId,
+      rect?.width ?? 0,
+      rect?.height ?? 0,
+      resolveLayout(layout, systemLanguages()),
+      password,
+    );
   };
+  const needsPassword = tab.status === 'disconnected' && tab.errorCode === PASSWORD_REQUIRED;
 
   return (
     <section
@@ -128,7 +145,20 @@ export function RdpTabPanel({ tab, active }: { tab: SessionTab; active: boolean 
             </span>
           </div>
         )}
-        {tab.status === 'disconnected' && (
+        {needsPassword && (
+          <div className="absolute inset-0 flex items-center justify-center bg-background p-6">
+            <RdpPasswordForm
+              username={tab.target?.username ?? ''}
+              onSubmit={(password) => {
+                reconnect(password);
+              }}
+              onCancel={() => {
+                closeTab(tab.id);
+              }}
+            />
+          </div>
+        )}
+        {tab.status === 'disconnected' && !needsPassword && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background p-6">
             <div className="flex w-full max-w-md flex-col gap-3">
               {tab.errorCode ? (
@@ -137,7 +167,11 @@ export function RdpTabPanel({ tab, active }: { tab: SessionTab; active: boolean 
                 <p className="text-sm text-muted-foreground">{t('rdp.closed')}</p>
               )}
               <div className="flex justify-end">
-                <Button onClick={reconnect}>
+                <Button
+                  onClick={() => {
+                    reconnect();
+                  }}
+                >
                   <RotateCcw aria-hidden="true" />
                   {t('rdp.reconnect')}
                 </Button>
