@@ -1,0 +1,33 @@
+name: ✨ Demande de fonctionnalité / Feature request
+description: Proposer une amélioration / Suggest an improvement
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Vérifiez d'abord la [feuille de route](https://github.com/mlft9/younji/blob/main/docs/ROADMAP.md) et le [cahier des charges](https://github.com/mlft9/younji/blob/main/docs/CAHIER_DES_CHARGES.md) (section hors périmètre) : la fonctionnalité y est peut-être déjà prévue ou écartée.
+        Please check the roadmap and the requirements (out-of-scope section) first: the feature may already be planned or ruled out.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Besoin / Problem
+      description: Quel problème cette fonctionnalité résout-elle ? / What problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solution envisagée / Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives envisagées / Alternatives considered
+  - type: textarea
+    id: security
+    attributes:
+      label: Impact sur la sécurité / Security impact
+      description: >-
+        Touche-t-elle aux secrets, au réseau, aux clés d'hôte ou au stockage ? Younji refuse par principe toute option qui affaiblit la vérification des clés d'hôte ou qui sort un secret du cœur Rust.
+        Does it touch secrets, networking, host keys or storage? Younji will not add options that weaken host key checks or move secrets out of the Rust core.
