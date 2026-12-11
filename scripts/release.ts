@@ -283,6 +283,25 @@ export function changelogSection(changelog: string, version: string): string {
   return body;
 }
 
+/**
+ * Mention de la signature de code Windows, ajoutée aux notes de la page GitHub Releases
+ * (exigée par le programme SignPath Foundation), mais pas aux notes de `latest.json` affichées
+ * dans l'application. Tant que la demande n'est pas acceptée, le texte dit explicitement que les
+ * installeurs ne sont pas signés par SignPath : à mettre à jour quand la signature sera active.
+ */
+export const SIGNING_NOTICE = [
+  '---',
+  '',
+  "**Signature de code Windows** : une demande est en cours auprès du programme de signature open source de SignPath Foundation. Les installeurs de cette version **ne sont pas encore signés** par SignPath : vérifiez-les avec `SHA256SUMS.txt` et l'attestation de provenance (voir le README).",
+  '',
+  '*Windows code signing: an application to the SignPath Foundation open source program is pending. Once accepted, releases will state: Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). The installers of this release are not signed by SignPath yet.*',
+].join('\n');
+
+/** Notes de la page GitHub Releases : section du CHANGELOG suivie de la mention de signature. */
+export function releasePageNotes(notes: string): string {
+  return `${notes}\n\n${SIGNING_NOTICE}\n`;
+}
+
 function main(argv: string[]): void {
   const { positionals, values } = parseArgs({
     args: argv,
@@ -326,7 +345,8 @@ function main(argv: string[]): void {
         values.out ?? join(dir, 'latest.json'),
         `${JSON.stringify(manifest, null, 2)}\n`,
       );
-      if (values['notes-out'] !== undefined) writeFileSync(values['notes-out'], `${notes}\n`);
+      if (values['notes-out'] !== undefined)
+        writeFileSync(values['notes-out'], releasePageNotes(notes));
       console.log(`latest.json écrit : ${Object.keys(manifest.platforms).join(', ')}.`);
       return;
     }

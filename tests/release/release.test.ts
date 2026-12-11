@@ -12,10 +12,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   NOTES_MAX,
+  SIGNING_NOTICE,
   buildManifest,
   changelogSection,
   checkVersions,
   readUpdaterPubkey,
+  releasePageNotes,
   signedVersion,
   verifyMinisign,
   versionFromTag,
@@ -352,5 +354,16 @@ describe('clé publique embarquée', () => {
     const key = Buffer.from(text.split('\n')[1] ?? '', 'base64');
     const id = Buffer.from(key.subarray(2, 10)).reverse().toString('hex').toUpperCase();
     expect(id).toBe('12D3F3E3586D17B3');
+  });
+});
+
+describe('notes de la page Releases', () => {
+  it('ajoutent la mention SignPath sans prétendre que les installeurs sont signés', () => {
+    const page = releasePageNotes('### Ajouté\n- Une fonction.');
+    expect(page.startsWith('### Ajouté\n- Une fonction.\n\n---')).toBe(true);
+    expect(page).toContain('Free code signing provided by [SignPath.io]');
+    expect(page).toContain('certificate by [SignPath Foundation]');
+    expect(page).toContain('ne sont pas encore signés');
+    expect(SIGNING_NOTICE).toContain('not signed by SignPath yet');
   });
 });
