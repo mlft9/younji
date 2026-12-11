@@ -1,109 +1,103 @@
+<div align="center">
+
 # Younji
 
-Client **SSH / SFTP / RDP** de bureau pour **Windows et Linux**, dans l'esprit de MobaXterm et Termius, avec la sécurité comme priorité.
+**Client SSH, SFTP et RDP de bureau pour Windows et Linux, conçu avec la sécurité comme priorité.**
 
-> 🚧 **Statut** : étapes 1 à 11 validées (l'étape 6, tunnels SSH, est retirée). Disponible : connexion SSH par mot de passe, par clé ou avec 2FA (code TOTP), vérification stricte des clés d'hôte, terminal en onglets, coffre chiffré avec verrouillage manuel et automatique, carnet d'hôtes, identités, clés importées ou générées, export et déploiement de la clé publique, explorateur SFTP, écran partagé, snippets avec variables, diffusion de la saisie vers plusieurs serveurs, terminal local (PowerShell, CMD, WSL, bash, zsh), ouverture d'un hôte RDP dans le client du système sans exposer le mot de passe, import de `~/.ssh/config` et `known_hosts`, sauvegarde chiffrée du coffre, déverrouillage du coffre par Windows Hello ou le trousseau Linux (en option), clés FIDO2 via l'agent OpenSSH. Prête à tester : étape 12 (bureau à distance intégré dans un onglet avec IronRDP, certificats RDP vérifiés, mises à jour signées vérifiées à la demande). Avancement détaillé dans la [feuille de route](docs/ROADMAP.md).
+[![CI](https://github.com/mlft9/younji/actions/workflows/ci.yml/badge.svg)](https://github.com/mlft9/younji/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/mlft9/younji?include_prereleases&label=version)](https://github.com/mlft9/younji/releases)
+[![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
 
-## Fonctionnalités prévues
-- Terminal SSH multi-onglets, écran partagé, diffusion de commandes vers plusieurs serveurs
-- Coffre chiffré (Argon2id + XChaCha20-Poly1305), déverrouillage par Windows Hello ou le trousseau Linux
-- Vérification stricte des clés d'hôte (protection contre l'homme du milieu)
-- 2FA (TOTP), clés matérielles FIDO2, générateur et déploiement de clés SSH
-- Explorateur SFTP (panneau qui suit le terminal + vue double panneau)
-- Snippets de commandes
-- Terminal local (PowerShell, CMD, WSL, bash)
-- RDP (client du système, puis natif dans un onglet)
-- Import de `~/.ssh/config`, export/import chiffré
-- Interface en français et en anglais, version portable, mises à jour signées
+[Télécharger](https://github.com/mlft9/younji/releases) · [Fonctionnalités](#fonctionnalités) · [Sécurité](#sécurité) · [Contribuer](CONTRIBUTING.md)
 
-## Stack
-Tauri 2 · Rust (russh, IronRDP, RustCrypto) · React · TypeScript · Tailwind · shadcn/ui · xterm.js
+</div>
 
-## Documentation
-| Document | Contenu |
-|---|---|
-| [Cahier des charges](docs/CAHIER_DES_CHARGES.md) | Exigences, périmètre, contraintes |
-| [Feuille de route](docs/ROADMAP.md) | Étapes et critères d'acceptation |
-| [Architecture](docs/ARCHITECTURE.md) | Découpage, IPC, stockage |
-| [Sécurité](docs/SECURITE.md) | Modèle de menace, cryptographie, durcissement |
-| [Décisions](docs/DECISIONS.md) | Journal des choix d'architecture (ADR) |
-| [Environnement de test](docs/ENVIRONNEMENT_DE_TEST.md) | Lab Proxmox |
-| [Mises à jour](docs/MISES_A_JOUR.md) | Clés de signature et publication d'une mise à jour |
+<!-- Captures à ajouter (étape 13) : docs/images/terminal.png, sftp.png, rdp.png, coffre.png
+![Younji : terminal SSH en onglets](docs/images/terminal.png)
+-->
 
----
+Younji réunit dans une seule application tout ce qu'il faut pour administrer des serveurs : terminal SSH en onglets, transfert de fichiers SFTP, bureau à distance RDP et terminal local. L'esprit est celui de MobaXterm ou Termius, avec une différence de taille : **vos mots de passe et vos clés ne quittent jamais un coffre chiffré**, et chaque connexion est vérifiée contre l'homme du milieu.
 
-## Démarrer le développement avec Claude Code (Windows)
+> **Statut : pré-version.** Younji est un projet personnel en développement actif. Les fonctionnalités ci-dessous sont utilisables, mais attendez-vous à des changements avant la version 1.0. Avancement détaillé dans la [feuille de route](docs/ROADMAP.md).
 
-### 1. Installer les prérequis
-Développe **nativement sous Windows**, pas dans WSL : c'est indispensable pour produire les binaires Windows.
-- [Git pour Windows](https://git-scm.com/download/win)
-- [Node.js](https://nodejs.org/) 22 ou plus récent
-- [Rust](https://rustup.rs/) avec la toolchain par défaut `stable-x86_64-pc-windows-msvc` (la version et les composants `rustfmt` / `clippy` sont fixés par `rust-toolchain.toml`)
-- [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/), charge de travail « Développement Desktop en C++ »
-- [cargo-deny](https://github.com/EmbarkStudios/cargo-deny), pour `npm run audit` : `cargo install --locked cargo-deny`
-- WebView2 : déjà présent sur Windows 11 et sur les Windows 10 à jour
-- Liste officielle et à jour : [prérequis Tauri](https://v2.tauri.app/start/prerequisites/)
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- *(Optionnel)* [GitHub CLI](https://cli.github.com/) (`gh auth login`) pour que Claude Code puisse ouvrir des PR et lancer les compilations, toujours après ton accord
+## Fonctionnalités
 
-### 2. Créer le dépôt
-Sur GitHub, crée le dépôt **vide** `younji` (sans README, licence ni .gitignore). Ensuite, dans ce dossier :
-```powershell
-git init -b main
-git add .
-git commit -m "docs: cadrage initial du projet"
-git remote add origin https://github.com/mlft9/younji.git
-git push -u origin main
+### Connexions
+- **SSH** par mot de passe, par clé (Ed25519, ECDSA, RSA) ou avec double authentification (code TOTP)
+- **Clés matérielles FIDO2** (YubiKey…) via l'agent OpenSSH
+- **SFTP** : panneau qui suit le dossier du terminal, ou vue double panneau local / distant
+- **Bureau à distance RDP** directement dans un onglet (IronRDP), ou dans le client RDP du système
+- **Terminal local** : PowerShell, CMD, WSL, bash, zsh…
+
+### Productivité
+- Onglets, **écran partagé** et **diffusion de la saisie** vers plusieurs serveurs à la fois
+- **Carnet d'hôtes** avec groupes, étiquettes et recherche instantanée ; double-clic pour se connecter
+- **Identités** réutilisables entre plusieurs hôtes
+- **Snippets** de commandes avec variables
+- **Générateur de clés SSH**, export et déploiement de la clé publique sur un serveur
+- **Import** de `~/.ssh/config` et `known_hosts`
+- Interface en **français et en anglais**, thème clair ou sombre
+
+### Protection
+- **Coffre chiffré** pour tous les secrets, verrouillage manuel ou automatique après inactivité
+- Déverrouillage par **Windows Hello** ou le trousseau Linux (en option)
+- **Sauvegarde chiffrée** du coffre, à restaurer sur un autre poste
+- **Mises à jour signées**, vérifiées avant installation
+
+## Installation
+
+Téléchargez la dernière version sur la page [Releases](https://github.com/mlft9/younji/releases).
+
+| Système | Fichier | Remarque |
+|---|---|---|
+| Windows 10 / 11 | `Younji_<version>_x64-setup.exe` | Installeur recommandé |
+| Windows 10 / 11 | `Younji_<version>_x64_en-US.msi` | Pour un déploiement géré (GPO, Intune…) |
+| Debian, Ubuntu | `Younji_<version>_amd64.deb` | `sudo apt install ./Younji_<version>_amd64.deb` |
+| Autres Linux | `Younji_<version>_amd64.AppImage` | `chmod +x` puis lancer le fichier |
+
+> **Windows SmartScreen** : les installeurs ne portent pas encore de signature de code Microsoft (demande en cours). Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur *Informations complémentaires*, puis *Exécuter quand même*, après avoir vérifié le fichier comme ci-dessous.
+
+### Vérifier ce que vous téléchargez
+Chaque release publie les empreintes `SHA256SUMS.txt` et une **attestation de provenance** qui prouve que les fichiers ont été compilés par la CI GitHub du dépôt, à partir du code public.
+
+```bash
+# Linux : empreinte
+sha256sum --check --ignore-missing SHA256SUMS.txt
+# Windows (PowerShell) : comparez avec la ligne correspondante de SHA256SUMS.txt
+Get-FileHash .\Younji_<version>_x64-setup.exe -Algorithm SHA256
+
+# Provenance (avec GitHub CLI)
+gh attestation verify Younji_<version>_x64-setup.exe --repo mlft9/younji
 ```
 
-### 3. Personnaliser (optionnel)
-Copie `CLAUDE.local.example.md` en `CLAUDE.local.md` et complète-le : adresses des VM du lab, préférences. Ce fichier n'est pas commité.
-
-### 4. Lancer Claude Code
-```powershell
-claude
-```
-Vérifie que tout est chargé :
-- `/context` : `CLAUDE.md` et `AGENTS.md` apparaissent dans les fichiers de mémoire.
-- `/agents` : `security-reviewer`, `qa-validator` et `docs-keeper` sont listés.
-- `/` : les commandes `etape`, `retour`, `release` et `revue-securite` sont proposées.
-
-Puis démarre :
-```
-/etape 0
-```
-
-### 5. Lancer l'application
-```powershell
-npm ci --ignore-scripts
-npm run tauri dev
-```
-`--ignore-scripts` : aucun script d'installation npm n'est exécuté, comme en CI. Le premier `npm run tauri dev` compile aussi le moteur RDP `younji-rdp` (`scripts/build-rdp.mjs`, workspace Rust séparé, ADR-044) : comptez quelques minutes de plus. Pour des installeurs locaux qui l'embarquent, utilisez `npm run build:app` (et non `npm run tauri build`). Avant de livrer : `npm run check` (lint, types, tests front et Rust). Liste complète des commandes : [AGENTS.md](AGENTS.md).
-
-### 6. Le cycle de travail
-```
-/etape N  →  Claude propose un plan  →  tu valides (ou corriges)
-          →  Claude code, teste, fait relire la sécurité, documente
-          →  il te donne un plan de test avec des cases à cocher
-          →  tu testes sur ton lab
-/retour "1 ok, 2 ok, 3 ko : l'onglet ne se ferme pas…"
-          →  corrections + tests de non-régression
-/retour "tout est validé"  →  l'étape passe à ✅, fusion dans main (après ton accord)
-/etape N+1
-```
-Autres commandes : `/revue-securite [cible]` pour un audit ciblé, `/release 0.x.y` pour préparer une version.
-
-### Garde-fous déjà configurés (`.claude/settings.json`)
-- Autorisés sans confirmation : compilation, tests, lint, commandes git en lecture, commits locaux.
-- **Confirmation demandée** : `git push`, fusion, tags, ajout de dépendances, modification de `docs/SECURITE.md`, des capabilities Tauri et des workflows CI.
-- **Interdits** : lire `~/.ssh/`, les fichiers `.env`, les clés `*.key` ; `push --force` ; suppressions récursives.
-
----
+### Mises à jour
+Dans **Paramètres › Mises à jour**, Younji vérifie à la demande s'il existe une nouvelle version. Chaque mise à jour est **signée** et sa signature est vérifiée avant installation : une mise à jour modifiée ou signée par une autre clé est refusée. Aucune vérification n'a lieu en arrière-plan, et Younji n'envoie aucune télémétrie.
 
 ## Sécurité
+
+Younji manipule des accès à des serveurs : la sécurité fait partie de la conception, pas de la finition.
+
+- **Coffre chiffré** : mot de passe maître dérivé par **Argon2id** (64 Mio, 3 passes), données chiffrées en **XChaCha20-Poly1305**. Sans le mot de passe maître, le fichier est illisible ; s'il est oublié, il n'existe aucune porte dérobée pour le récupérer.
+- **Secrets cloisonnés** : un mot de passe ou une clé est saisi une seule fois puis reste dans le cœur Rust de l'application. L'interface ne les revoit jamais, ils n'apparaissent ni dans les journaux, ni dans les messages d'erreur, ni dans la liste des processus, et sont effacés de la mémoire au verrouillage.
+- **Pas d'homme du milieu** : la clé de chaque serveur SSH et le certificat de chaque serveur RDP sont mémorisés à la première connexion. S'ils changent ensuite, la connexion est **refusée**, sans option pour « ignorer ».
+- **Serveur malveillant** : noms de fichiers SFTP validés, séquences d'échappement dangereuses filtrées, questions d'authentification du serveur clairement signalées comme telles.
+- **Application durcie** : politique de sécurité du contenu stricte, permissions minimales, aucun contenu distant chargé, prototype JavaScript gelé contre une dépendance compromise.
+- **Chaîne d'approvisionnement** : dépendances auditées à chaque modification (`cargo deny`, `npm audit`), détection de secrets en CI, installeurs signés dans un environnement isolé avec approbation manuelle.
+
+**Limite assumée** : un logiciel malveillant qui s'exécute sur votre poste *pendant que le coffre est déverrouillé* peut espionner ce que vous faites. Le verrouillage automatique réduit cette fenêtre, mais aucun client ne peut l'éliminer.
+
+Modèle de menace et schéma cryptographique complets : [docs/SECURITE.md](docs/SECURITE.md).
 Pour signaler une vulnérabilité, **n'ouvrez pas d'issue publique** : suivez la [politique de sécurité](SECURITY.md).
+
+## Et ensuite ?
+La phase 2, « Younji, le client qui protège », ajoutera la traçabilité des sessions, des garde-fous contre les commandes dangereuses, l'audit de sécurité des serveurs et le suivi de leur configuration dans le temps. Le détail est dans la [feuille de route](docs/ROADMAP.md).
+
+## Contribuer
+Les retours et signalements de bugs sont les bienvenus dans les [issues](https://github.com/mlft9/younji/issues). Pour compiler Younji, lancer les tests ou comprendre l'organisation du code, voir [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Construit avec Tauri 2, Rust (russh, IronRDP, RustCrypto) et React.
 
 ## Licence
 Distribué sous licence **GPL-3.0** : voir [LICENSE](LICENSE).
 
-*Développé avec l'assistance de Claude Code. Le processus est décrit dans l'[ADR-013](docs/DECISIONS.md#adr-013--développement-assisté-par-claude-code).*
+*Développé avec l'assistance de Claude Code ; le processus est décrit dans l'[ADR-013](docs/DECISIONS.md#adr-013--développement-assisté-par-claude-code).*

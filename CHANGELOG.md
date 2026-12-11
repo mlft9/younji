@@ -10,6 +10,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 - « Nouvel hôte » : choix d'une clé du coffre et/ou d'un mot de passe directement pour l'hôte, sans créer d'identité ; import d'une clé depuis le formulaire. Les identités restent proposées pour partager des accès entre plusieurs hôtes (ADR-050).
 
 ### Modifié
+- README réécrit comme page de présentation pour les utilisateurs (fonctionnalités, installation et vérification des téléchargements, sécurité) ; les instructions de développement passent dans un nouveau `CONTRIBUTING.md`.
 - Textes d'aide RDP du formulaire d'hôte et message `rdp.password_required` mis à jour : la session s'ouvre dans un onglet de Younji, seul le client FreeRDP (Linux) exige un mot de passe enregistré.
 - Mises à jour : messages d'erreur précis à la place de « La mise à jour a échoué » : aucune version publiée (manifeste `latest.json` introuvable, par exemple quand la seule release est une pré-version), aucune mise à jour pour ce système, échec du téléchargement, échec ou annulation de l'installation. Le détail technique reste dans le journal local et n'est jamais affiché.
 
