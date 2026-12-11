@@ -5,7 +5,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+### Sécurité
+- Ouverture des liens externes : la confirmation est désormais affichée par le cœur Rust, dans une fenêtre native qui montre le site et l'adresse complète, pour tous les liens (et plus seulement OSC 8). Une dépendance npm compromise ne peut plus ouvrir une adresse (et y faire fuiter des données) sans l'accord de l'utilisateur. Le bouton par défaut refuse, un « Ouvrir » moins de 2 s après l'affichage vaut refus, une seule confirmation à la fois, pause croissante après chaque refus (ADR-051).
+
 ### Modifié
+- La fenêtre de confirmation des liens de l'interface est supprimée au profit de la confirmation native.
 - README et notes des releases GitHub : mention de la demande de signature de code Windows auprès de SignPath Foundation, en précisant que la signature n'est pas encore active (les notes de `latest.json` affichées dans l'application ne changent pas).
 
 ## [0.2.0] - 2026-12-11

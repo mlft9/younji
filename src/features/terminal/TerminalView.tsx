@@ -3,12 +3,10 @@ import '@xterm/xterm/css/xterm.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { resolveTheme, systemPrefersDark, watchSystemTheme } from '@/features/settings/theme';
-import { openExternalUrl } from '@/lib/ipc';
 import { useBroadcast } from '@/stores/broadcast';
 import { useSessions } from '@/stores/sessions';
 import { useSettings } from '@/stores/settings';
 
-import { LinkConfirmDialog } from './LinkConfirmDialog';
 import type { PasteAnalysis } from './paste';
 import { PasteConfirmDialog } from './PasteConfirmDialog';
 import { TerminalContextMenu } from './TerminalContextMenu';
@@ -29,7 +27,6 @@ export function TerminalView({ tabId, active, interactive }: TerminalViewProps) 
   const update = useSessions((s) => s.update);
   const themePreference = useSettings((s) => s.theme);
   const [pasteRequest, setPasteRequest] = useState<PasteAnalysis | null>(null);
-  const [linkRequest, setLinkRequest] = useState<string | null>(null);
   // Cibles de la diffusion si ce terminal en fait partie : le collage leur sera envoyé.
   const targets = useBroadcast((s) => s.targets);
   const tabs = useSessions((s) => s.tabs);
@@ -43,7 +40,7 @@ export function TerminalView({ tabId, active, interactive }: TerminalViewProps) 
     const container = containerRef.current;
     if (!container) return undefined;
     const session = terminalSession(tabId);
-    session.attach(container, { confirmPaste: setPasteRequest, confirmLink: setLinkRequest });
+    session.attach(container, { confirmPaste: setPasteRequest });
     return () => {
       session.detach();
     };
@@ -127,19 +124,6 @@ export function TerminalView({ tabId, active, interactive }: TerminalViewProps) 
           }}
           onCancel={() => {
             setPasteRequest(null);
-            terminalSession(tabId).focus();
-          }}
-        />
-      )}
-      {linkRequest && (
-        <LinkConfirmDialog
-          url={linkRequest}
-          onConfirm={() => {
-            void openExternalUrl(linkRequest).catch(() => undefined);
-            setLinkRequest(null);
-          }}
-          onCancel={() => {
-            setLinkRequest(null);
             terminalSession(tabId).focus();
           }}
         />

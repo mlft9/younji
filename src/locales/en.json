@@ -179,11 +179,6 @@
     "confirmBroadcast_one": "Paste in {{count}} session",
     "confirmBroadcast_other": "Paste in {{count}} sessions"
   },
-  "link": {
-    "title": "Open this link?",
-    "description": "The text shown in the terminal may differ from the real address. Check it before opening it in your browser:",
-    "open": "Open in browser"
-  },
   "shortcuts": {
     "keys": {
       "ctrl": "Ctrl",
@@ -226,7 +221,8 @@
     },
     "url": {
       "invalid": "This link is not allowed: only http and https links can be opened.",
-      "open_failed": "The browser could not be launched."
+      "open_failed": "The browser could not be launched.",
+      "busy": "A link opening request is already pending. Try again in a few seconds."
     },
     "ssh": {
       "invalid_host": "Invalid host address. Enter a host name or an IP address.",

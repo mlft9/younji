@@ -71,7 +71,6 @@ describe('chargement avec Object.prototype gelé (freezePrototype de Tauri)', ()
     expect(() => {
       session.attach(document.createElement('div'), {
         confirmPaste: vi.fn(),
-        confirmLink: vi.fn(),
       });
     }).not.toThrow();
     session.dispose();

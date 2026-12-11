@@ -87,6 +87,7 @@ pub fn run() {
             app.manage(commands::rdp::RdpSessions::default());
             app.manage(commands::update::PendingUpdate::default());
             app.manage(commands::import::ImportState::default());
+            app.manage(commands::url::LinkGate::default());
             // Fichiers .rdp et identifiants Windows temporaires restés d'une exécution
             // interrompue (arrêt brutal pendant le délai de nettoyage).
             if let Ok(dir) = commands::rdp::rdp_dir(app.handle()) {
