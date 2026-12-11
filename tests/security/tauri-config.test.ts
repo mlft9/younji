@@ -189,7 +189,9 @@ describe('capabilities', () => {
     // L'ouverture d'un lien passe par `open_external_url`, qui confirme dans une fenêtre native.
     // Un plugin opener/shell offrirait à l'interface un second chemin, sans cette confirmation.
     expect(read('src-tauri/Cargo.toml')).not.toMatch(/tauri-plugin-(opener|shell)/);
-    expect(read('package.json')).not.toMatch(/@tauri-apps\/plugin-(opener|shell|dialog)/);
+    expect(read('package.json')).not.toMatch(
+      /@tauri-apps\/plugin-(opener|shell|dialog|clipboard-manager)/,
+    );
   });
 
   it('correspondent exactement à la liste attendue (tout ajout se fait délibérément ici)', () => {

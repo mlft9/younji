@@ -9,11 +9,12 @@
 //! 2. le cœur affiche lui-même une **confirmation native** (hors WebView, qu'aucun script ne
 //!    peut cliquer ni masquer) qui montre le site et l'adresse normalisée (ASCII, hôte en
 //!    punycode) ;
-//! 3. une seule confirmation à la fois, et une pause après un refus, pour qu'un script ne
-//!    puisse pas harceler l'utilisateur jusqu'à obtenir un clic ;
-//! 4. un « Ouvrir » donné moins d'une seconde après l'affichage n'est pas pris en compte (la
-//!    confirmation réapparaît) : une touche Entrée tapée dans le terminal au moment où un
-//!    script fait surgir la fenêtre ne vaut pas accord.
+//! 3. le bouton par défaut (focus, Entrée, Espace) est « Ne pas ouvrir » : une frappe tapée
+//!    dans le terminal au moment où un script fait surgir la fenêtre refuse ;
+//! 4. un « Ouvrir » donné moins de 2 s après la demande d'affichage vaut refus (réflexe) ;
+//! 5. une seule confirmation à la fois, et une pause croissante après chaque refus consécutif
+//!    (3 s, 10 s, 30 s, puis 60 s), pour qu'un script ne puisse pas harceler l'utilisateur
+//!    jusqu'à obtenir un clic par lassitude.
 //!
 //! C'est l'adresse normalisée par l'analyseur qui est transmise au système, en argument d'un
 //! processus (jamais interprétée par un shell).
@@ -30,12 +31,16 @@ use crate::error::AppError;
 
 /// Longueur maximale d'une adresse ouverte.
 const MAX_URL_LEN: usize = 2048;
-/// Durée minimale d'affichage avant qu'un « Ouvrir » soit pris en compte.
-const MIN_READ_TIME: Duration = Duration::from_secs(1);
-/// Pause imposée après un refus : aucune nouvelle confirmation pendant ce délai.
-const DECLINE_COOLDOWN: Duration = Duration::from_secs(3);
-/// Nombre maximal d'affichages pour une même demande (accords trop rapides compris).
-const MAX_PROMPTS: u32 = 3;
+/// Délai minimal entre la demande d'affichage et un « Ouvrir » pris en compte. Mesuré avant
+/// l'affichage réel (rfd ne signale pas l'apparition de la fenêtre) : d'où une marge large.
+const MIN_READ_TIME: Duration = Duration::from_secs(2);
+/// Pauses imposées après 1, 2, 3 puis 4 refus consécutifs ou plus.
+const DECLINE_COOLDOWNS: [Duration; 4] = [
+    Duration::from_secs(3),
+    Duration::from_secs(10),
+    Duration::from_secs(30),
+    Duration::from_secs(60),
+];
 
 /// Adresse validée, prête à être montrée puis ouverte.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,8 +99,12 @@ impl DialogLanguage {
 pub struct ConfirmText {
     pub title: &'static str,
     pub message: String,
+    /// Bouton par défaut (premier bouton, focus initial) : refuse.
+    pub decline: &'static str,
+    /// Seul bouton qui vaut accord.
     pub open: &'static str,
-    pub cancel: &'static str,
+    /// Réponse rapportée pour Échap ou la fermeture de la fenêtre : refuse.
+    pub close: &'static str,
 }
 
 /// Construit le texte de la confirmation. Seules l'adresse et l'hôte validés y figurent.
@@ -109,8 +118,9 @@ pub fn confirm_text(language: DialogLanguage, url: &ExternalUrl) -> ConfirmText 
                  continuer.\n\nSite : {}\n\nAdresse complète :\n{}",
                 url.host, url.normalized
             ),
+            decline: "Ne pas ouvrir",
             open: "Ouvrir dans le navigateur",
-            cancel: "Annuler",
+            close: "Fermer",
         },
         DialogLanguage::En => ConfirmText {
             title: "Open an external link?",
@@ -120,28 +130,44 @@ pub fn confirm_text(language: DialogLanguage, url: &ExternalUrl) -> ConfirmText 
                  continue.\n\nSite: {}\n\nFull address:\n{}",
                 url.host, url.normalized
             ),
+            decline: "Don't open",
             open: "Open in browser",
-            cancel: "Cancel",
+            close: "Close",
         },
     }
 }
 
-/// Suite donnée à une réponse de la confirmation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Verdict {
-    Open,
-    Decline,
-    /// « Ouvrir » trop rapide : réflexe ou touche Entrée, la confirmation est réaffichée.
-    AskAgain,
+/// Boutons de la confirmation. `YesNoCancelCustom` plutôt que `OkCancelCustom` : le premier
+/// bouton est le bouton par défaut sous Windows (TaskDialog, sans réglage possible), il doit
+/// donc refuser ; et Échap y est rapporté comme le troisième (`Cancel`), qui refuse aussi. Avec
+/// deux boutons inversés, Échap aurait été rapporté comme « Ouvrir ».
+pub fn confirm_buttons(text: &ConfirmText) -> MessageDialogButtons {
+    MessageDialogButtons::YesNoCancelCustom(
+        text.decline.to_owned(),
+        text.open.to_owned(),
+        text.close.to_owned(),
+    )
 }
 
-/// Décide de la suite. Seul un « Ouvrir » explicite, donné après le délai de lecture, ouvre.
-pub fn verdict(open_pressed: bool, shown_for: Duration) -> Verdict {
-    match (open_pressed, shown_for >= MIN_READ_TIME) {
-        (true, true) => Verdict::Open,
-        (true, false) => Verdict::AskAgain,
-        (false, _) => Verdict::Decline,
-    }
+/// Vrai seulement si la réponse est le bouton « Ouvrir ». Tout autre résultat refuse.
+pub fn is_open_answer(text: &ConfirmText, result: &MessageDialogResult) -> bool {
+    matches!(result, MessageDialogResult::Custom(label) if label == text.open)
+}
+
+/// Décide de la suite. Seul un « Ouvrir » explicite, donné après le délai de lecture, ouvre ;
+/// un « Ouvrir » trop rapide (réflexe, frappe en cours) vaut refus.
+pub fn verdict(open_pressed: bool, shown_for: Duration) -> bool {
+    open_pressed && shown_for >= MIN_READ_TIME
+}
+
+/// Pause imposée après `declines` refus consécutifs (au moins un).
+fn cooldown_after(declines: u32) -> Duration {
+    let index = usize::try_from(declines.saturating_sub(1)).unwrap_or(usize::MAX);
+    DECLINE_COOLDOWNS
+        .get(index)
+        .or(DECLINE_COOLDOWNS.last())
+        .copied()
+        .unwrap_or(Duration::from_secs(60))
 }
 
 /// Garde des confirmations : une seule à la fois, pause après un refus.
@@ -154,6 +180,8 @@ pub struct LinkGate {
 struct GateState {
     pending: bool,
     blocked_until: Option<Instant>,
+    /// Refus consécutifs, remis à zéro par un accord.
+    declines: u32,
 }
 
 /// Confirmation en cours. La libère à la destruction (y compris si la commande est abandonnée).
@@ -193,7 +221,10 @@ impl Drop for GateTicket<'_> {
         if let Ok(mut state) = self.gate.inner.lock() {
             state.pending = false;
             if self.declined {
-                state.blocked_until = Some(Instant::now() + DECLINE_COOLDOWN);
+                state.declines = state.declines.saturating_add(1);
+                state.blocked_until = Some(Instant::now() + cooldown_after(state.declines));
+            } else {
+                state.declines = 0;
             }
         }
     }
@@ -211,16 +242,12 @@ async fn ask(
         .title(text.title)
         .parent(window)
         .kind(MessageDialogKind::Warning)
-        .buttons(MessageDialogButtons::OkCancelCustom(
-            text.open.to_owned(),
-            text.cancel.to_owned(),
-        ))
+        .buttons(confirm_buttons(text))
         .show_with_result(move |result| {
             let _ = sender.send(result);
         });
     let result = receiver.await.map_err(|_| AppError::DIALOG_FAILED)?;
-    // Seul le bouton « Ouvrir » vaut accord : Échap, fermeture ou tout autre résultat refusent.
-    Ok(matches!(result, MessageDialogResult::Custom(label) if label == text.open))
+    Ok(is_open_answer(text, &result))
 }
 
 /// Ouvre un lien `http(s)` dans le navigateur par défaut, après confirmation native.
@@ -238,22 +265,12 @@ pub async fn open_external_url(
     let text = confirm_text(DialogLanguage::from_hint(&language), &url);
     let mut ticket = gate.begin(Instant::now())?;
 
-    let mut opened = false;
-    for _ in 0..MAX_PROMPTS {
-        let shown_at = Instant::now();
-        let open_pressed = ask(&app, &window, &text).await?;
-        match verdict(open_pressed, shown_at.elapsed()) {
-            Verdict::Open => {
-                opened = true;
-                break;
-            }
-            Verdict::Decline => break,
-            Verdict::AskAgain => {
-                tracing::info!("ouverture de lien confirmée trop vite : confirmation réaffichée");
-            }
+    let shown_at = Instant::now();
+    let open_pressed = ask(&app, &window, &text).await?;
+    if !verdict(open_pressed, shown_at.elapsed()) {
+        if open_pressed {
+            tracing::info!("ouverture de lien confirmée trop vite : refusée");
         }
-    }
-    if !opened {
         return Ok(false);
     }
     ticket.accepted();
@@ -335,9 +352,42 @@ mod tests {
             let text = confirm_text(language, &url);
             assert!(text.message.contains("evil.example"));
             assert!(text.message.contains("https://evil.example/?d=carnet"));
-            assert_ne!(text.open, text.cancel);
+            assert_ne!(text.open, text.decline);
+            assert_ne!(text.open, text.close);
+            assert_ne!(text.decline, text.close);
         }
-        assert_eq!(confirm_text(DialogLanguage::En, &url).cancel, "Cancel");
+    }
+
+    #[test]
+    fn default_button_and_escape_never_open() {
+        let url = validate_external_url("https://example.com/").unwrap();
+        for language in [DialogLanguage::Fr, DialogLanguage::En] {
+            let text = confirm_text(language, &url);
+            // Le premier bouton (défaut sous Windows : Entrée, Espace) refuse ; « Ouvrir » n'est
+            // jamais en première ni en troisième position (Échap y est rapporté).
+            match confirm_buttons(&text) {
+                MessageDialogButtons::YesNoCancelCustom(first, second, third) => {
+                    assert_eq!(first, text.decline);
+                    assert_eq!(second, text.open);
+                    assert_eq!(third, text.close);
+                }
+                other => panic!("boutons inattendus : {other:?}"),
+            }
+            assert!(is_open_answer(
+                &text,
+                &MessageDialogResult::Custom(text.open.into())
+            ));
+            for refused in [
+                MessageDialogResult::Custom(text.decline.into()),
+                MessageDialogResult::Custom(text.close.into()),
+                MessageDialogResult::Ok,
+                MessageDialogResult::Yes,
+                MessageDialogResult::No,
+                MessageDialogResult::Cancel,
+            ] {
+                assert!(!is_open_answer(&text, &refused), "{refused:?}");
+            }
+        }
     }
 
     #[test]
@@ -354,12 +404,12 @@ mod tests {
 
     #[test]
     fn only_a_deliberate_open_is_accepted() {
-        assert_eq!(verdict(true, MIN_READ_TIME), Verdict::Open);
-        assert_eq!(verdict(true, Duration::from_secs(10)), Verdict::Open);
-        // Entrée tapée au moment où la fenêtre surgit : redemandé, jamais ouvert.
-        assert_eq!(verdict(true, Duration::from_millis(80)), Verdict::AskAgain);
-        assert_eq!(verdict(false, Duration::from_secs(10)), Verdict::Decline);
-        assert_eq!(verdict(false, Duration::ZERO), Verdict::Decline);
+        assert!(verdict(true, MIN_READ_TIME));
+        assert!(verdict(true, Duration::from_secs(10)));
+        // Clic réflexe juste après l'apparition : refusé.
+        assert!(!verdict(true, Duration::from_millis(1500)));
+        assert!(!verdict(false, Duration::from_secs(10)));
+        assert!(!verdict(false, Duration::ZERO));
     }
 
     #[test]
@@ -380,7 +430,28 @@ mod tests {
         drop(gate.begin(Instant::now()).unwrap());
         // Refus (ticket libéré sans accord) : nouvelles demandes refusées pendant la pause.
         assert_eq!(gate.begin(Instant::now()).unwrap_err(), AppError::URL_BUSY);
-        let later = Instant::now() + DECLINE_COOLDOWN + Duration::from_millis(1);
+        let later = Instant::now() + DECLINE_COOLDOWNS[0] + Duration::from_millis(1);
         assert!(gate.begin(later).is_ok());
+    }
+
+    #[test]
+    fn pause_grows_with_consecutive_declines_and_resets_on_accept() {
+        assert_eq!(cooldown_after(1), Duration::from_secs(3));
+        assert_eq!(cooldown_after(2), Duration::from_secs(10));
+        assert_eq!(cooldown_after(3), Duration::from_secs(30));
+        assert_eq!(cooldown_after(4), Duration::from_secs(60));
+        assert_eq!(cooldown_after(u32::MAX), Duration::from_secs(60));
+
+        let gate = LinkGate::default();
+        let far = || Instant::now() + Duration::from_secs(3600);
+        drop(gate.begin(Instant::now()).unwrap());
+        drop(gate.begin(far()).unwrap());
+        // Deux refus : la pause dépasse 3 s.
+        let soon = Instant::now() + Duration::from_secs(4);
+        assert_eq!(gate.begin(soon).unwrap_err(), AppError::URL_BUSY);
+        let mut accepted = gate.begin(far()).unwrap();
+        accepted.accepted();
+        drop(accepted);
+        assert_eq!(gate.inner.lock().unwrap().declines, 0);
     }
 }

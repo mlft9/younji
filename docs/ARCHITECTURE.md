@@ -211,7 +211,7 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 │   │   │                         verrouillage et au rechargement), backup_export, backup_import ;
 │   │   │                         lecture bornée de fichiers ordinaires, écriture atomique 0600
 │   │   ├── commands/url.rs       open_external_url : revalidation http(s), confirmation native par le cœur
-│   │   │                         (LinkGate : une à la fois, délai de lecture, pause après refus),
+│   │   │                         (LinkGate : une à la fois, défaut « Ne pas ouvrir », délai, pauses),
 │   │   │                         ouverture via la crate open (ADR-051)
 │   │   ├── error.rs              AppError { code } sérialisable, conversion depuis SshError, TermError, RdpError,
 │   │   │                         VaultError et SysUnlockError ; codes update.*
