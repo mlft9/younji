@@ -12,9 +12,9 @@
 
 </div>
 
-<!-- Captures à ajouter (étape 13) : docs/images/terminal.png, sftp.png, rdp.png, coffre.png
-![Younji : terminal SSH en onglets](docs/images/terminal.png)
--->
+![Younji : terminal SSH en écran partagé, deux sessions sur le même serveur](docs/images/terminal.png)
+
+<!-- Capture RDP à ajouter depuis le lab Windows : docs/images/rdp.png -->
 
 Younji réunit dans une seule application tout ce qu'il faut pour administrer des serveurs : terminal SSH en onglets, transfert de fichiers SFTP, bureau à distance RDP et terminal local. L'esprit est celui de MobaXterm ou Termius, avec une différence de taille : **vos mots de passe et vos clés ne quittent jamais un coffre chiffré**, et chaque connexion est vérifiée contre l'homme du milieu.
 
@@ -43,6 +43,14 @@ Younji réunit dans une seule application tout ce qu'il faut pour administrer de
 - Déverrouillage par **Windows Hello** ou le trousseau Linux (en option)
 - **Sauvegarde chiffrée** du coffre, à restaurer sur un autre poste
 - **Mises à jour signées**, vérifiées avant installation
+
+## Aperçu
+
+| Carnet d'hôtes | Transfert SFTP en double panneau |
+|---|---|
+| ![Carnet d'hôtes importé depuis ~/.ssh/config](docs/images/hotes.png) | ![Explorateur SFTP : dossier local à gauche, serveur à droite](docs/images/sftp.png) |
+| **Clés et clés d'hôte du coffre** | **Première connexion à un serveur** |
+| ![Clés SSH générées dans le coffre et clés d'hôte connues](docs/images/cles.png) | ![Empreinte de la clé d'hôte à vérifier avant d'accepter](docs/images/tofu.png) |
 
 ## Installation
 
