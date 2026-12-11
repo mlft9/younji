@@ -819,3 +819,16 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 - Le risque résiduel est l'ingénierie sociale : un utilisateur qui accepte sans lire. La fenêtre met le site en avant pour le limiter.
 - La logique (validation, délai, garde) reste dans `src-tauri/src/commands/url.rs`, à côté de la commande existante : elle dépend du plugin de dialogue et n'a pas d'usage hors de l'application.
 
+## ADR-052 — SBOM CycloneDX jointes aux releases
+**Statut** : Acceptée (12/12/2026) — validée par le porteur (« preuves de confiance », suite de l'audit de fiabilité).
+**Contexte** : la release prouve déjà **qui** a compilé les installeurs (attestation de provenance) et **qu'ils n'ont pas été modifiés** (signatures, `SHA256SUMS.txt`), mais pas **ce qu'ils contiennent**. Sans liste des dépendances, un utilisateur ou un auditeur ne peut pas savoir si une version publiée embarque une crate ou un paquet npm visé par un nouvel avis de sécurité.
+**Décision** :
+- Format **CycloneDX 1.5** en JSON, lisible par les scanners courants (Grype, Trivy, Dependency-Track) ; c'est aussi le format natif de `npm sbom`.
+- Cinq fichiers par release : Rust de l'application et Rust du moteur RDP (workspace séparé, ADR-044), chacun pour Windows x64 et Linux x64 (les dépendances diffèrent selon le système) ; npm limité aux dépendances embarquées dans l'interface (`--omit dev`).
+- Génération dans un **job dédié** de `release.yml`, en lecture seule, sans secret ni cache : `cargo-cyclonedx` (Apache-2.0, outil de build non embarqué) est installé à version figée avec `--locked` ; `npm sbom --package-lock-only` lit le lockfile sans installer ni exécuter de script. Le job `publish` ajoute les fichiers **après** `latest.json` et **avant** `SHA256SUMS.txt` et l'attestation, qui les couvrent donc.
+**Alternatives écartées** :
+- SPDX : aussi valable, mais `npm sbom` et `cargo-cyclonedx` produisent nativement du CycloneDX ; un seul format évite une conversion.
+- Une seule SBOM `--target all` : elle listerait des crates macOS ou Android jamais embarquées, donc de faux positifs aux scanners.
+- Générer dans le job `publish` : l'outil téléchargé tournerait avec le droit d'écrire la release et le jeton OIDC de l'attestation.
+- `actions/attest-sbom` : utile plus tard pour lier une SBOM à chaque installeur ; l'attestation de provenance couvre déjà les fichiers SBOM eux-mêmes.
+**Conséquences** : environ 2 minutes de plus par release (installation de l'outil), en parallèle de la compilation. Les SBOM contiennent les chemins du runner GitHub (références `path+file://`), sans information sensible.

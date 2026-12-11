@@ -4,6 +4,7 @@
 # Chaîne : vérification de la version → compilation SANS secret → signature dans un job isolé
 # (environnement « release », approbation du porteur) → vérification des signatures, latest.json,
 # attestation de provenance et release GitHub en BROUILLON, publiée à la main par le porteur.
+# En parallèle, un job sans secret génère les SBOM CycloneDX jointes à la release.
 #
 # La clé privée de signature n'est exposée qu'à une seule étape, qui n'exécute que la CLI Tauri :
 # ni compilation, ni scripts de dépendances, ni outils de packaging téléchargés (linuxdeploy,
@@ -154,9 +155,73 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # Nomenclature logicielle (SBOM) au format CycloneDX : la liste exacte des dépendances Rust et npm
+  # embarquées, jointe à la release pour que chacun puisse vérifier les versions et suivre les avis
+  # de sécurité. Job séparé, en lecture seule et sans secret : l'outil installé ici ne voit jamais
+  # la clé de signature ni le jeton d'écriture de la release.
+  sbom:
+    name: Nomenclature logicielle (SBOM CycloneDX)
+    needs: verify
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    env:
+      # Version figée ; `cargo install --locked` reprend le Cargo.lock publié avec l'outil.
+      CARGO_CYCLONEDX_VERSION: 0.5.10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      # Pas de cache, comme pour la compilation des installeurs.
+      - name: Installer cargo-cyclonedx
+        run: cargo install cargo-cyclonedx --locked --version "$CARGO_CYCLONEDX_VERSION"
+      # Une SBOM par système publié (les dépendances diffèrent entre Windows et Linux), pour
+      # l'application et pour le moteur RDP intégré (workspace séparé, ADR-044). Côté npm, seules
+      # les dépendances embarquées dans l'interface (sans les outils de développement), lues dans
+      # package-lock.json sans rien installer ni exécuter.
+      - name: Générer les SBOM
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          mkdir sbom-out
+          for target in x86_64-pc-windows-msvc:windows-x64 x86_64-unknown-linux-gnu:linux-x64; do
+            triple="${target%%:*}"
+            label="${target##*:}"
+            cargo cyclonedx --manifest-path src-tauri/Cargo.toml --format json --spec-version 1.5 \
+              --target "$triple" --override-filename sbom-app
+            cp src-tauri/sbom-app.json "sbom-out/Younji_${version}_rust_${label}.cdx.json"
+            cargo cyclonedx --manifest-path crates/rdp-engine/Cargo.toml --format json \
+              --spec-version 1.5 --target "$triple" --override-filename sbom-rdp
+            cp crates/rdp-engine/sbom-rdp.json "sbom-out/Younji_${version}_rust-rdp_${label}.cdx.json"
+          done
+          npm sbom --sbom-format cyclonedx --omit dev --package-lock-only \
+            > "sbom-out/Younji_${version}_npm.cdx.json"
+          # Contrôle minimal : JSON valide, format CycloneDX, au moins un composant.
+          for file in sbom-out/*.json; do
+            node -e '
+              const bom = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+              if (bom.bomFormat !== "CycloneDX" || !(bom.components?.length > 0)) {
+                console.error(`SBOM invalide : ${process.argv[1]}`);
+                process.exit(1);
+              }' "$file"
+          done
+          ls -l sbom-out
+      - name: Transmettre les SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom-out/*
+          if-no-files-found: error
+          retention-days: 1
+
   publish:
     name: Release en brouillon
-    needs: [verify, sign]
+    needs: [verify, sign, sbom]
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     # Pas d'environnement « release » : ce job n'a jamais accès à la clé de signature.
@@ -187,6 +252,12 @@ jobs:
         run: >
           node scripts/release.ts manifest --tag "$GITHUB_REF_NAME" --dir release-assets
           --repo "$GITHUB_REPOSITORY" --notes-out release-notes.md
+      # Après latest.json (qui ne concerne que les installeurs), avant les empreintes et
+      # l'attestation de provenance, qui couvrent donc aussi les SBOM.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: release-assets
       - name: Empreintes SHA-256
         working-directory: release-assets
         run: sha256sum -- * > SHA256SUMS.txt
