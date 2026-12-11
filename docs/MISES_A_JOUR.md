@@ -21,8 +21,8 @@ npx tauri signer generate -w ~/.tauri/younji.key
 
 ## 2. Déclarer la clé publique — fait
 
-La clé publique (minisign, ID `F3C4AA0D8A83B02C`) est renseignée dans `plugins.updater.pubkey` de
-`src-tauri/tauri.conf.json` (ADR-047). La clé publique n'est pas un secret. En cas de rotation de la
+La clé publique (minisign, ID `12D3F3E3586D17B3`, fichier `~/.tauri/younji-prod.key.pub`) est renseignée
+dans `plugins.updater.pubkey` de `src-tauri/tauri.conf.json` (ADR-047, corrigée par ADR-049). La clé publique n'est pas un secret. En cas de rotation de la
 paire, remplace cette valeur par le contenu de la nouvelle `younji.key.pub`.
 
 ## 3. Ranger la clé privée dans les secrets GitHub — fait

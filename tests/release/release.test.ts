@@ -6,6 +6,7 @@
 // signature) sont recopiés.
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
@@ -14,6 +15,7 @@ import {
   buildManifest,
   changelogSection,
   checkVersions,
+  readUpdaterPubkey,
   signedVersion,
   verifyMinisign,
   versionFromTag,
@@ -338,5 +340,17 @@ describe('changelogSection', () => {
 
   it('exige que la section existe', () => {
     expect(() => changelogSection(changelog, '0.3.0')).toThrow(/absente de CHANGELOG/);
+  });
+});
+
+describe('clé publique embarquée', () => {
+  // Épinglage de la paire de production (ADR-049) : changer de clé est une décision du porteur,
+  // tracée par un ADR, et doit aller de pair avec le secret de l'environnement « release ».
+  it('est celle de la paire de production 12D3F3E3586D17B3', () => {
+    const root = fileURLToPath(new URL('../../', import.meta.url));
+    const text = Buffer.from(readUpdaterPubkey(root), 'base64').toString('utf8');
+    const key = Buffer.from(text.split('\n')[1] ?? '', 'base64');
+    const id = Buffer.from(key.subarray(2, 10)).reverse().toString('hex').toUpperCase();
+    expect(id).toBe('12D3F3E3586D17B3');
   });
 });

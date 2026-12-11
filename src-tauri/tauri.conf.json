@@ -67,7 +67,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEYzQzRBQTBEOEE4M0IwMkMKUldRc3NJT0tEYXJFOCtHczFDTVVtZWFkY0JzZjgvYVkvMFV6QXUweDcyVmJxSTFLaVRpRURTWGUK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEyRDNGM0UzNTg2RDE3QjMKUldTekYyMVk0L1BURXJxRVZmTWFGMGxRKzdhcDJKcG4wRlZ4NUswR25uOHFqZ2lDZ0xSOEVsZmIK",
       "endpoints": ["https://github.com/mlft9/younji/releases/latest/download/latest.json"],
       "requireSignedVersion": true,
       "windows": {
