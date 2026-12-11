@@ -37,6 +37,10 @@ pub struct HostDto {
     tags: Vec<String>,
     notes: String,
     protocol: HostProtocol,
+    /// Clé du coffre propre à l'hôte (sa partie publique est dans `keys`).
+    key_id: Option<EntryId>,
+    /// Présence d'un mot de passe propre à l'hôte ; sa valeur ne quitte jamais le cœur.
+    has_password: bool,
 }
 
 impl From<&Host> for HostDto {
@@ -52,6 +56,8 @@ impl From<&Host> for HostDto {
             tags: host.tags.clone(),
             notes: host.notes.clone(),
             protocol: host.protocol.clone(),
+            key_id: host.key_id,
+            has_password: host.password.is_some(),
         }
     }
 }
@@ -192,7 +198,7 @@ impl From<KnownHostDto> for KnownHostEntry {
 
 // ------------------------------------------------------------------ requêtes
 
-/// Création ou modification d'un hôte.
+/// Création ou modification d'un hôte. Pas de `Debug` : peut contenir un mot de passe.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct HostRequest {
@@ -208,6 +214,26 @@ pub struct HostRequest {
     /// Protocole (SSH par défaut si absent).
     #[serde(default)]
     protocol: HostProtocol,
+    /// Clé du coffre propre à l'hôte (exclusive avec `identity_id`).
+    #[serde(default)]
+    key_id: Option<EntryId>,
+    /// Mot de passe propre à l'hôte (absent : garder l'actuel).
+    #[serde(default = "keep_password")]
+    password: PasswordRequest,
+}
+
+fn keep_password() -> PasswordRequest {
+    PasswordRequest::Keep {}
+}
+
+impl From<PasswordRequest> for PasswordChange {
+    fn from(request: PasswordRequest) -> Self {
+        match request {
+            PasswordRequest::Keep {} => Self::Keep,
+            PasswordRequest::Clear {} => Self::Clear,
+            PasswordRequest::Set { value } => Self::Set(value),
+        }
+    }
 }
 
 /// Modification du mot de passe d'une identité. Pas de `Debug` : contient un secret.
@@ -322,6 +348,8 @@ pub async fn host_save(
         tags: request.tags,
         notes: request.notes,
         protocol: request.protocol,
+        key_id: request.key_id,
+        password: request.password.into(),
     };
     state
         .update_blocking(move |data| data.upsert_host(input))
@@ -361,11 +389,7 @@ pub async fn identity_save(
     request: IdentityRequest,
     state: State<'_, VaultState>,
 ) -> Result<EntryId, AppError> {
-    let password = match request.password {
-        PasswordRequest::Keep {} => PasswordChange::Keep,
-        PasswordRequest::Clear {} => PasswordChange::Clear,
-        PasswordRequest::Set { value } => PasswordChange::Set(value),
-    };
+    let password = request.password.into();
     let input = IdentityInput {
         id: request.id,
         name: request.name,
@@ -625,8 +649,25 @@ mod tests {
             agent_key: None,
         })
         .unwrap();
+        data.upsert_host(HostInput {
+            id: None,
+            name: "web".into(),
+            address: "srv".into(),
+            port: 22,
+            username: "u".into(),
+            identity_id: None,
+            group_id: None,
+            tags: vec![],
+            notes: String::new(),
+            protocol: HostProtocol::default(),
+            key_id: Some(key),
+            password: PasswordChange::Set(SecretString::from("motdepasse-hote")),
+        })
+        .unwrap();
         let json = serde_json::to_string(&SnapshotDto::from(&data)).unwrap();
         assert!(!json.contains("hunter2"));
+        assert!(!json.contains("motdepasse-hote"));
+        assert!(json.contains(&format!("\"keyId\":\"{key}\",\"hasPassword\":true")));
         assert!(!json.contains("PRIVATE"));
         assert!(json.contains("\"hasPassword\":true"));
         assert!(json.contains("\"publicKey\":\"ssh-ed25519 AAAA\""));
@@ -663,6 +704,21 @@ mod tests {
             "password": { "action": "keep" }
         });
         let parsed = serde_json::from_value::<IdentityRequest>(keep).unwrap();
+        assert!(matches!(parsed.password, PasswordRequest::Keep {}));
+
+        // Hôte : mot de passe absent = garder ; présent = structure stricte.
+        let host = serde_json::json!({
+            "id": null, "name": "web", "address": "srv", "port": 22, "username": "u",
+            "identityId": null, "groupId": null, "tags": [], "notes": "", "keyId": null,
+            "password": { "action": "set", "value": "pw" }
+        });
+        let parsed = serde_json::from_value::<HostRequest>(host).unwrap();
+        assert!(matches!(parsed.password, PasswordRequest::Set { .. }));
+        let parsed = serde_json::from_value::<HostRequest>(serde_json::json!({
+            "id": null, "name": "web", "address": "srv", "port": 22, "username": "u",
+            "identityId": null, "groupId": null, "tags": [], "notes": ""
+        }))
+        .unwrap();
         assert!(matches!(parsed.password, PasswordRequest::Keep {}));
     }
 

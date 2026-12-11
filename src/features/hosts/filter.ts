@@ -13,6 +13,14 @@ export function effectiveUsername(hostUsername: string, identityUsername?: strin
   return hostUsername !== '' ? hostUsername : (identityUsername ?? '');
 }
 
+/**
+ * Vrai si l'hôte a des identifiants enregistrés dans le coffre (identité, ou clé / mot de
+ * passe propres) : le cœur se connecte alors sans rien redemander.
+ */
+export function hasStoredCredentials(host: HostEntry): boolean {
+  return host.identityId !== null || host.keyId !== null || host.hasPassword;
+}
+
 /** Filtre de groupe : tous les hôtes, ceux sans groupe, ou un groupe donné. */
 export type GroupFilter = { kind: 'all' } | { kind: 'ungrouped' } | { kind: 'group'; id: EntryId };
 

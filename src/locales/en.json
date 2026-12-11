@@ -332,10 +332,11 @@
       "invalid_agent_key": "Invalid security key: a FIDO2 key (sk-ssh-ed25519 or sk-ecdsa) is expected.",
       "identity_key_conflict": "An identity uses either a vault key or a FIDO2 security key, not both.",
       "invalid_rdp_certificate": "Invalid stored RDP certificate.",
-      "rdp_certificate_conflict": "Another certificate is already accepted for this server."
+      "rdp_certificate_conflict": "Another certificate is already accepted for this server.",
+      "host_auth_conflict": "A host uses either an identity or its own key and/or password, not both. An SSH key cannot be used for an RDP host."
     },
     "book": {
-      "no_identity": "This host has no saved identity.",
+      "no_identity": "This host has no saved identity, key or password.",
       "not_ssh": "This is an RDP host: it cannot be opened over SSH.",
       "not_rdp": "This is an SSH host: it cannot be opened over RDP."
     },
@@ -380,7 +381,7 @@
       "invalid_resolution": "RDP resolution out of range.",
       "invalid_password": "The identity's password cannot be passed to the RDP client (empty, too long or multi-line).",
       "client_not_found": "No RDP client found. On Linux, install FreeRDP 3 (freerdp3-x11 package, xfreerdp3 command).",
-      "password_required": "On Linux, the host's identity must include a password: FreeRDP cannot ask for it itself.",
+      "password_required": "On Linux, a password must be saved for this host (on the host or in its identity): FreeRDP cannot ask for it itself.",
       "credential_failed": "Windows refused the temporary sign-in credential.",
       "temp_file_failed": "The temporary connection file could not be created.",
       "launch_failed": "The RDP client could not be started.",
@@ -427,6 +428,9 @@
       "download_failed": "Downloading the update failed. Try again later.",
       "install_failed": "Installing the update failed.",
       "install_cancelled": "Installation cancelled: administrator authorization was denied."
+    },
+    "hosts": {
+      "identity_required": "Choose an identity, or another way to authenticate."
     }
   },
   "vault": {
@@ -495,7 +499,6 @@
       "namePlaceholder": "Defaults to the address",
       "address": "Address",
       "identity": "Identity",
-      "noIdentity": "None (ask when connecting)",
       "usernameFromIdentity": "The identity's",
       "noIdentityHint": "Without an identity, the password or key is asked at every connection.",
       "group": "Group",
@@ -511,8 +514,19 @@
       "fullscreen": "Full screen",
       "width": "Width (px)",
       "height": "Height (px)",
-      "rdpNoIdentityHint": "Without an identity, mstsc asks for the password on Windows; on Linux, an identity with a password is required.",
-      "rdpExternalHint": "The session opens in the system Remote Desktop client (mstsc on Windows, xfreerdp3 on Linux), in a separate window. Display in a Younji tab is planned for step 12."
+      "rdpNoIdentityHint": "Nothing is saved: on Windows, mstsc asks for the password; on Linux, a saved password (on the host or in an identity) is required.",
+      "rdpExternalHint": "The session opens in the system Remote Desktop client (mstsc on Windows, xfreerdp3 on Linux), in a separate window. Display in a Younji tab is planned for step 12.",
+      "authAsk": "Nothing saved (ask on every connection)",
+      "noIdentities": "No identity yet: create one in the Keys section, or choose “Key and/or password for this host”.",
+      "authIdentity": "Saved identity (shared between hosts)",
+      "authMode": "Credentials",
+      "authDirect": "Key and/or password for this host",
+      "importKey": "Import a key…",
+      "auth": "Authentication",
+      "chooseIdentity": "Choose an identity…",
+      "rdpPasswordHint": "Optional. On Linux, a saved password is required to open the session in xfreerdp3.",
+      "passwordHint": "Optional. With a key, the key is tried first, then the password if the server rejects it. With neither, they are asked on every connection.",
+      "key": "Vault key"
     },
     "openRdp": "Open in a tab",
     "rdpLaunched": "{{name}}: session opened in the system Remote Desktop client (separate window). The password was passed without using the command line.",

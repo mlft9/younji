@@ -4,12 +4,13 @@ import { terminalSession } from '@/features/terminal/TerminalSession';
 import type { HostEntry, IdentityEntry } from '@/lib/types';
 import { type ConnectTarget, useSessions } from '@/stores/sessions';
 
-import { effectiveUsername } from './filter';
+import { effectiveUsername, hasStoredCredentials } from './filter';
 
 /**
- * Ouvre un onglet vers l'hôte. Avec une identité, le cœur se connecte directement avec les
- * secrets du coffre, sans rien redemander. Sans identité, le formulaire de connexion rapide
- * s'ouvre pré-rempli et demande le mot de passe ou la clé.
+ * Ouvre un onglet vers l'hôte. Avec des identifiants enregistrés (identité, ou clé / mot de
+ * passe propres à l'hôte), le cœur se connecte directement avec les secrets du coffre, sans
+ * rien redemander. Sinon, le formulaire de connexion rapide s'ouvre pré-rempli et demande le
+ * mot de passe ou la clé.
  */
 export function openHost(host: HostEntry, identities: readonly IdentityEntry[]): string {
   const sessions = useSessions.getState();
@@ -23,7 +24,7 @@ export function openHost(host: HostEntry, identities: readonly IdentityEntry[]):
     keyFile: null,
     label: host.name,
   };
-  if (identity) {
+  if (hasStoredCredentials(host)) {
     void terminalSession(tabId).connectHost({ ...target, hostId: host.id });
   } else {
     sessions.update(tabId, { target, status: 'form' });

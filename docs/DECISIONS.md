@@ -779,3 +779,20 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 - L'ancienne paire `F3C4AA0D8A83B02C` ne doit plus servir ; le porteur peut la détruire. La paire de production et sa passphrase sont sauvegardées hors ligne (`MISES_A_JOUR.md` §1).
 - Le contrôle d'identifiant de clé avant publication a prouvé son utilité : sans lui, la release serait partie et aucune application installée n'aurait accepté la mise à jour.
 
+## ADR-050 — Clé et mot de passe propres à un hôte, sans identité obligatoire
+**Statut** : Acceptée (11/12/2026) — décision du porteur. Prolonge ADR-030 (identités) sans le remplacer.
+**Contexte** : pour enregistrer une clé ou un mot de passe sur un hôte, il fallait d'abord créer une identité, puis la choisir dans « Nouvel hôte ». Pour un hôte isolé, c'est une étape inutile.
+**Décision** :
+- `Host` gagne deux champs facultatifs : `key_id` (clé du coffre) et `password` (`SecretString`). Ils sont **exclusifs** avec `identity_id` (`vault.host_auth_conflict`) : il n'y a jamais de doute sur le secret envoyé. Une clé SSH est refusée sur un hôte RDP.
+- Le formulaire propose trois modes : clé et/ou mot de passe pour cet hôte (par défaut), identité enregistrée, ou rien d'enregistré (demandé à chaque connexion). Le bouton « Importer une clé… » importe une clé dans le coffre depuis le formulaire et la sélectionne.
+- La clé reste une entrée de la section Clés (jamais copiée dans l'hôte) ; une clé utilisée par un hôte ne peut pas être supprimée (`vault.key_in_use`).
+- Mêmes protections que pour une identité : mot de passe chiffré dans le coffre, absent de `Debug`, jamais renvoyé à l'interface (seulement `hasPassword`), modification par `keep` / `clear` / `set`. Quitter la saisie directe exige un `clear` explicite.
+- Règles vérifiées dans le cœur à l'enregistrement, au chargement d'une sauvegarde et à la fusion (`validate_all`). Ordre d'authentification inchangé (ADR-031) : clé, puis mot de passe en repli.
+- Compatibilité : champs absents des anciens coffres (valeur par défaut) et omis à l'écriture s'ils sont vides.
+**Alternatives écartées** :
+- Créer une identité automatique en coulisse : la liste des identités se remplirait d'entrées que l'utilisateur n'a pas créées.
+- Copier la clé privée dans l'hôte : doublons de secrets et suppression incohérente.
+**Conséquences** :
+- Une version antérieure de Younji refuse (proprement) un coffre ou une sauvegarde dont un hôte porte une clé ou un mot de passe propres (`deny_unknown_fields`).
+- La clé FIDO2 (AUTH-04) reste réservée aux identités.
+

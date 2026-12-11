@@ -100,6 +100,8 @@ mod tests {
             tags: vec!["lab".into()],
             notes: "notes".into(),
             protocol: HostProtocol::default(),
+            key_id: None,
+            password: PasswordChange::Keep,
         })
         .unwrap();
         data.upsert_snippet(SnippetInput {

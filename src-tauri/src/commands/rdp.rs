@@ -101,7 +101,12 @@ fn rdp_target(
         RdpResolution::Fixed { width, height } => Resolution::Fixed { width, height },
     };
     let target = RdpTarget::new(&host.address, host.port, username, domain, resolution)?;
-    Ok((target, identity.and_then(|i| i.password.clone())))
+    // Mot de passe de l'identité, ou à défaut celui enregistré sur l'hôte (exclusifs).
+    let password = match identity {
+        Some(identity) => identity.password.clone(),
+        None => host.password.clone(),
+    };
+    Ok((target, password))
 }
 
 /// Ouvre un hôte RDP du carnet dans le client du système.
@@ -572,6 +577,8 @@ mod tests {
             tags: vec![],
             notes: String::new(),
             protocol,
+            key_id: None,
+            password: PasswordChange::Keep,
         })
         .unwrap()
     }
@@ -605,5 +612,32 @@ mod tests {
 
         let ssh = host(&mut data, HostProtocol::default(), Some(identity));
         assert_eq!(rdp_target(&data, ssh).unwrap_err(), AppError::HOST_NOT_RDP);
+    }
+
+    #[test]
+    fn password_may_be_stored_on_the_host() {
+        let mut data = VaultData::default();
+        let id = data
+            .upsert_host(HostInput {
+                id: None,
+                name: "w".into(),
+                address: "win.lab".into(),
+                port: 3389,
+                username: "admin".into(),
+                identity_id: None,
+                group_id: None,
+                tags: vec![],
+                notes: String::new(),
+                protocol: HostProtocol::Rdp {
+                    domain: String::new(),
+                    resolution: RdpResolution::Fullscreen {},
+                },
+                key_id: None,
+                password: PasswordChange::Set(SecretString::from("pw-direct")),
+            })
+            .unwrap();
+        let (target, password) = rdp_target(&data, id).unwrap();
+        assert_eq!(target.username(), "admin");
+        assert_eq!(password.unwrap().expose_secret(), "pw-direct");
     }
 }

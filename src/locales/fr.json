@@ -332,10 +332,11 @@
       "invalid_agent_key": "Clé de sécurité invalide : une clé FIDO2 (sk-ssh-ed25519 ou sk-ecdsa) est attendue.",
       "identity_key_conflict": "Une identité utilise soit une clé du coffre, soit une clé de sécurité FIDO2, pas les deux.",
       "invalid_rdp_certificate": "Certificat RDP enregistré invalide.",
-      "rdp_certificate_conflict": "Un autre certificat est déjà accepté pour ce serveur."
+      "rdp_certificate_conflict": "Un autre certificat est déjà accepté pour ce serveur.",
+      "host_auth_conflict": "Un hôte utilise soit une identité, soit une clé et/ou un mot de passe qui lui sont propres, pas les deux. Une clé SSH ne sert pas pour un hôte RDP."
     },
     "book": {
-      "no_identity": "Cet hôte n'a pas d'identité enregistrée.",
+      "no_identity": "Cet hôte n'a ni identité, ni clé ou mot de passe enregistré.",
       "not_ssh": "Cet hôte est un hôte RDP : il ne s'ouvre pas en SSH.",
       "not_rdp": "Cet hôte est un hôte SSH : il ne s'ouvre pas en RDP."
     },
@@ -380,7 +381,7 @@
       "invalid_resolution": "Résolution RDP hors limites.",
       "invalid_password": "Le mot de passe de l'identité ne peut pas être transmis au client RDP (vide, trop long ou sur plusieurs lignes).",
       "client_not_found": "Aucun client RDP trouvé. Sous Linux, installez FreeRDP 3 (paquet freerdp3-x11, commande xfreerdp3).",
-      "password_required": "Sous Linux, l'identité de l'hôte doit contenir un mot de passe : FreeRDP ne peut pas le demander lui-même.",
+      "password_required": "Sous Linux, un mot de passe doit être enregistré pour cet hôte (sur l'hôte ou dans son identité) : FreeRDP ne peut pas le demander lui-même.",
       "credential_failed": "Windows a refusé l'identifiant temporaire de connexion.",
       "temp_file_failed": "Le fichier de connexion temporaire n'a pas pu être créé.",
       "launch_failed": "Le client RDP n'a pas pu être lancé.",
@@ -427,6 +428,9 @@
       "download_failed": "Le téléchargement de la mise à jour a échoué. Réessayez plus tard.",
       "install_failed": "L'installation de la mise à jour a échoué.",
       "install_cancelled": "Installation annulée : l'autorisation administrateur a été refusée."
+    },
+    "hosts": {
+      "identity_required": "Choisissez une identité, ou une autre façon de s'authentifier."
     }
   },
   "vault": {
@@ -495,7 +499,6 @@
       "namePlaceholder": "Par défaut, l'adresse",
       "address": "Adresse",
       "identity": "Identité",
-      "noIdentity": "Aucune (demander à la connexion)",
       "usernameFromIdentity": "Celui de l'identité",
       "noIdentityHint": "Sans identité, le mot de passe ou la clé est demandé à chaque connexion.",
       "group": "Groupe",
@@ -511,8 +514,19 @@
       "fullscreen": "Plein écran",
       "width": "Largeur (px)",
       "height": "Hauteur (px)",
-      "rdpNoIdentityHint": "Sans identité, le mot de passe est demandé par mstsc sous Windows ; sous Linux, une identité avec mot de passe est nécessaire.",
-      "rdpExternalHint": "La session s'ouvre dans le client Bureau à distance du système (mstsc sous Windows, xfreerdp3 sous Linux), dans une fenêtre séparée. L'affichage dans un onglet de Younji est prévu à l'étape 12."
+      "rdpNoIdentityHint": "Rien n'est enregistré : sous Windows, mstsc demande le mot de passe ; sous Linux, un mot de passe enregistré (sur l'hôte ou dans une identité) est nécessaire.",
+      "rdpExternalHint": "La session s'ouvre dans le client Bureau à distance du système (mstsc sous Windows, xfreerdp3 sous Linux), dans une fenêtre séparée. L'affichage dans un onglet de Younji est prévu à l'étape 12.",
+      "authAsk": "Rien d'enregistré (demander à chaque connexion)",
+      "noIdentities": "Aucune identité pour l'instant : créez-en une dans la section Clés, ou choisissez « Clé et/ou mot de passe pour cet hôte ».",
+      "authIdentity": "Identité enregistrée (partagée entre hôtes)",
+      "authMode": "Identifiants",
+      "authDirect": "Clé et/ou mot de passe pour cet hôte",
+      "importKey": "Importer une clé…",
+      "auth": "Authentification",
+      "chooseIdentity": "Choisir une identité…",
+      "rdpPasswordHint": "Facultatif. Sous Linux, un mot de passe enregistré est nécessaire pour ouvrir la session dans xfreerdp3.",
+      "passwordHint": "Facultatif. Avec une clé, la clé est essayée d'abord, le mot de passe ensuite si le serveur la refuse. Sans clé ni mot de passe, ils sont demandés à chaque connexion.",
+      "key": "Clé du coffre"
     },
     "openRdp": "Ouvrir dans un onglet",
     "rdpLaunched": "{{name}} : session ouverte dans le client Bureau à distance du système (fenêtre séparée). Le mot de passe a été transmis sans passer par la ligne de commande.",

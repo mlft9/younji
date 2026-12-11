@@ -312,15 +312,12 @@ pub struct HostConnectRequest {
 
 /// Cible et moyen d'authentification d'un hôte du carnet, lus dans le coffre.
 fn host_credentials(data: &VaultData, host_id: EntryId) -> Result<(Target, Credentials), AppError> {
-    let host = data.host(host_id)?;
-    if host.identity_id.is_none() {
-        return Err(AppError::HOST_WITHOUT_IDENTITY);
-    }
     let (target, credentials) = host_target(data, host_id)?;
     Ok((target, credentials.ok_or(AppError::HOST_WITHOUT_IDENTITY)?))
 }
 
-/// Cible d'un hôte du carnet et, s'il en a une, les identifiants de son identité.
+/// Cible d'un hôte du carnet et, s'il en a, les identifiants enregistrés : ceux de son
+/// identité, ou sa clé et son mot de passe propres.
 fn host_target(
     data: &VaultData,
     host_id: EntryId,
@@ -332,7 +329,11 @@ fn host_target(
     }
     let Some(identity_id) = host.identity_id else {
         let target = Target::new(&host.address, u32::from(host.port), &host.username)?;
-        return Ok((target, None));
+        if !host.has_direct_auth() {
+            return Ok((target, None));
+        }
+        let credentials = build_credentials(data, host.key_id, None, host.password.clone())?;
+        return Ok((target, Some(credentials)));
     };
     let identity = data.identity(identity_id)?;
     let username = if host.username.is_empty() {
@@ -341,17 +342,32 @@ fn host_target(
         host.username.as_str()
     };
     let target = Target::new(&host.address, u32::from(host.port), username)?;
-    let key = match identity.key_id {
+    let credentials = build_credentials(
+        data,
+        identity.key_id,
+        identity.agent_key.as_deref(),
+        identity.password.clone(),
+    )?;
+    Ok((target, Some(credentials)))
+}
+
+/// Identifiants SSH à partir d'une clé du coffre, d'une clé FIDO2 (ligne publique) et/ou d'un
+/// mot de passe, dans l'ordre de l'ADR-031 : clé, puis mot de passe en repli.
+fn build_credentials(
+    data: &VaultData,
+    key_id: Option<EntryId>,
+    agent_key: Option<&str>,
+    password: Option<SecretString>,
+) -> Result<Credentials, AppError> {
+    let key = match key_id {
         Some(key_id) => Some(Arc::new(decode_stored_key(&data.key(key_id)?.private_key)?)),
         None => None,
     };
     // Clé FIDO2 (AUTH-04) : revalidée à chaque connexion, seule une clé `sk-*` passe.
-    let security_key = identity
-        .agent_key
-        .as_deref()
+    let security_key = agent_key
         .map(core_ssh::agent::parse_sk_public_key)
         .transpose()?;
-    let credentials = match (key, security_key, identity.password.clone()) {
+    Ok(match (key, security_key, password) {
         (Some(_), Some(_), _) => return Err(VaultError::IdentityKeyConflict.into()),
         (Some(key), None, Some(password)) => Credentials::KeyThenPassword(key, password),
         (Some(key), None, None) => Credentials::PrivateKey(key),
@@ -359,8 +375,7 @@ fn host_target(
         (None, Some(sk), None) => Credentials::SecurityKey(sk),
         (None, None, Some(password)) => Credentials::password(password)?,
         (None, None, None) => return Err(VaultError::IdentityIncomplete.into()),
-    };
-    Ok((target, Some(credentials)))
+    })
 }
 
 /// Ouvre une session vers un hôte du carnet, avec l'identité enregistrée : rien n'est
@@ -664,6 +679,8 @@ mod tests {
                 tags: vec![],
                 notes: String::new(),
                 protocol: HostProtocol::default(),
+                key_id: None,
+                password: PasswordChange::Keep,
             })
             .unwrap()
         };
@@ -695,6 +712,59 @@ mod tests {
             host_credentials(&data, uuid_like()).unwrap_err(),
             AppError::from(VaultError::EntryNotFound)
         );
+    }
+
+    #[test]
+    fn host_credentials_can_come_from_the_host_itself() {
+        use core_vault::{HostInput, HostProtocol, NewKey, PasswordChange};
+        use russh::keys::{Algorithm, PrivateKey};
+
+        let mut data = VaultData::default();
+        let generated = PrivateKey::random(&mut rand::rng(), Algorithm::Ed25519).unwrap();
+        let imported = core_ssh::auth::prepare_import(&generated).unwrap();
+        let key = data
+            .add_key(NewKey {
+                name: "clé".into(),
+                algorithm: imported.algorithm,
+                fingerprint: imported.fingerprint,
+                public_key: imported.public_key,
+                private_key: imported.private_key,
+            })
+            .unwrap();
+        let host = |data: &mut VaultData, key_id, password: Option<&str>| {
+            data.upsert_host(HostInput {
+                id: None,
+                name: "h".into(),
+                address: "srv.lab".into(),
+                port: 22,
+                username: "u".into(),
+                identity_id: None,
+                group_id: None,
+                tags: vec![],
+                notes: String::new(),
+                protocol: HostProtocol::default(),
+                key_id,
+                password: password.map_or(PasswordChange::Keep, |p| {
+                    PasswordChange::Set(SecretString::from(p))
+                }),
+            })
+            .unwrap()
+        };
+        let both = host(&mut data, Some(key), Some("pw"));
+        let only_key = host(&mut data, Some(key), None);
+        let only_password = host(&mut data, None, Some("pw"));
+
+        let (target, creds) = host_credentials(&data, both).unwrap();
+        assert_eq!(target.username(), "u");
+        assert!(matches!(creds, Credentials::KeyThenPassword(..)));
+        assert!(matches!(
+            host_credentials(&data, only_key).unwrap().1,
+            Credentials::PrivateKey(_)
+        ));
+        assert!(matches!(
+            host_credentials(&data, only_password).unwrap().1,
+            Credentials::Password(_)
+        ));
     }
 
     #[test]
@@ -736,6 +806,8 @@ mod tests {
                 tags: vec![],
                 notes: String::new(),
                 protocol: HostProtocol::default(),
+                key_id: None,
+                password: PasswordChange::Keep,
             })
             .unwrap()
         };
@@ -868,6 +940,8 @@ mod tests {
                 tags: vec![],
                 notes: String::new(),
                 protocol: HostProtocol::default(),
+                key_id: None,
+                password: PasswordChange::Keep,
             })
             .unwrap()
         };
@@ -917,6 +991,8 @@ mod tests {
                     domain: String::new(),
                     resolution: core_vault::RdpResolution::Fullscreen {},
                 },
+                key_id: None,
+                password: PasswordChange::Keep,
             })
             .unwrap();
         assert_eq!(

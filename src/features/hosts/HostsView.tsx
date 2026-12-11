@@ -395,7 +395,9 @@ export function HostsView() {
           defaultGroupId={filter.kind === 'group' ? filter.id : null}
           groups={groups}
           identities={snapshot.identities}
+          keys={snapshot.keys}
           onSaved={() => void refresh()}
+          onKeysChanged={refresh}
           onClose={() => {
             setDialog(null);
           }}

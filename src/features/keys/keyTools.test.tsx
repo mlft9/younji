@@ -43,6 +43,8 @@ const HOST_WITH_IDENTITY: HostEntry = {
   tags: [],
   notes: '',
   protocol: { kind: 'ssh' },
+  keyId: null,
+  hasPassword: false,
 };
 const HOST_WITHOUT_IDENTITY: HostEntry = {
   ...HOST_WITH_IDENTITY,

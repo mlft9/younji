@@ -5,11 +5,17 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+### Ajouté
+- « Nouvel hôte » : choix d'une clé du coffre et/ou d'un mot de passe directement pour l'hôte, sans créer d'identité ; import d'une clé depuis le formulaire. Les identités restent proposées pour partager des accès entre plusieurs hôtes (ADR-050).
+
 ### Modifié
 - Mises à jour : messages d'erreur précis à la place de « La mise à jour a échoué » : aucune version publiée (manifeste `latest.json` introuvable, par exemple quand la seule release est une pré-version), aucune mise à jour pour ce système, échec du téléchargement, échec ou annulation de l'installation. Le détail technique reste dans le journal local et n'est jamais affiché.
 
 ### Sécurité
 - Une signature sans version, ou signée pour une autre version que celle annoncée par le manifeste, est désormais signalée comme « signature invalide » au lieu d'un échec générique.
+
+### Notes
+- Un coffre ou une sauvegarde dont un hôte porte une clé ou un mot de passe propres ne peut plus être ouvert par une version antérieure de Younji.
 
 ## [0.2.0-2] - 2026-12-11
 
