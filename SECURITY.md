@@ -7,7 +7,15 @@
 Younji est un client SSH / SFTP / RDP qui manipule des identifiants : la sécurité est une exigence de premier rang. Merci de nous aider à le garder sûr.
 
 ### Versions prises en charge
-Le projet est en développement actif et n'a pas encore de version publiée. Seule la branche `main` reçoit des correctifs de sécurité.
+Younji est en pré-version (0.x) : les versions sont publiées sur la page [Releases](https://github.com/mlft9/younji/releases), signées pour les mises à jour intégrées.
+
+| Version | Correctifs de sécurité |
+|---|---|
+| Dernière version publiée | ✅ |
+| Branche `main` | ✅ |
+| Versions antérieures | ❌ : mettez à jour (Paramètres › Mises à jour) |
+
+Les correctifs ne sont pas rétroportés : ils arrivent dans la version suivante.
 
 ### Signaler une vulnérabilité
 **N'ouvrez pas d'issue publique.** Utilisez le signalement privé de GitHub :
@@ -32,7 +40,15 @@ Le modèle de menace est décrit dans [`docs/SECURITE.md`](docs/SECURITE.md). So
 Younji is an SSH / SFTP / RDP client that handles credentials: security is a first-class requirement. Thank you for helping keep it safe.
 
 ### Supported versions
-The project is under active development and has no release yet. Only the `main` branch receives security fixes.
+Younji is in pre-release (0.x): versions are published on the [Releases](https://github.com/mlft9/younji/releases) page and signed for in-app updates.
+
+| Version | Security fixes |
+|---|---|
+| Latest published release | ✅ |
+| `main` branch | ✅ |
+| Older releases | ❌: please update (Settings › Updates) |
+
+Fixes are not backported: they ship in the next release.
 
 ### Reporting a vulnerability
 **Do not open a public issue.** Please use GitHub private vulnerability reporting:
