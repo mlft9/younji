@@ -5,6 +5,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+### Ajouté
+- « Nouvel hôte » : choix d'une clé du coffre et/ou d'un mot de passe directement pour l'hôte, sans créer d'identité ; import d'une clé depuis le formulaire. Les identités restent proposées pour partager des accès entre plusieurs hôtes (ADR-050).
+
+### Notes
+- Un coffre ou une sauvegarde dont un hôte porte une clé ou un mot de passe propres ne peut plus être ouvert par une version antérieure de Younji.
+
 ## [0.2.0-2] - 2026-12-11
 
 ### Corrigé
