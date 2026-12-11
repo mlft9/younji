@@ -2,119 +2,121 @@
 
 # Younji
 
-**Client SSH, SFTP et RDP de bureau pour Windows et Linux, conçu avec la sécurité comme priorité.**
+**Desktop SSH, SFTP and RDP client for Windows and Linux, built with security first.**
 
 [![CI](https://github.com/mlft9/younji/actions/workflows/ci.yml/badge.svg)](https://github.com/mlft9/younji/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/mlft9/younji?include_prereleases&label=version)](https://github.com/mlft9/younji/releases)
-[![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
+[![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-[Télécharger](https://github.com/mlft9/younji/releases) · [Fonctionnalités](#fonctionnalités) · [Sécurité](#sécurité) · [Contribuer](CONTRIBUTING.md)
+[Download](https://github.com/mlft9/younji/releases) · [Features](#features) · [Security](#security) · [Contributing](CONTRIBUTING.md)
+
+**English** · [Français](README.fr.md)
 
 </div>
 
-![Younji : terminal SSH en écran partagé, deux sessions sur le même serveur](docs/images/terminal.png)
+![Younji: split-screen SSH terminal, two sessions on the same server](docs/images/terminal.png)
 
-<!-- Capture RDP à ajouter depuis le lab Windows : docs/images/rdp.png -->
+<!-- RDP screenshot to add from the Windows lab: docs/images/rdp.png -->
 
-Younji réunit dans une seule application tout ce qu'il faut pour administrer des serveurs : terminal SSH en onglets, transfert de fichiers SFTP, bureau à distance RDP et terminal local. L'esprit est celui de MobaXterm ou Termius, avec une différence de taille : **vos mots de passe et vos clés ne quittent jamais un coffre chiffré**, et chaque connexion est vérifiée contre l'homme du milieu.
+Younji brings everything you need to manage servers into a single application: tabbed SSH terminal, SFTP file transfer, RDP remote desktop and local terminal. It is in the spirit of MobaXterm or Termius, with one major difference: **your passwords and keys never leave an encrypted vault**, and every connection is checked against man-in-the-middle attacks.
 
-> **Statut : pré-version.** Younji est un projet personnel en développement actif. Les fonctionnalités ci-dessous sont utilisables, mais attendez-vous à des changements avant la version 1.0. Avancement détaillé dans la [feuille de route](docs/ROADMAP.md).
+> **Status: pre-release.** Younji is a personal project under active development. The features below are usable, but expect changes before version 1.0. Detailed progress is in the [roadmap](docs/ROADMAP.md) (in French).
 
-## Fonctionnalités
+## Features
 
-### Connexions
-- **SSH** par mot de passe, par clé (Ed25519, ECDSA, RSA) ou avec double authentification (code TOTP)
-- **Clés matérielles FIDO2** (YubiKey…) via l'agent OpenSSH
-- **SFTP** : panneau qui suit le dossier du terminal, ou vue double panneau local / distant
-- **Bureau à distance RDP** directement dans un onglet (IronRDP), ou dans le client RDP du système
-- **Terminal local** : PowerShell, CMD, WSL, bash, zsh…
+### Connections
+- **SSH** with a password, a key (Ed25519, ECDSA, RSA) or two-factor authentication (TOTP code)
+- **FIDO2 hardware keys** (YubiKey…) through the OpenSSH agent
+- **SFTP**: a panel that follows the terminal's current directory, or a dual-pane local / remote view
+- **RDP remote desktop** right inside a tab (IronRDP), or in the system's RDP client
+- **Local terminal**: PowerShell, CMD, WSL, bash, zsh…
 
-### Productivité
-- Onglets, **écran partagé** et **diffusion de la saisie** vers plusieurs serveurs à la fois
-- **Carnet d'hôtes** avec groupes, étiquettes et recherche instantanée ; double-clic pour se connecter
-- **Identités** réutilisables entre plusieurs hôtes
-- **Snippets** de commandes avec variables
-- **Générateur de clés SSH**, export et déploiement de la clé publique sur un serveur
-- **Import** de `~/.ssh/config` et `known_hosts`
-- Interface en **français et en anglais**, thème clair ou sombre
+### Productivity
+- Tabs, **split screen** and **input broadcasting** to several servers at once
+- **Host book** with groups, tags and instant search; double-click to connect
+- Reusable **identities** shared between hosts
+- Command **snippets** with variables
+- **SSH key generator**, public key export and deployment to a server
+- **Import** of `~/.ssh/config` and `known_hosts`
+- Interface in **English and French**, light or dark theme
 
 ### Protection
-- **Coffre chiffré** pour tous les secrets, verrouillage manuel ou automatique après inactivité
-- Déverrouillage par **Windows Hello** ou le trousseau Linux (en option)
-- **Sauvegarde chiffrée** du coffre, à restaurer sur un autre poste
-- **Mises à jour signées**, vérifiées avant installation
+- **Encrypted vault** for all secrets, locked manually or automatically after inactivity
+- Unlock with **Windows Hello** or the Linux keyring (optional)
+- **Encrypted backup** of the vault, to restore on another machine
+- **Signed updates**, verified before installation
 
-## Aperçu
+## Screenshots
 
-| Carnet d'hôtes | Transfert SFTP en double panneau |
+| Host book | Dual-pane SFTP transfer |
 |---|---|
-| ![Carnet d'hôtes importé depuis ~/.ssh/config](docs/images/hotes.png) | ![Explorateur SFTP : dossier local à gauche, serveur à droite](docs/images/sftp.png) |
-| **Clés et clés d'hôte du coffre** | **Première connexion à un serveur** |
-| ![Clés SSH générées dans le coffre et clés d'hôte connues](docs/images/cles.png) | ![Empreinte de la clé d'hôte à vérifier avant d'accepter](docs/images/tofu.png) |
+| ![Host book imported from ~/.ssh/config](docs/images/hotes.png) | ![SFTP explorer: local folder on the left, server on the right](docs/images/sftp.png) |
+| **Keys and host keys in the vault** | **First connection to a server** |
+| ![SSH keys generated in the vault and known host keys](docs/images/cles.png) | ![Host key fingerprint to check before accepting](docs/images/tofu.png) |
+
+*Screenshots show the French interface; English is available in the settings.*
 
 ## Installation
 
-Téléchargez la dernière version sur la page [Releases](https://github.com/mlft9/younji/releases).
+Download the latest version from the [Releases](https://github.com/mlft9/younji/releases) page.
 
-| Système | Fichier | Remarque |
+| System | File | Note |
 |---|---|---|
-| Windows 10 / 11 | `Younji_<version>_x64-setup.exe` | Installeur recommandé |
-| Windows 10 / 11 | `Younji_<version>_x64_en-US.msi` | Pour un déploiement géré (GPO, Intune…) |
+| Windows 10 / 11 | `Younji_<version>_x64-setup.exe` | Recommended installer |
+| Windows 10 / 11 | `Younji_<version>_x64_en-US.msi` | For managed deployment (GPO, Intune…) |
 | Debian, Ubuntu | `Younji_<version>_amd64.deb` | `sudo apt install ./Younji_<version>_amd64.deb` |
-| Autres Linux | `Younji_<version>_amd64.AppImage` | `chmod +x` puis lancer le fichier |
+| Other Linux | `Younji_<version>_amd64.AppImage` | `chmod +x`, then run the file |
 
-> **Windows SmartScreen** : les installeurs ne portent pas encore de signature de code Microsoft (demande en cours, voir ci-dessous). Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur *Informations complémentaires*, puis *Exécuter quand même*, après avoir vérifié le fichier comme ci-dessous.
+> **Windows SmartScreen**: the installers do not carry a Microsoft code signature yet (application pending, see below). Windows may show "Windows protected your PC": click *More info*, then *Run anyway*, after verifying the file as described below.
 
-### Signature de code Windows
-Younji a demandé à bénéficier du programme de signature de code gratuite pour l'open source de [SignPath Foundation](https://signpath.org/). **La signature n'est pas encore active** : les installeurs publiés jusqu'ici ne sont pas signés par SignPath. Une fois la demande acceptée, les installeurs Windows seront signés à partir du code public de ce dépôt, par la CI GitHub, et chaque release l'indiquera :
+### Windows code signing
+Younji has applied to the free open source code signing program of the [SignPath Foundation](https://signpath.org/). **Signing is not active yet**: the installers published so far are not signed by SignPath. Once the application is accepted, the Windows installers will be signed from the public code of this repository, by GitHub CI, and each release will state:
 
 > Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
-*Windows code signing: an application to the SignPath Foundation open source program is pending. Current installers are **not** signed by SignPath yet.*
+The signing rules (what is signed, roles, privacy) are described in the [code signing policy](docs/CODE_SIGNING_POLICY.md).
 
-Les règles de signature (ce qui est signé, rôles, confidentialité) sont décrites dans la [politique de signature de code](docs/CODE_SIGNING_POLICY.md) (*[Code signing policy](docs/CODE_SIGNING_POLICY.md)*).
-
-### Vérifier ce que vous téléchargez
-Chaque release publie les empreintes `SHA256SUMS.txt` et une **attestation de provenance** qui prouve que les fichiers ont été compilés par la CI GitHub du dépôt, à partir du code public.
+### Verify what you download
+Each release publishes `SHA256SUMS.txt` checksums and a **provenance attestation** proving that the files were built by the repository's GitHub CI, from the public code.
 
 ```bash
-# Linux : empreinte
+# Linux: checksum
 sha256sum --check --ignore-missing SHA256SUMS.txt
-# Windows (PowerShell) : comparez avec la ligne correspondante de SHA256SUMS.txt
+# Windows (PowerShell): compare with the matching line of SHA256SUMS.txt
 Get-FileHash .\Younji_<version>_x64-setup.exe -Algorithm SHA256
 
-# Provenance (avec GitHub CLI)
+# Provenance (with GitHub CLI)
 gh attestation verify Younji_<version>_x64-setup.exe --repo mlft9/younji
 ```
 
-### Mises à jour
-Dans **Paramètres › Mises à jour**, Younji vérifie à la demande s'il existe une nouvelle version. Chaque mise à jour est **signée** et sa signature est vérifiée avant installation : une mise à jour modifiée ou signée par une autre clé est refusée. Aucune vérification n'a lieu en arrière-plan, et Younji n'envoie aucune télémétrie.
+### Updates
+In **Settings › Updates**, Younji checks on demand whether a new version exists. Every update is **signed** and its signature is verified before installation: an update that was modified or signed with another key is rejected. No check runs in the background, and Younji sends no telemetry.
 
-## Sécurité
+## Security
 
-Younji manipule des accès à des serveurs : la sécurité fait partie de la conception, pas de la finition.
+Younji handles access to servers: security is part of the design, not a finishing touch.
 
-- **Coffre chiffré** : mot de passe maître dérivé par **Argon2id** (64 Mio, 3 passes), données chiffrées en **XChaCha20-Poly1305**. Sans le mot de passe maître, le fichier est illisible ; s'il est oublié, il n'existe aucune porte dérobée pour le récupérer.
-- **Secrets cloisonnés** : un mot de passe ou une clé est saisi une seule fois puis reste dans le cœur Rust de l'application. L'interface ne les revoit jamais, ils n'apparaissent ni dans les journaux, ni dans les messages d'erreur, ni dans la liste des processus, et sont effacés de la mémoire au verrouillage.
-- **Pas d'homme du milieu** : la clé de chaque serveur SSH et le certificat de chaque serveur RDP sont mémorisés à la première connexion. S'ils changent ensuite, la connexion est **refusée**, sans option pour « ignorer ».
-- **Serveur malveillant** : noms de fichiers SFTP validés, séquences d'échappement dangereuses filtrées, questions d'authentification du serveur clairement signalées comme telles.
-- **Application durcie** : politique de sécurité du contenu stricte, permissions minimales, aucun contenu distant chargé, prototype JavaScript gelé contre une dépendance compromise.
-- **Chaîne d'approvisionnement** : dépendances auditées à chaque modification (`cargo deny`, `npm audit`), détection de secrets en CI, installeurs signés dans un environnement isolé avec approbation manuelle.
+- **Encrypted vault**: the master password is derived with **Argon2id** (64 MiB, 3 passes) and data is encrypted with **XChaCha20-Poly1305**. Without the master password the file is unreadable; if it is forgotten, there is no backdoor to recover it.
+- **Isolated secrets**: a password or key is entered once, then stays in the application's Rust core. The interface never sees it again; secrets never appear in logs, error messages or the process list, and are wiped from memory when the vault locks.
+- **No man in the middle**: the key of each SSH server and the certificate of each RDP server are remembered on first connection. If they change later, the connection is **refused**, with no "ignore" option.
+- **Malicious servers**: SFTP file names are validated, dangerous escape sequences are filtered, and authentication prompts sent by the server are clearly labelled as such.
+- **Hardened application**: strict content security policy, minimal permissions, no remote content loaded, JavaScript prototypes frozen against a compromised dependency.
+- **Supply chain**: dependencies audited on every change (`cargo deny`, `npm audit`), secret scanning in CI, installers signed in an isolated environment with manual approval.
 
-**Limite assumée** : un logiciel malveillant qui s'exécute sur votre poste *pendant que le coffre est déverrouillé* peut espionner ce que vous faites. Le verrouillage automatique réduit cette fenêtre, mais aucun client ne peut l'éliminer.
+**Known limit**: malware running on your machine *while the vault is unlocked* can spy on what you do. Automatic locking shortens that window, but no client can eliminate it.
 
-Modèle de menace et schéma cryptographique complets : [docs/SECURITE.md](docs/SECURITE.md).
-Pour signaler une vulnérabilité, **n'ouvrez pas d'issue publique** : suivez la [politique de sécurité](SECURITY.md).
+Full threat model and cryptographic design: [docs/SECURITE.md](docs/SECURITE.md) (in French).
+To report a vulnerability, **do not open a public issue**: follow the [security policy](SECURITY.md).
 
-## Et ensuite ?
-La phase 2, « Younji, le client qui protège », ajoutera la traçabilité des sessions, des garde-fous contre les commandes dangereuses, l'audit de sécurité des serveurs et le suivi de leur configuration dans le temps. Le détail est dans la [feuille de route](docs/ROADMAP.md).
+## What's next?
+Phase 2, "Younji, the client that protects you", will add session audit trails, safeguards against dangerous commands, server security audits and tracking of server configuration over time. Details are in the [roadmap](docs/ROADMAP.md).
 
-## Contribuer
-Les retours et signalements de bugs sont les bienvenus dans les [issues](https://github.com/mlft9/younji/issues). Pour compiler Younji, lancer les tests ou comprendre l'organisation du code, voir [CONTRIBUTING.md](CONTRIBUTING.md).
+## Contributing
+Feedback and bug reports are welcome in the [issues](https://github.com/mlft9/younji/issues). To build Younji, run the tests or understand how the code is organised, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Construit avec Tauri 2, Rust (russh, IronRDP, RustCrypto) et React.
+Built with Tauri 2, Rust (russh, IronRDP, RustCrypto) and React.
 
-## Licence
-Distribué sous licence **GPL-3.0** : voir [LICENSE](LICENSE).
+## License
+Distributed under the **GPL-3.0** license: see [LICENSE](LICENSE).
 
-*Développé avec l'assistance de Claude Code ; le processus est décrit dans l'[ADR-013](docs/DECISIONS.md#adr-013--développement-assisté-par-claude-code).*
+*Developed with the assistance of Claude Code; the process is described in [ADR-013](docs/DECISIONS.md#adr-013--développement-assisté-par-claude-code) (in French).*
