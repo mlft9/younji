@@ -7,11 +7,12 @@ import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { ErrorMessage } from '@/features/connect/ErrorMessage';
 import { keyImport, sshPickKeyFile, toAppError } from '@/lib/ipc';
-import type { KeyFileRef } from '@/lib/types';
+import type { KeyEntry, KeyFileRef } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 interface KeyImportDialogProps {
-  onImported: () => void;
+  /** Reçoit la clé importée (partie publique seulement). */
+  onImported: (key: KeyEntry) => void;
   onClose: () => void;
 }
 
@@ -53,12 +54,12 @@ export function KeyImportDialog({ onImported, onClose }: KeyImportDialogProps) {
     setBusy(true);
     setError(null);
     try {
-      await keyImport({
+      const key = await keyImport({
         keyFileId: file.id,
         name: name.trim() === '' ? file.name : name.trim(),
         passphrase: secret === '' ? null : secret,
       });
-      onImported();
+      onImported(key);
       onClose();
     } catch (failure) {
       setError(toAppError(failure).code);

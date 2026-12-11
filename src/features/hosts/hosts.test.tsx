@@ -3,11 +3,11 @@ import userEvent from '@testing-library/user-event';
 
 import * as ipc from '@/lib/ipc';
 import type * as IpcModule from '@/lib/ipc';
-import type { HostEntry, VaultSnapshot } from '@/lib/types';
+import type { HostEntry, KeyEntry, VaultSnapshot } from '@/lib/types';
 import { useSessions } from '@/stores/sessions';
 import { EMPTY_SNAPSHOT, useVault } from '@/stores/vault';
 
-import { effectiveUsername, filterHosts, parseTags } from './filter';
+import { effectiveUsername, filterHosts, hasStoredCredentials, parseTags } from './filter';
 import { HostsView } from './HostsView';
 import { openHost } from './openHost';
 
@@ -16,6 +16,8 @@ vi.mock('@/lib/ipc', async (importOriginal) => {
   return {
     ...actual,
     hostSave: vi.fn().mockResolvedValue('nouvel-id'),
+    sshPickKeyFile: vi.fn(),
+    keyImport: vi.fn(),
     rdpLaunch: vi.fn().mockResolvedValue({ existingCredential: false }),
     hostDelete: vi.fn().mockResolvedValue(undefined),
     groupSave: vi.fn().mockResolvedValue('g-new'),
@@ -24,6 +26,14 @@ vi.mock('@/lib/ipc', async (importOriginal) => {
   };
 });
 vi.mock('./openHost', () => ({ openHost: vi.fn() }));
+
+const KEY: KeyEntry = {
+  id: 'k-1',
+  name: 'lab',
+  algorithm: 'ssh-ed25519',
+  fingerprint: 'SHA256:abc',
+  publicKey: 'ssh-ed25519 AAAA',
+};
 
 function host(partial: Partial<HostEntry>): HostEntry {
   return {
@@ -37,6 +47,8 @@ function host(partial: Partial<HostEntry>): HostEntry {
     tags: [],
     notes: '',
     protocol: { kind: 'ssh' },
+    keyId: null,
+    hasPassword: false,
     ...partial,
   };
 }
@@ -90,6 +102,13 @@ describe('recherche et groupes (HST-02)', () => {
     expect(effectiveUsername('root', 'admin')).toBe('root');
     expect(effectiveUsername('', undefined)).toBe('');
   });
+
+  it('reconnaît les hôtes qui ont des identifiants enregistrés', () => {
+    expect(hasStoredCredentials(host({}))).toBe(false);
+    expect(hasStoredCredentials(host({ identityId: 'i-1' }))).toBe(true);
+    expect(hasStoredCredentials(host({ keyId: 'k-1' }))).toBe(true);
+    expect(hasStoredCredentials(host({ hasPassword: true }))).toBe(true);
+  });
 });
 
 describe('carnet d’hôtes', () => {
@@ -137,6 +156,7 @@ describe('carnet d’hôtes', () => {
     await user.click(screen.getByRole('button', { name: 'Nouvel hôte' }));
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByLabelText('Adresse'), 'nas.lab');
+    await user.selectOptions(within(dialog).getByLabelText('Identifiants'), 'identity');
     await user.selectOptions(within(dialog).getByLabelText('Identité'), 'i-1');
     await user.type(within(dialog).getByLabelText('Étiquettes'), 'stockage, lab');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
@@ -151,8 +171,91 @@ describe('carnet d’hôtes', () => {
       tags: ['stockage', 'lab'],
       notes: '',
       protocol: { kind: 'ssh' },
+      keyId: null,
+      password: { action: 'clear' },
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('enregistre une clé et un mot de passe propres à l’hôte, sans identité', async () => {
+    const user = userEvent.setup();
+    useVault.setState({ snapshot: { ...SNAPSHOT, keys: [KEY] } });
+    render(<HostsView />);
+    await user.click(screen.getByRole('button', { name: 'Nouvel hôte' }));
+    const dialog = screen.getByRole('dialog');
+    // Saisie directe par défaut : aucune identité à créer.
+    expect(within(dialog).getByLabelText('Identifiants')).toHaveValue('direct');
+    await user.type(within(dialog).getByLabelText('Adresse'), 'nas.lab');
+    await user.type(within(dialog).getByLabelText('Utilisateur'), 'maxime');
+    await user.selectOptions(within(dialog).getByLabelText('Clé du coffre'), 'k-1');
+    await user.type(within(dialog).getByLabelText('Mot de passe'), 's3cret');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(ipc.hostSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        username: 'maxime',
+        identityId: null,
+        keyId: 'k-1',
+        password: { action: 'set', value: 's3cret' },
+      }),
+    );
+  });
+
+  it('garde le mot de passe enregistré d’un hôte, ou le retire sur demande', async () => {
+    const user = userEvent.setup();
+    const withPassword = host({ id: 'h-pw', name: 'Avec mdp', hasPassword: true });
+    const snapshot = { ...SNAPSHOT, hosts: [withPassword] };
+    useVault.setState({ snapshot });
+    vi.mocked(ipc.vaultSnapshot).mockResolvedValue(snapshot);
+    render(<HostsView />);
+    await user.click(screen.getByRole('button', { name: 'Modifier Avec mdp' }));
+    let dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByLabelText('Identifiants')).toHaveValue('direct');
+    expect(within(dialog).getByLabelText('Nouveau mot de passe')).toHaveValue('');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(ipc.hostSave).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'h-pw', password: { action: 'keep' } }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Modifier Avec mdp' }));
+    dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByLabelText('Retirer le mot de passe enregistré'));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(ipc.hostSave).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'h-pw', password: { action: 'clear' } }),
+    );
+  });
+
+  it('importe une clé depuis le formulaire et la sélectionne', async () => {
+    const user = userEvent.setup();
+    vi.mocked(ipc.sshPickKeyFile).mockResolvedValueOnce({ id: 1, name: 'id_ed25519' });
+    vi.mocked(ipc.keyImport).mockResolvedValueOnce(KEY);
+    vi.mocked(ipc.vaultSnapshot).mockResolvedValueOnce({ ...SNAPSHOT, keys: [KEY] });
+    render(<HostsView />);
+    await user.click(screen.getByRole('button', { name: 'Nouvel hôte' }));
+    await user.click(screen.getByRole('button', { name: 'Importer une clé…' }));
+    const importDialog = screen.getAllByRole('dialog').at(-1);
+    if (!importDialog) throw new Error('fenêtre d’import absente');
+    await user.click(within(importDialog).getByRole('button', { name: 'Choisir une clé…' }));
+    await user.click(within(importDialog).getByRole('button', { name: 'Importer' }));
+    expect(ipc.keyImport).toHaveBeenCalledWith({
+      keyFileId: 1,
+      name: 'id_ed25519',
+      passphrase: null,
+    });
+    const dialog = screen.getByRole('dialog');
+    expect(await within(dialog).findByLabelText('Clé du coffre')).toHaveValue('k-1');
+  });
+
+  it('refuse d’enregistrer le mode identité sans identité choisie', async () => {
+    const user = userEvent.setup();
+    render(<HostsView />);
+    await user.click(screen.getByRole('button', { name: 'Nouvel hôte' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Adresse'), 'nas.lab');
+    await user.selectOptions(within(dialog).getByLabelText('Identifiants'), 'identity');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Choisissez une identité');
+    expect(ipc.hostSave).not.toHaveBeenCalled();
   });
 
   it('exige un utilisateur quand aucune identité n’est choisie', async () => {
@@ -202,6 +305,7 @@ describe('carnet d’hôtes', () => {
     expect(within(dialog).getByLabelText('Port')).toHaveValue('3389');
     expect(within(dialog).getByText(/prévu à l'étape 12/)).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText('Adresse'), 'win11.lab');
+    await user.selectOptions(within(dialog).getByLabelText('Identifiants'), 'identity');
     await user.selectOptions(within(dialog).getByLabelText('Identité'), 'i-1');
     await user.type(within(dialog).getByLabelText('Domaine'), 'LAB');
     await user.click(within(dialog).getByLabelText('Plein écran'));
@@ -230,6 +334,7 @@ describe('carnet d’hôtes', () => {
     const dialog = screen.getByRole('dialog');
     await user.selectOptions(within(dialog).getByLabelText('Protocole'), 'rdp');
     await user.type(within(dialog).getByLabelText('Adresse'), 'win11.lab');
+    await user.selectOptions(within(dialog).getByLabelText('Identifiants'), 'identity');
     await user.selectOptions(within(dialog).getByLabelText('Identité'), 'i-1');
     await user.type(within(dialog).getByLabelText('Domaine'), '/p:x');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));

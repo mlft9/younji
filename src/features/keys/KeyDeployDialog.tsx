@@ -9,6 +9,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { AuthPromptDialog } from '@/features/connect/AuthPromptDialog';
 import { ErrorMessage } from '@/features/connect/ErrorMessage';
 import { HostKeyDialog } from '@/features/connect/HostKeyDialog';
+import { hasStoredCredentials } from '@/features/hosts/filter';
 import { keyDeploy, sshAuthAnswer, sshClose, sshHostKeyDecision, toAppError } from '@/lib/ipc';
 import type {
   AuthPromptInfo,
@@ -110,7 +111,7 @@ export function KeyDeployDialog({
   async function start(event: SyntheticEvent) {
     event.preventDefault();
     if (!host) return;
-    const secret = host.identityId === null && password !== '' ? password : null;
+    const secret = !hasStoredCredentials(host) && password !== '' ? password : null;
     setPassword('');
     setError(null);
     deployed.current = false;
@@ -215,7 +216,7 @@ export function KeyDeployDialog({
                     ))}
                   </NativeSelect>
                 </div>
-                {host?.identityId === null && (
+                {host && !hasStoredCredentials(host) && (
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor={`${id}-password`} className="text-sm font-medium">
                       {t('connect.password')}

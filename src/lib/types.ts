@@ -197,6 +197,10 @@ export interface HostEntry {
   tags: string[];
   notes: string;
   protocol: HostProtocol;
+  /** Clé du coffre propre à l'hôte (exclusive avec `identityId`). */
+  keyId: EntryId | null;
+  /** Un mot de passe propre à l'hôte est enregistré ; sa valeur ne quitte jamais le cœur. */
+  hasPassword: boolean;
 }
 
 /** Résultat de l'ouverture d'un hôte RDP. */
@@ -270,9 +274,13 @@ export interface SnippetRequest {
 }
 
 /** Création (`id` nul) ou modification d'un hôte. */
-export type HostRequest = Omit<HostEntry, 'id'> & { id: EntryId | null };
+export type HostRequest = Omit<HostEntry, 'id' | 'hasPassword'> & {
+  id: EntryId | null;
+  /** Mot de passe propre à l'hôte (exclusif avec `identityId`). */
+  password: PasswordRequest;
+};
 
-/** Changement du mot de passe d'une identité. */
+/** Changement d'un mot de passe enregistré (identité ou hôte). */
 export type PasswordRequest =
   { action: 'keep' } | { action: 'clear' } | { action: 'set'; value: string };
 
