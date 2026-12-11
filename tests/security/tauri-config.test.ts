@@ -177,9 +177,19 @@ describe('capabilities', () => {
       expect(capability.windows).not.toContain('*');
     }
     for (const id of permissionIds) {
-      expect(id, id).not.toMatch(/^(shell|fs|process|http|updater):/);
+      // `opener`, `dialog`, `clipboard-manager` : pilotés uniquement depuis le cœur (ADR-051, ADR-044).
+      expect(id, id).not.toMatch(
+        /^(shell|fs|process|http|updater|opener|dialog|clipboard-manager):/,
+      );
       expect(id, id).not.toMatch(/:allow-(execute|spawn)$/);
     }
+  });
+
+  it("n'embarquent aucun plugin d'ouverture ou de shell, ni côté cœur ni côté interface (ADR-051)", () => {
+    // L'ouverture d'un lien passe par `open_external_url`, qui confirme dans une fenêtre native.
+    // Un plugin opener/shell offrirait à l'interface un second chemin, sans cette confirmation.
+    expect(read('src-tauri/Cargo.toml')).not.toMatch(/tauri-plugin-(opener|shell)/);
+    expect(read('package.json')).not.toMatch(/@tauri-apps\/plugin-(opener|shell|dialog)/);
   });
 
   it('correspondent exactement à la liste attendue (tout ajout se fait délibérément ici)', () => {

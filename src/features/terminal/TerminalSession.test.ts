@@ -35,6 +35,7 @@ function fake(session: TerminalSession) {
 // xterm.js a besoin d'un vrai moteur de rendu : on le remplace par un double minimal.
 vi.mock('@xterm/xterm', () => {
   class FakeTerminal {
+    constructor(readonly init: Record<string, unknown> = {}) {}
     cols = 80;
     rows = 24;
     options: Record<string, unknown> = {};
@@ -314,7 +315,7 @@ describe('TerminalSession', () => {
   it('fait confirmer un collage multi-lignes et colle directement une ligne simple', async () => {
     const { session } = await connected();
     const confirmPaste = vi.fn();
-    session.attach(document.createElement('div'), { confirmPaste, confirmLink: vi.fn() });
+    session.attach(document.createElement('div'), { confirmPaste });
 
     session.paste('ls -la');
     expect(fake(session).paste).toHaveBeenCalledWith('ls -la');
@@ -545,7 +546,7 @@ describe('diffusion de la saisie (SSH-08)', () => {
     const a = await registered(1);
     const b = await registered(2);
     const confirmPaste = vi.fn();
-    a.session.attach(document.createElement('div'), { confirmPaste, confirmLink: vi.fn() });
+    a.session.attach(document.createElement('div'), { confirmPaste });
     fake(a.session).modes.bracketedPasteMode = true;
     useBroadcast.getState().start([a.tabId, b.tabId]);
 
@@ -628,5 +629,35 @@ describe('fermeture des panneaux (SSH-07)', () => {
     expect(ipc.sshClose).toHaveBeenCalledWith(2);
     expect(useSessions.getState().tabs).toEqual([]);
     expect(useSessions.getState().layouts).toEqual({});
+  });
+});
+
+describe('liens OSC 8 (ADR-051)', () => {
+  type Activate = (event: Pick<MouseEvent, 'ctrlKey' | 'metaKey'>, uri: string) => void;
+  function activate(session: TerminalSession): Activate {
+    const init = (session.terminal as unknown as { init: { linkHandler: { activate: Activate } } })
+      .init;
+    return init.linkHandler.activate;
+  }
+
+  beforeEach(() => {
+    vi.mocked(ipc.openExternalUrl).mockClear();
+  });
+
+  it('délègue la confirmation au cœur : aucune fenêtre côté interface', () => {
+    const session = new TerminalSession('links');
+    session.attach(document.createElement('div'), { confirmPaste: vi.fn() });
+    activate(session)({ ctrlKey: true, metaKey: false }, 'https://example.com/doc');
+    expect(ipc.openExternalUrl).toHaveBeenCalledWith('https://example.com/doc');
+    session.dispose();
+  });
+
+  it('n’appelle pas le cœur sans Ctrl+clic ni pour un schéma refusé', () => {
+    const session = new TerminalSession('links-2');
+    const open = activate(session);
+    open({ ctrlKey: false, metaKey: false }, 'https://example.com/');
+    open({ ctrlKey: true, metaKey: false }, 'file:///etc/passwd');
+    expect(ipc.openExternalUrl).not.toHaveBeenCalled();
+    session.dispose();
   });
 });

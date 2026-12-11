@@ -18,7 +18,7 @@ flowchart LR
     ISO["Iframe d'isolation<br/>isolation/index.js<br/>(liste blanche)"]
     subgraph Core["Cœur Rust (fiable)"]
         ACL[Capabilities / ACL]
-        CMD["src-tauri : commandes IPC<br/>SessionManager (+ SftpRegistry), LocalTerminals,<br/>RdpClients, RdpSessions, PendingUpdate,<br/>ImportState, VaultState, SettingsStore"]
+        CMD["src-tauri : commandes IPC<br/>SessionManager (+ SftpRegistry), LocalTerminals,<br/>RdpClients, RdpSessions, PendingUpdate,<br/>ImportState, LinkGate, VaultState, SettingsStore"]
         PLG["Plugins pilotés depuis Rust seulement :<br/>dialog, clipboard-manager, updater"]
         CMD --> PLG
         ACL --> CMD
@@ -210,7 +210,9 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 │   │   │                         application par identifiant et indices ; ImportState vidé au
 │   │   │                         verrouillage et au rechargement), backup_export, backup_import ;
 │   │   │                         lecture bornée de fichiers ordinaires, écriture atomique 0600
-│   │   ├── commands/url.rs       open_external_url : revalidation http(s), ouverture via la crate open
+│   │   ├── commands/url.rs       open_external_url : revalidation http(s), confirmation native par le cœur
+│   │   │                         (LinkGate : une à la fois, délai de lecture, pause après refus),
+│   │   │                         ouverture via la crate open (ADR-051)
 │   │   ├── error.rs              AppError { code } sérialisable, conversion depuis SshError, TermError, RdpError,
 │   │   │                         VaultError et SysUnlockError ; codes update.*
 │   │   ├── logging.rs            Journaux rotatifs (tracing)

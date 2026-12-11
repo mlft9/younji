@@ -1,6 +1,7 @@
 // Seul point d'appel au backend Rust. Chaque commande a sa fonction typée ;
 // les composants n'appellent jamais `invoke` directement (règle ESLint).
 import { Channel, invoke } from '@tauri-apps/api/core';
+import i18next from 'i18next';
 
 import type {
   AgentKeyEntry,
@@ -166,9 +167,16 @@ export function sshPickKeyFile(): Promise<KeyFileRef | null> {
   return call<KeyFileRef | null>('ssh_pick_key_file');
 }
 
-/** Ouvre un lien http(s) dans le navigateur du système (revalidé par le cœur). */
-export function openExternalUrl(url: string): Promise<void> {
-  return call<undefined>('open_external_url', { url });
+/**
+ * Demande l'ouverture d'un lien http(s) dans le navigateur du système. Le cœur revalide
+ * l'adresse et affiche lui-même une confirmation native (ADR-051) : `false` si l'utilisateur
+ * a refusé. La langue ne sert qu'à choisir le texte de cette confirmation.
+ */
+export function openExternalUrl(url: string): Promise<boolean> {
+  return call<boolean>('open_external_url', {
+    url,
+    language: i18next.resolvedLanguage ?? i18next.language,
+  });
 }
 
 // ------------------------------------------------------------------ terminal local

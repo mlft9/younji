@@ -179,11 +179,6 @@
     "confirmBroadcast_one": "Coller dans {{count}} session",
     "confirmBroadcast_other": "Coller dans {{count}} sessions"
   },
-  "link": {
-    "title": "Ouvrir ce lien ?",
-    "description": "Le texte affiché dans le terminal peut différer de l'adresse réelle. Vérifiez-la avant de l'ouvrir dans votre navigateur :",
-    "open": "Ouvrir dans le navigateur"
-  },
   "shortcuts": {
     "keys": {
       "ctrl": "Ctrl",
@@ -226,7 +221,8 @@
     },
     "url": {
       "invalid": "Ce lien n'est pas autorisé : seuls les liens http et https peuvent être ouverts.",
-      "open_failed": "Le navigateur n'a pas pu être lancé."
+      "open_failed": "Le navigateur n'a pas pu être lancé.",
+      "busy": "Une demande d'ouverture de lien est déjà en cours. Réessayez dans quelques secondes."
     },
     "ssh": {
       "invalid_host": "Adresse d'hôte invalide. Indiquez un nom d'hôte ou une adresse IP.",

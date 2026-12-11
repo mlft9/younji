@@ -72,7 +72,6 @@ export interface ConnectSecrets {
 /** Fenêtres de confirmation affichées par le composant. */
 export interface TerminalUiHandlers {
   confirmPaste: (analysis: PasteAnalysis) => void;
-  confirmLink: (url: string) => void;
 }
 
 /**
@@ -135,10 +134,13 @@ export class TerminalSession {
       cursorBlink: true,
       fontFamily: TERMINAL_FONT_FAMILY,
       fontSize: useSettings.getState().terminalFontSize,
-      // Liens OSC 8 : le texte affiché peut différer de la cible, d'où une confirmation.
+      // Liens OSC 8 : le texte affiché peut différer de la cible. La confirmation qui montre
+      // l'adresse réelle est affichée par le cœur (fenêtre native, ADR-051), pas par l'interface.
       linkHandler: {
         activate: (event, uri) => {
-          if (isOpenGesture(event) && isOpenableUrl(uri)) this.ui?.confirmLink(uri);
+          if (isOpenGesture(event) && isOpenableUrl(uri)) {
+            void openExternalUrl(uri).catch(() => undefined);
+          }
         },
         allowNonHttpProtocols: false,
       },
@@ -159,7 +161,7 @@ export class TerminalSession {
     this.terminal.loadAddon(this.search);
     this.terminal.loadAddon(new Unicode11Addon());
     this.terminal.unicode.activeVersion = '11';
-    // Liens détectés dans le texte : ouverts directement au Ctrl+clic (adresse visible).
+    // Liens détectés dans le texte : Ctrl+clic, puis confirmation native du cœur (ADR-051).
     this.terminal.loadAddon(
       new WebLinksAddon((event, uri) => {
         if (isOpenGesture(event) && isOpenableUrl(uri)) {

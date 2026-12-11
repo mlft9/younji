@@ -3,9 +3,9 @@
 // - Seuls http: et https: sont ouverts, jamais file:, javascript:, ni un schéma d'application.
 // - L'ouverture demande un geste explicite : Ctrl+clic (Cmd+clic n'existe pas sur nos
 //   plateformes), pour qu'un simple clic de sélection n'ouvre rien.
-// - Un lien OSC 8 peut afficher un texte différent de sa cible : il passe par une
-//   confirmation qui montre l'adresse réelle.
-// Le cœur Rust revalide toujours l'adresse avant d'ouvrir le navigateur.
+// - Ce filtre n'est qu'un confort (pas d'appel inutile) : le cœur Rust revalide l'adresse et
+//   affiche lui-même une confirmation native qui montre le site et l'adresse réelle (ADR-051).
+//   Une dépendance compromise qui appellerait le cœur directement passe par la même fenêtre.
 
 /** Longueur maximale d'une adresse ouverte (identique au cœur). */
 export const MAX_URL_LENGTH = 2048;

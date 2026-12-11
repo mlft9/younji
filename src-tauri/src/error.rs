@@ -33,6 +33,8 @@ impl AppError {
     pub const URL_INVALID: Self = Self::new("url.invalid");
     /// Le navigateur du système n'a pas pu être lancé.
     pub const URL_OPEN_FAILED: Self = Self::new("url.open_failed");
+    /// Une confirmation d'ouverture est déjà affichée, ou une demande vient d'être refusée.
+    pub const URL_BUSY: Self = Self::new("url.busy");
     /// Erreur interne inattendue.
     pub const INTERNAL: Self = Self::new("internal");
     /// Coffre verrouillé (même code que `VaultError::Locked`).
@@ -98,6 +100,7 @@ impl AppError {
         Self::DIALOG_FAILED,
         Self::URL_INVALID,
         Self::URL_OPEN_FAILED,
+        Self::URL_BUSY,
         Self::INTERNAL,
         Self::VAULT_LOCKED,
         Self::HOST_WITHOUT_IDENTITY,
