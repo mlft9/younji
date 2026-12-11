@@ -72,6 +72,8 @@ Younji a demandé à bénéficier du programme de signature de code gratuite pou
 
 *Windows code signing: an application to the SignPath Foundation open source program is pending. Current installers are **not** signed by SignPath yet.*
 
+Les règles de signature (ce qui est signé, rôles, confidentialité) sont décrites dans la [politique de signature de code](docs/CODE_SIGNING_POLICY.md) (*[Code signing policy](docs/CODE_SIGNING_POLICY.md)*).
+
 ### Vérifier ce que vous téléchargez
 Chaque release publie les empreintes `SHA256SUMS.txt` et une **attestation de provenance** qui prouve que les fichiers ont été compilés par la CI GitHub du dépôt, à partir du code public.
 
