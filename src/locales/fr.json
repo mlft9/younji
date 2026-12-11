@@ -422,7 +422,12 @@
       "network": "Le serveur de mises à jour est injoignable.",
       "signature_invalid": "Signature de la mise à jour invalide : installation refusée.",
       "failed": "La mise à jour a échoué.",
-      "none": "Aucune mise à jour en attente : recherchez d'abord une mise à jour."
+      "none": "Aucune mise à jour en attente : recherchez d'abord une mise à jour.",
+      "release_not_found": "Aucune version publiée n'a été trouvée sur le serveur de mises à jour.",
+      "platform_unavailable": "Aucune mise à jour n'est publiée pour ce système.",
+      "download_failed": "Le téléchargement de la mise à jour a échoué. Réessayez plus tard.",
+      "install_failed": "L'installation de la mise à jour a échoué.",
+      "install_cancelled": "Installation annulée : l'autorisation administrateur a été refusée."
     },
     "hosts": {
       "identity_required": "Choisissez une identité, ou une autre façon de s'authentifier."
@@ -511,17 +516,17 @@
       "height": "Hauteur (px)",
       "rdpNoIdentityHint": "Rien n'est enregistré : sous Windows, mstsc demande le mot de passe ; sous Linux, un mot de passe enregistré (sur l'hôte ou dans une identité) est nécessaire.",
       "rdpExternalHint": "La session s'ouvre dans le client Bureau à distance du système (mstsc sous Windows, xfreerdp3 sous Linux), dans une fenêtre séparée. L'affichage dans un onglet de Younji est prévu à l'étape 12.",
-      "auth": "Authentification",
+      "authAsk": "Rien d'enregistré (demander à chaque connexion)",
+      "noIdentities": "Aucune identité pour l'instant : créez-en une dans la section Clés, ou choisissez « Clé et/ou mot de passe pour cet hôte ».",
+      "authIdentity": "Identité enregistrée (partagée entre hôtes)",
       "authMode": "Identifiants",
       "authDirect": "Clé et/ou mot de passe pour cet hôte",
-      "authIdentity": "Identité enregistrée (partagée entre hôtes)",
-      "authAsk": "Rien d'enregistré (demander à chaque connexion)",
-      "chooseIdentity": "Choisir une identité…",
-      "noIdentities": "Aucune identité pour l'instant : créez-en une dans la section Clés, ou choisissez « Clé et/ou mot de passe pour cet hôte ».",
-      "key": "Clé du coffre",
       "importKey": "Importer une clé…",
+      "auth": "Authentification",
+      "chooseIdentity": "Choisir une identité…",
+      "rdpPasswordHint": "Facultatif. Sous Linux, un mot de passe enregistré est nécessaire pour ouvrir la session dans xfreerdp3.",
       "passwordHint": "Facultatif. Avec une clé, la clé est essayée d'abord, le mot de passe ensuite si le serveur la refuse. Sans clé ni mot de passe, ils sont demandés à chaque connexion.",
-      "rdpPasswordHint": "Facultatif. Sous Linux, un mot de passe enregistré est nécessaire pour ouvrir la session dans xfreerdp3."
+      "key": "Clé du coffre"
     },
     "openRdp": "Ouvrir dans un onglet",
     "rdpLaunched": "{{name}} : session ouverte dans le client Bureau à distance du système (fenêtre séparée). Le mot de passe a été transmis sans passer par la ligne de commande.",

@@ -422,7 +422,12 @@
       "network": "The update server is unreachable.",
       "signature_invalid": "Invalid update signature: installation refused.",
       "failed": "The update failed.",
-      "none": "No pending update: check for updates first."
+      "none": "No pending update: check for updates first.",
+      "release_not_found": "No published release was found on the update server.",
+      "platform_unavailable": "No update is published for this system.",
+      "download_failed": "Downloading the update failed. Try again later.",
+      "install_failed": "Installing the update failed.",
+      "install_cancelled": "Installation cancelled: administrator authorization was denied."
     },
     "hosts": {
       "identity_required": "Choose an identity, or another way to authenticate."
@@ -511,17 +516,17 @@
       "height": "Height (px)",
       "rdpNoIdentityHint": "Nothing is saved: on Windows, mstsc asks for the password; on Linux, a saved password (on the host or in an identity) is required.",
       "rdpExternalHint": "The session opens in the system Remote Desktop client (mstsc on Windows, xfreerdp3 on Linux), in a separate window. Display in a Younji tab is planned for step 12.",
-      "auth": "Authentication",
+      "authAsk": "Nothing saved (ask on every connection)",
+      "noIdentities": "No identity yet: create one in the Keys section, or choose “Key and/or password for this host”.",
+      "authIdentity": "Saved identity (shared between hosts)",
       "authMode": "Credentials",
       "authDirect": "Key and/or password for this host",
-      "authIdentity": "Saved identity (shared between hosts)",
-      "authAsk": "Nothing saved (ask on every connection)",
-      "chooseIdentity": "Choose an identity…",
-      "noIdentities": "No identity yet: create one in the Keys section, or choose “Key and/or password for this host”.",
-      "key": "Vault key",
       "importKey": "Import a key…",
+      "auth": "Authentication",
+      "chooseIdentity": "Choose an identity…",
+      "rdpPasswordHint": "Optional. On Linux, a saved password is required to open the session in xfreerdp3.",
       "passwordHint": "Optional. With a key, the key is tried first, then the password if the server rejects it. With neither, they are asked on every connection.",
-      "rdpPasswordHint": "Optional. On Linux, a saved password is required to open the session in xfreerdp3."
+      "key": "Vault key"
     },
     "openRdp": "Open in a tab",
     "rdpLaunched": "{{name}}: session opened in the system Remote Desktop client (separate window). The password was passed without using the command line.",
