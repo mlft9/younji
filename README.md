@@ -63,7 +63,14 @@ Téléchargez la dernière version sur la page [Releases](https://github.com/mlf
 | Debian, Ubuntu | `Younji_<version>_amd64.deb` | `sudo apt install ./Younji_<version>_amd64.deb` |
 | Autres Linux | `Younji_<version>_amd64.AppImage` | `chmod +x` puis lancer le fichier |
 
-> **Windows SmartScreen** : les installeurs ne portent pas encore de signature de code Microsoft (demande en cours). Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur *Informations complémentaires*, puis *Exécuter quand même*, après avoir vérifié le fichier comme ci-dessous.
+> **Windows SmartScreen** : les installeurs ne portent pas encore de signature de code Microsoft (demande en cours, voir ci-dessous). Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur *Informations complémentaires*, puis *Exécuter quand même*, après avoir vérifié le fichier comme ci-dessous.
+
+### Signature de code Windows
+Younji a demandé à bénéficier du programme de signature de code gratuite pour l'open source de [SignPath Foundation](https://signpath.org/). **La signature n'est pas encore active** : les installeurs publiés jusqu'ici ne sont pas signés par SignPath. Une fois la demande acceptée, les installeurs Windows seront signés à partir du code public de ce dépôt, par la CI GitHub, et chaque release l'indiquera :
+
+> Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+*Windows code signing: an application to the SignPath Foundation open source program is pending. Current installers are **not** signed by SignPath yet.*
 
 ### Vérifier ce que vous téléchargez
 Chaque release publie les empreintes `SHA256SUMS.txt` et une **attestation de provenance** qui prouve que les fichiers ont été compilés par la CI GitHub du dépôt, à partir du code public.

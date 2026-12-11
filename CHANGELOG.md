@@ -5,6 +5,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+### Modifié
+- README et notes des releases GitHub : mention de la demande de signature de code Windows auprès de SignPath Foundation, en précisant que la signature n'est pas encore active (les notes de `latest.json` affichées dans l'application ne changent pas).
+
 ## [0.2.0] - 2026-12-11
 
 ### Ajouté
