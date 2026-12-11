@@ -156,6 +156,7 @@
     "menu": "Terminal actions",
     "copy": "Copy",
     "paste": "Paste",
+    "pasteBlocked": "Clipboard access is blocked. To paste, use {{shortcut}}.",
     "search": "Search"
   },
   "search": {
