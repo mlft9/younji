@@ -770,3 +770,12 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 - Une signature faite avec une mauvaise clé, ou sans la bonne version, fait échouer le run avant toute release.
 - Garde-fou `tests/security/release-workflow.test.ts` : la clé ne doit apparaître que dans l'étape de signature.
 
+## ADR-049 — Clé publique de mise à jour corrigée (paire de production `12D3F3E3586D17B3`)
+**Statut** : Acceptée (11/12/2026) — décision du porteur. Remplace la valeur de clé publique d'ADR-047 (le reste d'ADR-047 est inchangé).
+**Contexte** : le premier run de `release.yml` (tag `v0.2.0-1`) a échoué au job `publish` : la signature des installeurs portait l'identifiant `12D3F3E3586D17B3` (clé privée de l'environnement `release`, fichier `younji-prod.key`), alors que `tauri.conf.json` embarquait la clé publique `F3C4AA0D8A83B02C`, issue d'une autre paire générée auparavant. La vérification de `scripts/release.ts` (ADR-048) a bloqué la publication avant toute release.
+**Décision** : `plugins.updater.pubkey` reçoit la clé publique de la paire de production (`12D3F3E3586D17B3`). Version portée à 0.2.0-2 : les binaires compilés pour `v0.2.0-1` embarquent l'ancienne clé et ne doivent jamais être publiés ; le tag `v0.2.0-1` est abandonné.
+**Conséquences** :
+- Aucune version distribuée n'embarquait l'ancienne clé : pas de rupture de la chaîne de mise à jour.
+- L'ancienne paire `F3C4AA0D8A83B02C` ne doit plus servir ; le porteur peut la détruire. La paire de production et sa passphrase sont sauvegardées hors ligne (`MISES_A_JOUR.md` §1).
+- Le contrôle d'identifiant de clé avant publication a prouvé son utilité : sans lui, la release serait partie et aucune application installée n'aurait accepté la mise à jour.
+

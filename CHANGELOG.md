@@ -5,7 +5,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
-## [0.2.0-1] - 2026-12-11
+## [0.2.0-2] - 2026-12-11
+
+### Corrigé
+- Clé publique de mise à jour remplacée par celle de la paire de production (`12D3F3E3586D17B3`) : la pré-version 0.2.0-1, signée avec cette clé mais compilée avec l'ancienne, n'a pas été publiée (ADR-049).
 
 ### Sécurité
 - Passage à Tauri 2.13 (gtk-rs 0.19, glib 0.22) : corrige l'avis RUSTSEC-2024-0429 / GHSA-wrw7-89jp-8q8g (comportement indéfini dans `glib::VariantStrIter`, code jamais appelé par Younji) et supprime `proc-macro-error`, non maintenue, dont l'exception cargo-deny (RUSTSEC-2024-0370) est retirée. Version minimale de Rust relevée à 1.94, exigée par les nouvelles versions de Tauri.
