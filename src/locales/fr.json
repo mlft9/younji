@@ -421,7 +421,12 @@
       "network": "Le serveur de mises à jour est injoignable.",
       "signature_invalid": "Signature de la mise à jour invalide : installation refusée.",
       "failed": "La mise à jour a échoué.",
-      "none": "Aucune mise à jour en attente : recherchez d'abord une mise à jour."
+      "none": "Aucune mise à jour en attente : recherchez d'abord une mise à jour.",
+      "release_not_found": "Aucune version publiée n'a été trouvée sur le serveur de mises à jour.",
+      "platform_unavailable": "Aucune mise à jour n'est publiée pour ce système.",
+      "download_failed": "Le téléchargement de la mise à jour a échoué. Réessayez plus tard.",
+      "install_failed": "L'installation de la mise à jour a échoué.",
+      "install_cancelled": "Installation annulée : l'autorisation administrateur a été refusée."
     }
   },
   "vault": {

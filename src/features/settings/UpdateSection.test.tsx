@@ -53,4 +53,28 @@ describe('mises à jour', () => {
     await user.click(screen.getByRole('button', { name: 'Rechercher une mise à jour' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('pas encore configurées');
   });
+
+  it('distingue un manifeste introuvable d’un échec générique', async () => {
+    const user = userEvent.setup();
+    vi.mocked(ipc.appUpdateCheck).mockRejectedValue({ code: 'update.release_not_found' });
+    render(<UpdateSection />);
+    await user.click(screen.getByRole('button', { name: 'Rechercher une mise à jour' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Aucune version publiée');
+    expect(alert).not.toHaveTextContent('La mise à jour a échoué');
+  });
+
+  it('signale un échec de téléchargement pendant l’installation', async () => {
+    const user = userEvent.setup();
+    vi.mocked(ipc.appUpdateCheck).mockResolvedValue({
+      version: '0.2.0',
+      currentVersion: '0.1.0',
+      notes: null,
+    });
+    vi.mocked(ipc.appUpdateInstall).mockRejectedValue({ code: 'update.download_failed' });
+    render(<UpdateSection />);
+    await user.click(screen.getByRole('button', { name: 'Rechercher une mise à jour' }));
+    await user.click(await screen.findByRole('button', { name: 'Installer et redémarrer' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le téléchargement');
+  });
 });
