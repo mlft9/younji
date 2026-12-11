@@ -5,6 +5,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.2.0] - 2026-12-11
+
 ### Ajouté
 - Bureau à distance intégré : quand aucun mot de passe n'est enregistré pour l'hôte, l'onglet le demande à la connexion (envoyé une seule fois au cœur, jamais enregistré). Auparavant, la connexion échouait avec un message parlant à tort de Linux et de FreeRDP, y compris sous Windows.
 - « Nouvel hôte » : choix d'une clé du coffre et/ou d'un mot de passe directement pour l'hôte, sans créer d'identité ; import d'une clé depuis le formulaire. Les identités restent proposées pour partager des accès entre plusieurs hôtes (ADR-050).
