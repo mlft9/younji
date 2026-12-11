@@ -221,4 +221,25 @@ describe('onglet RDP', () => {
       expect(ipc.rdpNativeOpen).toHaveBeenCalledTimes(2);
     });
   });
+
+  it("demande le mot de passe quand le coffre n'en a aucun, sans le garder", async () => {
+    const user = userEvent.setup();
+    vi.mocked(ipc.rdpNativeOpen).mockRejectedValueOnce({ code: 'rdp.password_required' });
+    const id = openTab();
+    render(<Panel id={id} />);
+    const field = await screen.findByLabelText('Mot de passe');
+    expect(vi.mocked(ipc.rdpNativeOpen).mock.calls[0]?.[0]).not.toHaveProperty('password');
+    await user.type(field, 'pw-saisi');
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    await vi.waitFor(() => {
+      expect(ipc.rdpNativeOpen).toHaveBeenCalledTimes(2);
+    });
+    expect(vi.mocked(ipc.rdpNativeOpen).mock.calls[1]?.[0]).toMatchObject({
+      hostId: 'h-rdp',
+      password: 'pw-saisi',
+    });
+    // Le mot de passe ne reste ni dans l'état des onglets ni à l'écran.
+    expect(JSON.stringify(useSessions.getState().tabs)).not.toContain('pw-saisi');
+    expect(screen.queryByLabelText('Mot de passe')).toBeNull();
+  });
 });

@@ -586,7 +586,7 @@ RDP intégré (étape 12, ADR-044). Même principe : l'hôte est désigné par s
 
 | Commande | Entrée | Sortie | Permission |
 |---|---|---|---|
-| `rdp_native_open` | `hostId`, `width`, `height` (200–8192), `keyboardLayout`, `onEvent: Channel<RdpEventDto>`, `onFrame: Channel<octets>` | `RdpSessionId` (entier opaque) ; `book.not_rdp`, `vault.locked`, `rdp.password_required`, `rdp.invalid_input` (taille hors bornes), `rdp.engine_not_found`, `ssh.too_many_sessions` (8 sessions) | `allow-rdp-native-open` |
+| `rdp_native_open` | `hostId`, `width`, `height` (200–8192), `keyboardLayout`, `password` (facultatif : saisi dans l'onglet, accepté seulement si le coffre n'en a aucun pour l'hôte, sinon `rdp.invalid_input`), `onEvent: Channel<RdpEventDto>`, `onFrame: Channel<octets>` | `RdpSessionId` (entier opaque) ; `book.not_rdp`, `vault.locked`, `rdp.password_required`, `rdp.invalid_input` (taille hors bornes), `rdp.engine_not_found`, `ssh.too_many_sessions` (8 sessions) | `allow-rdp-native-open` |
 | `rdp_native_certificate_decision` | `sessionId`, `accept` | aucune ; `rdp.no_pending_certificate` si rien n'attend | `allow-rdp-native-certificate-decision` |
 | `rdp_native_input` | `sessionId`, `events[]` (128 max) : `key { scancode, extended, pressed }`, `mouseMove { x, y }`, `mouseButton { button, pressed }`, `wheel { delta, horizontal }`, `releaseAll` | aucune ; `rdp.invalid_input` hors bornes | `allow-rdp-native-input` |
 | `rdp_native_resize` | `sessionId`, `width`, `height` | aucune | `allow-rdp-native-resize` |

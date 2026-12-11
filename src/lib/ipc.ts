@@ -228,14 +228,22 @@ export interface RdpListeners {
 
 /**
  * Ouvre un hôte RDP du carnet dans un onglet (moteur intégré). Le cœur lit l'hôte et son mot
- * de passe dans le coffre : l'interface ne désigne que l'hôte.
+ * de passe dans le coffre : l'interface ne désigne que l'hôte. `password` n'est envoyé que si
+ * le coffre n'en a aucun (saisi dans l'onglet, pour cette seule ouverture, jamais enregistré).
  */
 export function rdpNativeOpen(
-  request: { hostId: EntryId; width: number; height: number; keyboardLayout: number },
+  request: {
+    hostId: EntryId;
+    width: number;
+    height: number;
+    keyboardLayout: number;
+    password?: string;
+  },
   listeners: RdpListeners,
 ): Promise<RdpSessionId> {
   return call<RdpSessionId>('rdp_native_open', {
     ...request,
+    password: request.password ?? null,
     onEvent: new Channel<RdpEvent>(listeners.onEvent),
     onFrame: new Channel<ArrayBuffer>(listeners.onFrame),
   });
