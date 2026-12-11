@@ -421,7 +421,12 @@
       "network": "The update server is unreachable.",
       "signature_invalid": "Invalid update signature: installation refused.",
       "failed": "The update failed.",
-      "none": "No pending update: check for updates first."
+      "none": "No pending update: check for updates first.",
+      "release_not_found": "No published release was found on the update server.",
+      "platform_unavailable": "No update is published for this system.",
+      "download_failed": "Downloading the update failed. Try again later.",
+      "install_failed": "Installing the update failed.",
+      "install_cancelled": "Installation cancelled: administrator authorization was denied."
     }
   },
   "vault": {

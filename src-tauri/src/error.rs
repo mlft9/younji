@@ -75,6 +75,16 @@ impl AppError {
     pub const UPDATE_SIGNATURE: Self = Self::new("update.signature_invalid");
     /// Mise à jour impossible (autre cause).
     pub const UPDATE_FAILED: Self = Self::new("update.failed");
+    /// Aucun manifeste de mise à jour publié (aucune release « latest »).
+    pub const UPDATE_RELEASE_NOT_FOUND: Self = Self::new("update.release_not_found");
+    /// Aucune mise à jour publiée pour ce système.
+    pub const UPDATE_PLATFORM_UNAVAILABLE: Self = Self::new("update.platform_unavailable");
+    /// Téléchargement du paquet de mise à jour échoué (réseau ou taille excessive).
+    pub const UPDATE_DOWNLOAD_FAILED: Self = Self::new("update.download_failed");
+    /// Installation du paquet échouée.
+    pub const UPDATE_INSTALL_FAILED: Self = Self::new("update.install_failed");
+    /// Installation annulée (autorisation administrateur refusée).
+    pub const UPDATE_INSTALL_CANCELLED: Self = Self::new("update.install_cancelled");
     /// Aucune mise à jour en attente (vérifier d'abord).
     pub const UPDATE_NONE: Self = Self::new("update.none");
 
@@ -110,6 +120,11 @@ impl AppError {
         Self::UPDATE_SIGNATURE,
         Self::UPDATE_FAILED,
         Self::UPDATE_NONE,
+        Self::UPDATE_RELEASE_NOT_FOUND,
+        Self::UPDATE_PLATFORM_UNAVAILABLE,
+        Self::UPDATE_DOWNLOAD_FAILED,
+        Self::UPDATE_INSTALL_FAILED,
+        Self::UPDATE_INSTALL_CANCELLED,
     ];
 
     /// Crée une erreur à partir d'un code. Le code doit exister dans `src/locales/*.json`.
