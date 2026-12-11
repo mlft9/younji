@@ -11,7 +11,10 @@ interface TerminalContextMenuProps {
   onCopy: () => void;
   onPaste: () => void;
   onSearch: () => void;
+  /** Fermeture par un clic ailleurs : le focus reste là où l'utilisateur a cliqué. */
   onClose: () => void;
+  /** Fermeture par Échap : le focus revient au terminal. */
+  onDismiss: () => void;
 }
 
 /** Menu du clic droit dans le terminal (SSH-05). Navigable au clavier, fermé par Échap. */
@@ -23,6 +26,7 @@ export function TerminalContextMenu({
   onPaste,
   onSearch,
   onClose,
+  onDismiss,
 }: TerminalContextMenuProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
@@ -59,7 +63,7 @@ export function TerminalContextMenu({
         const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
         if (e.key === 'Escape') {
           e.preventDefault();
-          onClose();
+          onDismiss();
         } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault();
           const step = e.key === 'ArrowDown' ? 1 : -1;

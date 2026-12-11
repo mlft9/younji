@@ -1,8 +1,10 @@
 import '@xterm/xterm/css/xterm.css';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { resolveTheme, systemPrefersDark, watchSystemTheme } from '@/features/settings/theme';
+import { formatShortcut } from '@/features/shortcuts/shortcuts';
 import { useBroadcast } from '@/stores/broadcast';
 import { useSessions } from '@/stores/sessions';
 import { useSettings } from '@/stores/settings';
@@ -13,6 +15,9 @@ import { TerminalContextMenu } from './TerminalContextMenu';
 import { TerminalSearch } from './TerminalSearch';
 import { terminalSession } from './TerminalSession';
 
+/** Durée d'affichage de l'indication « collez avec le raccourci clavier ». */
+const PASTE_HINT_MS = 5000;
+
 interface TerminalViewProps {
   tabId: string;
   active: boolean;
@@ -22,6 +27,7 @@ interface TerminalViewProps {
 
 /** Terminal xterm.js d'un onglet (SSH-02, SSH-05). Reste monté quand l'onglet est masqué. */
 export function TerminalView({ tabId, active, interactive }: TerminalViewProps) {
+  const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const searchOpen = useSessions((s) => s.tabs.find((t) => t.id === tabId)?.searchOpen ?? false);
   const update = useSessions((s) => s.update);
@@ -35,6 +41,8 @@ export function TerminalView({ tabId, active, interactive }: TerminalViewProps) 
       ? tabs.filter((tab) => targets.includes(tab.id))
       : [];
   const [menu, setMenu] = useState<{ x: number; y: number; canCopy: boolean } | null>(null);
+  // Collage depuis le menu impossible (accès au presse-papiers refusé par la WebView).
+  const [pasteBlocked, setPasteBlocked] = useState(false);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -70,12 +78,38 @@ export function TerminalView({ tabId, active, interactive }: TerminalViewProps) 
     setMenu(null);
   }, []);
 
+  // Le menu prend le focus pour la navigation au clavier : après une action ou Échap, il
+  // revient au terminal pour pouvoir taper (Entrée) sans recliquer.
+  const dismissMenu = useCallback(() => {
+    setMenu(null);
+    terminalSession(tabId).focus();
+  }, [tabId]);
+
+  useEffect(() => {
+    if (!pasteBlocked) return undefined;
+    const timer = window.setTimeout(() => {
+      setPasteBlocked(false);
+    }, PASTE_HINT_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [pasteBlocked]);
+
   async function pasteFromClipboard() {
+    // Focus rendu avant la lecture : si le collage demande une confirmation, la fenêtre de
+    // confirmation le prendra ensuite.
+    terminalSession(tabId).focus();
+    let text: string;
     try {
-      terminalSession(tabId).paste(await navigator.clipboard.readText());
+      text = await navigator.clipboard.readText();
     } catch {
-      // Lecture du presse-papiers refusée : Ctrl+Maj+V et Maj+Inser restent disponibles.
+      // Lecture refusée (autorisation « Bloquer » de WebView2, choix recommandé : sinon tout
+      // script de l'interface pourrait lire le presse-papiers). Le raccourci clavier passe par
+      // l'événement natif de collage et n'a pas besoin de cette autorisation.
+      setPasteBlocked(true);
+      return;
     }
+    terminalSession(tabId).paste(text);
   }
 
   return (
@@ -102,17 +136,26 @@ export function TerminalView({ tabId, active, interactive }: TerminalViewProps) 
       {menu && (
         <TerminalContextMenu
           {...menu}
-          onCopy={() =>
-            void terminalSession(tabId)
-              .copySelection()
-              .catch(() => undefined)
-          }
+          onCopy={() => {
+            const session = terminalSession(tabId);
+            session.focus();
+            void session.copySelection().catch(() => undefined);
+          }}
           onPaste={() => void pasteFromClipboard()}
           onSearch={() => {
             update(tabId, { searchOpen: true });
           }}
           onClose={closeMenu}
+          onDismiss={dismissMenu}
         />
+      )}
+      {pasteBlocked && (
+        <p
+          role="status"
+          className="absolute top-2 left-1/2 z-40 -translate-x-1/2 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md"
+        >
+          {t('terminal.pasteBlocked', { shortcut: formatShortcut('paste', t) })}
+        </p>
       )}
       {pasteRequest && (
         <PasteConfirmDialog

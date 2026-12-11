@@ -5,6 +5,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+### Corrigé
+- Terminal : après « Coller » ou « Copier » dans le menu du clic droit (ou Échap), le focus revient au terminal ; il n'est plus nécessaire de recliquer pour taper Entrée. Si l'accès au presse-papiers a été bloqué dans WebView2, « Coller » indique d'utiliser Ctrl+Maj+V au lieu de ne rien faire.
+
 ### Sécurité
 - Ouverture des liens externes : la confirmation est désormais affichée par le cœur Rust, dans une fenêtre native qui montre le site et l'adresse complète, pour tous les liens (et plus seulement OSC 8). Une dépendance npm compromise ne peut plus ouvrir une adresse (et y faire fuiter des données) sans l'accord de l'utilisateur. Le bouton par défaut refuse, un « Ouvrir » moins de 2 s après l'affichage vaut refus, une seule confirmation à la fois, pause croissante après chaque refus (ADR-051).
 
