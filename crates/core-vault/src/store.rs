@@ -476,6 +476,8 @@ mod tests {
             tags: vec![],
             notes: "notes privées".into(),
             protocol: HostProtocol::default(),
+            key_id: None,
+            password: PasswordChange::Keep,
         })
         .unwrap();
         data

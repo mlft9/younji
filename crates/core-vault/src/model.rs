@@ -164,8 +164,26 @@ fn check_protocol(protocol: &HostProtocol) -> Result<(), VaultError> {
     }
 }
 
+/// Authentification d'un hôte : identité **ou** clé/mot de passe propres, jamais les deux (pour
+/// qu'il n'y ait aucun doute sur le secret envoyé) ; pas de clé SSH sur un hôte RDP.
+fn check_host_auth(
+    protocol: &HostProtocol,
+    has_identity: bool,
+    has_key: bool,
+    has_password: bool,
+) -> Result<(), VaultError> {
+    if (has_identity && (has_key || has_password)) || (has_key && protocol.is_rdp()) {
+        return Err(VaultError::HostAuthConflict);
+    }
+    Ok(())
+}
+
 /// Hôte du carnet (HST-01).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+///
+/// L'authentification vient soit d'une identité partagée (`identity_id`), soit d'une clé du
+/// coffre et/ou d'un mot de passe propres à l'hôte (`key_id`, `password`), jamais des deux.
+/// Pas de `Debug` dérivé : le mot de passe est un secret.
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Host {
     /// Identifiant.
@@ -189,6 +207,36 @@ pub struct Host {
     /// Protocole (SSH par défaut, pour les coffres créés avant l'étape 8).
     #[serde(default)]
     pub protocol: HostProtocol,
+    /// Clé du coffre utilisée directement, sans identité (SSH seulement). Exclusive avec
+    /// `identity_id`. Absente des coffres antérieurs, et omise à l'écriture si vide.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_id: Option<EntryId>,
+    /// Mot de passe enregistré directement, sans identité. Exclusif avec `identity_id`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_optional_secret"
+    )]
+    pub password: Option<SecretString>,
+}
+
+impl Host {
+    /// Vrai si l'hôte porte lui-même un moyen d'authentification (clé ou mot de passe).
+    pub fn has_direct_auth(&self) -> bool {
+        self.key_id.is_some() || self.password.is_some()
+    }
+}
+
+impl fmt::Debug for Host {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Host")
+            .field("id", &self.id)
+            .field("protocol", &self.protocol)
+            .field("identity_id", &self.identity_id)
+            .field("key_id", &self.key_id)
+            .field("has_password", &self.password.is_some())
+            .finish_non_exhaustive()
+    }
 }
 
 /// Groupe d'hôtes, à un seul niveau (HST-02).
@@ -383,8 +431,8 @@ pub struct MergeCounts {
     pub skipped: usize,
 }
 
-/// Saisie d'un hôte (création si `id` est `None`).
-#[derive(Debug, Clone)]
+/// Saisie d'un hôte (création si `id` est `None`). Pas de `Debug` : peut contenir un secret.
+#[derive(Clone)]
 pub struct HostInput {
     /// Hôte à modifier, ou `None` pour en créer un.
     pub id: Option<EntryId>,
@@ -406,9 +454,14 @@ pub struct HostInput {
     pub notes: String,
     /// Protocole.
     pub protocol: HostProtocol,
+    /// Clé du coffre propre à l'hôte (exclusive avec `identity_id`, SSH seulement).
+    pub key_id: Option<EntryId>,
+    /// Mot de passe propre à l'hôte (exclusif avec `identity_id`).
+    pub password: PasswordChange,
 }
 
-/// Changement du mot de passe d'une identité.
+/// Changement d'un mot de passe enregistré (identité ou hôte).
+#[derive(Clone)]
 pub enum PasswordChange {
     /// Garder le mot de passe actuel.
     Keep,
@@ -781,6 +834,18 @@ impl VaultData {
                     && check_notes(&host.notes).is_ok()
                     && check_protocol(&host.protocol).is_ok()
                     && host.identity_id.is_none_or(|i| self.identity(i).is_ok())
+                    && host.key_id.is_none_or(|k| self.key(k).is_ok())
+                    && host
+                        .password
+                        .as_ref()
+                        .is_none_or(|p| check_secret(p).is_ok())
+                    && check_host_auth(
+                        &host.protocol,
+                        host.identity_id.is_some(),
+                        host.key_id.is_some(),
+                        host.password.is_some(),
+                    )
+                    .is_ok()
                     && self.check_group(host.group_id).is_ok(),
             )?;
         }
@@ -959,7 +1024,28 @@ impl VaultData {
         if let Some(identity) = input.identity_id {
             self.identity(identity)?;
         }
+        if let Some(key) = input.key_id {
+            self.key(key)?;
+        }
+        if let PasswordChange::Set(secret) = &input.password {
+            check_secret(secret)?;
+        }
         self.check_group(input.group_id)?;
+        let existing = match input.id {
+            Some(id) => Some(self.host(id)?),
+            None => None,
+        };
+        let password = match input.password {
+            PasswordChange::Keep => existing.and_then(|h| h.password.clone()),
+            PasswordChange::Clear => None,
+            PasswordChange::Set(secret) => Some(secret),
+        };
+        check_host_auth(
+            &input.protocol,
+            input.identity_id.is_some(),
+            input.key_id.is_some(),
+            password.is_some(),
+        )?;
 
         let host = |id| Host {
             id,
@@ -972,6 +1058,8 @@ impl VaultData {
             tags,
             notes: input.notes,
             protocol: input.protocol,
+            key_id: input.key_id,
+            password,
         };
         match input.id {
             Some(id) => {
@@ -1145,10 +1233,12 @@ impl VaultData {
         Ok(())
     }
 
-    /// Supprime une clé, sauf si une identité l'utilise.
+    /// Supprime une clé, sauf si une identité ou un hôte l'utilise.
     pub fn delete_key(&mut self, id: EntryId) -> Result<(), VaultError> {
         self.key(id)?;
-        if self.identities.iter().any(|i| i.key_id == Some(id)) {
+        if self.identities.iter().any(|i| i.key_id == Some(id))
+            || self.hosts.iter().any(|h| h.key_id == Some(id))
+        {
             return Err(VaultError::KeyInUse);
         }
         self.keys.retain(|k| k.id != id);
@@ -1298,6 +1388,8 @@ mod tests {
             tags: vec!["lab".into()],
             notes: String::new(),
             protocol: HostProtocol::default(),
+            key_id: None,
+            password: PasswordChange::Keep,
         }
     }
 
@@ -1890,5 +1982,119 @@ mod tests {
         assert!(!json.contains("agentKey"));
         let back: VaultData = serde_json::from_str(&json).unwrap();
         assert!(back.identities[0].agent_key.is_none());
+    }
+
+    #[test]
+    fn hosts_can_carry_their_own_key_and_password() {
+        let mut data = VaultData::default();
+        let key = data.add_key(new_key()).unwrap();
+        let mut input = host_input("direct");
+        input.key_id = Some(key);
+        input.password = PasswordChange::Set(SecretString::from("pw"));
+        let id = data.upsert_host(input).unwrap();
+        let host = data.host(id).unwrap();
+        assert_eq!(host.key_id, Some(key));
+        assert!(host.password.is_some());
+        assert!(host.has_direct_auth());
+        // Le mot de passe n'apparaît jamais dans `Debug`.
+        assert!(!format!("{host:?}").contains("pw\""));
+        data.validate_all().unwrap();
+
+        // « Garder » conserve le mot de passe ; « retirer » l'efface.
+        let mut keep = host_input("direct");
+        keep.id = Some(id);
+        data.upsert_host(keep).unwrap();
+        assert!(data.host(id).unwrap().password.is_some());
+        assert_eq!(data.host(id).unwrap().key_id, None);
+        let mut clear = host_input("direct");
+        clear.id = Some(id);
+        clear.password = PasswordChange::Clear;
+        data.upsert_host(clear).unwrap();
+        assert!(!data.host(id).unwrap().has_direct_auth());
+
+        // Mot de passe vide ou clé inconnue : refusés.
+        let mut empty = host_input("x");
+        empty.password = PasswordChange::Set(SecretString::from(""));
+        assert_eq!(data.upsert_host(empty), Err(VaultError::InvalidSecret));
+        let mut unknown = host_input("x");
+        unknown.key_id = Some(Uuid::new_v4());
+        assert_eq!(data.upsert_host(unknown), Err(VaultError::EntryNotFound));
+    }
+
+    #[test]
+    fn host_auth_is_identity_or_direct_never_both() {
+        let mut data = VaultData::default();
+        let key = data.add_key(new_key()).unwrap();
+        let identity = data
+            .upsert_identity(identity_input(Some("pw"), None))
+            .unwrap();
+        let mut both = host_input("both");
+        both.identity_id = Some(identity);
+        both.key_id = Some(key);
+        assert_eq!(data.upsert_host(both), Err(VaultError::HostAuthConflict));
+        let mut both = host_input("both");
+        both.identity_id = Some(identity);
+        both.password = PasswordChange::Set(SecretString::from("pw"));
+        assert_eq!(data.upsert_host(both), Err(VaultError::HostAuthConflict));
+
+        // Passer d'un mot de passe propre à une identité exige de retirer le mot de passe.
+        let mut direct = host_input("h");
+        direct.password = PasswordChange::Set(SecretString::from("pw"));
+        let id = data.upsert_host(direct).unwrap();
+        let mut switch = host_input("h");
+        switch.id = Some(id);
+        switch.identity_id = Some(identity);
+        assert_eq!(data.upsert_host(switch), Err(VaultError::HostAuthConflict));
+        let mut switch = host_input("h");
+        switch.id = Some(id);
+        switch.identity_id = Some(identity);
+        switch.password = PasswordChange::Clear;
+        data.upsert_host(switch).unwrap();
+        assert!(!data.host(id).unwrap().has_direct_auth());
+
+        // Pas de clé SSH sur un hôte RDP (un mot de passe, si).
+        let rdp = HostProtocol::Rdp {
+            domain: String::new(),
+            resolution: RdpResolution::Fullscreen {},
+        };
+        let mut rdp_key = host_input("rdp");
+        rdp_key.protocol = rdp.clone();
+        rdp_key.key_id = Some(key);
+        assert_eq!(data.upsert_host(rdp_key), Err(VaultError::HostAuthConflict));
+        let mut rdp_pw = host_input("rdp");
+        rdp_pw.protocol = rdp;
+        rdp_pw.password = PasswordChange::Set(SecretString::from("pw"));
+        data.upsert_host(rdp_pw).unwrap();
+
+        // Une sauvegarde fabriquée qui mélange les deux est refusée.
+        let mut forged = data.clone();
+        let last = forged.hosts.len() - 1;
+        forged.hosts[last].identity_id = Some(identity);
+        assert_eq!(forged.validate_all(), Err(VaultError::InvalidFile));
+        let mut forged = data.clone();
+        forged.hosts[0].key_id = Some(Uuid::new_v4());
+        assert_eq!(forged.validate_all(), Err(VaultError::InvalidFile));
+    }
+
+    #[test]
+    fn keys_used_directly_by_a_host_cannot_be_deleted() {
+        let mut data = VaultData::default();
+        let key = data.add_key(new_key()).unwrap();
+        let mut input = host_input("h");
+        input.key_id = Some(key);
+        let host = data.upsert_host(input).unwrap();
+        assert_eq!(data.delete_key(key), Err(VaultError::KeyInUse));
+        data.delete_host(host).unwrap();
+        data.delete_key(key).unwrap();
+    }
+
+    #[test]
+    fn hosts_without_direct_auth_keep_their_serialized_form() {
+        let mut data = VaultData::default();
+        data.upsert_host(host_input("h")).unwrap();
+        let json = serde_json::to_string(&data).unwrap();
+        assert!(!json.contains("keyId") && !json.contains("password"));
+        let back: VaultData = serde_json::from_str(&json).unwrap();
+        assert!(!back.hosts[0].has_direct_auth());
     }
 }

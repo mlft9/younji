@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use core_import::{ConfigReport, merge_known_hosts};
 use core_vault::model::MAX_KNOWN_HOSTS_LEN;
-use core_vault::{HostInput, HostProtocol, MergeCounts, VaultData};
+use core_vault::{HostInput, HostProtocol, MergeCounts, PasswordChange, VaultData};
 use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
@@ -303,6 +303,8 @@ pub async fn import_ssh_config_apply(
                     tags: vec!["ssh-config".into()],
                     notes: String::new(),
                     protocol: HostProtocol::default(),
+                    key_id: None,
+                    password: PasswordChange::Keep,
                 })?;
             }
             Ok(chosen.len())
@@ -674,6 +676,8 @@ mod tests {
             tags: vec![],
             notes: String::new(),
             protocol: HostProtocol::default(),
+            key_id: None,
+            password: PasswordChange::Keep,
         })
         .unwrap();
         let report = ConfigReport {
