@@ -697,7 +697,7 @@ dependencies = [
 
 [[package]]
 name = "core-import"
-version = "0.1.0"
+version = "0.2.0-1"
 dependencies = [
  "tempfile",
  "tracing",
@@ -705,7 +705,7 @@ dependencies = [
 
 [[package]]
 name = "core-rdp"
-version = "0.1.0"
+version = "0.2.0-1"
 dependencies = [
  "rdp-protocol",
  "secrecy",
@@ -720,7 +720,7 @@ dependencies = [
 
 [[package]]
 name = "core-ssh"
-version = "0.1.0"
+version = "0.2.0-1"
 dependencies = [
  "getrandom 0.4.3",
  "rand",
@@ -737,7 +737,7 @@ dependencies = [
 
 [[package]]
 name = "core-sysunlock"
-version = "0.1.0"
+version = "0.2.0-1"
 dependencies = [
  "core-vault",
  "dbus-secret-service-keyring-store",
@@ -753,7 +753,7 @@ dependencies = [
 
 [[package]]
 name = "core-term"
-version = "0.1.0"
+version = "0.2.0-1"
 dependencies = [
  "portable-pty",
  "tempfile",
@@ -763,7 +763,7 @@ dependencies = [
 
 [[package]]
 name = "core-vault"
-version = "0.1.0"
+version = "0.2.0-1"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -3867,7 +3867,7 @@ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 
 [[package]]
 name = "rdp-protocol"
-version = "0.1.0"
+version = "0.2.0-1"
 dependencies = [
  "thiserror 2.0.21",
  "zeroize",
@@ -6885,7 +6885,7 @@ dependencies = [
 
 [[package]]
 name = "younji"
-version = "0.1.0"
+version = "0.2.0-1"
 dependencies = [
  "core-import",
  "core-rdp",
