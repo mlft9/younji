@@ -116,6 +116,12 @@ Attendu au téléchargement du dossier `malveillants` : seul `normal.txt` est co
   ```
   Mot de passe propre au lab, jamais réutilisé ailleurs ; le plan de test de l'étape propose d'y glisser un marqueur unique pour le chercher ensuite (`grep`) dans les processus et les fichiers.
 - **Changer le certificat RDP** (test du refus d'un certificat modifié) : `Get-ChildItem 'Cert:\LocalMachine\Remote Desktop' | Remove-Item; Restart-Service TermService -Force`. Restaurer ensuite le snapshot `rdp-pret`.
+- **(Optionnel) Échange de clés post-quantique en RDP (ADR-056)** : Windows 11 24H2/25H2 (KB5089573 ou plus récent) ou Windows Server 2025 (KB5099536 du 14/07/2026 ou plus récent). Le groupe hybride n'est **pas activé par défaut**. Dans un PowerShell administrateur, puis redémarrer :
+  ```powershell
+  Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0
+  Get-TlsEccCurve   # X25519_MLKEM768 doit apparaître en tête
+  ```
+  Une stratégie de groupe sur l'ordre des courbes ECC l'emporte sur cette commande. Hybride disponible en TLS 1.3 seulement.
 - (Optionnel) Installer le serveur OpenSSH (Paramètres → Fonctionnalités facultatives) pour tester SSH vers Windows et PowerShell à distance.
 - Snapshot `base-propre` **avant** d'y installer Younji, pour tester l'installeur sur un Windows vierge (SmartScreen, WebView2).
 

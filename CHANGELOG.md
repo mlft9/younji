@@ -5,6 +5,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+### Sécurité
+- SSH : échange de clés hybride post-quantique `sntrup761x25519-sha512` ajouté juste après `mlkem768x25519-sha256` (russh 0.66.1). Face à OpenSSH 9.0 à 9.8 (Debian 12, Ubuntu 22.04 et 24.04), la session était négociée en curve25519 classique ; elle est désormais protégée contre l'enregistrement pour un déchiffrement quantique futur (ADR-056).
+- RDP intégré : le moteur propose l'échange de clés hybride `X25519MLKEM768` en premier (TLS 1.3), grâce au passage de rustls sur la pile aws-lc-rs (la pile ring n'a aucun algorithme post-quantique). Repli automatique sur X25519 face à un serveur qui ne le gère pas (ADR-056).
+
 ### Corrigé
 - Écran de déverrouillage : après plusieurs mots de passe faux, un compte à rebours indique quand un nouvel essai est possible, et les boutons « Déverrouiller » et « Windows Hello » (ou trousseau) restent grisés pendant l'attente. Auparavant, un clic sur Windows Hello attendait en silence jusqu'à 30 s avant que la fenêtre du PIN s'ouvre. Le délai progressif est inchangé : il court désormais à partir du dernier échec, ce qui garde le même écart minimal entre deux essais.
 - Activation de Windows Hello (Paramètres › Sécurité) : un texte prévient que Windows demande le PIN (ou le geste) deux fois de suite, pour la vérification de la signature (ADR-042).

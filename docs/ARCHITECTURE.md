@@ -52,7 +52,7 @@ flowchart LR
     RDP -- "mstsc (Windows), xfreerdp3 (Linux)<br/>mot de passe hors ligne de commande" --> RDPC[(Client RDP du système)]
     RDPC -- RDP --> WIN[(Postes Windows)]
     subgraph Engine["Processus younji-rdp (workspace séparé, ADR-044)"]
-        ENG["rdp-engine<br/>IronRDP, TLS rustls"]
+        ENG["rdp-engine<br/>IronRDP, TLS rustls (aws-lc-rs)"]
     end
     RDP -- "stdin / stdout : rdp-protocol<br/>(sans argument, environnement vidé)" --> ENG
     ENG -- "RDP : TLS + CredSSP (NLA)" --> WIN
@@ -309,9 +309,10 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 │   │   │   │                     décision, mot de passe ajouté ensuite, CredSSP, ActiveStage (rendu,
 │   │   │   │                     entrées, DRDYNVC + Display Control, CLIPRDR) ; images regroupées toutes
 │   │   │   │                     les 16 ms ; pas de Kerberos, de passerelle, d'UDP ni de redirection
-│   │   │   ├── tls.rs            rustls (ring) : certificat non validé par une autorité (TOFU), mais
-│   │   │   │                     signatures du handshake vérifiées, sans SHA-1, TLS 1.2 minimum, sans
-│   │   │   │                     SSLKEYLOGFILE ni reprise de session
+│   │   │   ├── tls.rs            rustls (aws-lc-rs) : X25519MLKEM768 en tête (ADR-056) ; certificat
+│   │   │   │                     non validé par une autorité (TOFU), mais signatures du handshake
+│   │   │   │                     vérifiées, sans SHA-1, TLS 1.2 minimum, sans SSLKEYLOGFILE ni reprise
+│   │   │   │                     de session
 │   │   │   ├── frame.rs          Régions modifiées regroupées, extraites en RGBA, bandes de 4 Mio max
 │   │   │   ├── input.rs          Entrées traduites par ironrdp-input, relâchement de tout à la perte
 │   │   │   │                     du focus, pointeur borné au bureau
@@ -381,7 +382,7 @@ Les tunnels SSH (ancienne étape 6) sont retirés du périmètre (ADR-038).
 ### Dépendances principales ajoutées à l'étape 1
 | Dépendance | Rôle | Note |
 |---|---|---|
-| `russh` 0.65.2 (`ring`, `rsa`) | Client SSH | Sans aws-lc-rs ni compression (ADR-019) |
+| `russh` 0.66.1 (`ring`, algorithmes activés un par un dont `kex-mlkem` et `kex-sntrup`) | Client SSH | Sans aws-lc-rs ni compression (ADR-019) ; échanges de clés hybrides post-quantiques ML-KEM et sntrup761 (ADR-056). `kex-sntrup` tire `sntrup-kem` 0.1.0-rc.0 (RustCrypto, MIT OR Apache-2.0) |
 | `tokio`, `tokio-util` | Tâches de session, annulation | |
 | `secrecy`, `zeroize` | Secrets en mémoire | |
 | `tempfile` | Écritures atomiques | |
@@ -459,8 +460,9 @@ Moteur `younji-rdp` (workspace séparé, `crates/rdp-engine/Cargo.lock`, ADR-044
 
 | Dépendance | Rôle | Note |
 |---|---|---|
-| `ironrdp-connector` 0.12, `-session` 0.13, `-graphics` 0.11, `-input` 0.9, `-pdu` 0.11, `-svc` 0.10, `-dvc` 0.10, `-displaycontrol` 0.10, `-cliprdr` 0.9, `-tokio` 0.12, `-core` 0.3, `-tls` 0.3 (`rustls-ring`) | Protocole RDP, CredSSP, décodage graphique, entrées, canaux | MIT OR Apache-2.0 (Devolutions). Crates individuelles, la méta-crate `ironrdp` étant en retard. `ironrdp_tls::upgrade` interdit par `clippy.toml` |
-| `tokio-rustls` 0.26 (`ring`, `tls12`) | TLS propre au moteur (signatures du handshake vérifiées) | MIT OR Apache-2.0 |
+| `ironrdp-connector` 0.12, `-session` 0.13, `-graphics` 0.11, `-input` 0.9, `-pdu` 0.11, `-svc` 0.10, `-dvc` 0.10, `-displaycontrol` 0.10, `-cliprdr` 0.9, `-tokio` 0.12, `-core` 0.3, `-tls` 0.3 (`rustls-no-provider`) | Protocole RDP, CredSSP, décodage graphique, entrées, canaux | MIT OR Apache-2.0 (Devolutions). Crates individuelles, la méta-crate `ironrdp` étant en retard. `ironrdp_tls::upgrade` interdit par `clippy.toml` |
+| `tokio-rustls` 0.26 (`aws-lc-rs`, `tls12`) | TLS propre au moteur (signatures du handshake vérifiées, X25519MLKEM768 en tête) | MIT OR Apache-2.0 |
+| `aws-lc-rs` 1.19 (`prebuilt-nasm`) | Pile cryptographique de rustls (AWS-LC, code C compilé) ; seule pile rustls avec ML-KEM | ISC AND Apache-2.0 (`aws-lc-sys` : ISC, Apache-2.0, MIT, BSD-3-Clause). Maintenue par AWS. Objets NASM précompilés de la crate publiée utilisés seulement sous Windows x86_64 sans NASM (ADR-056) |
 | `sha2` 0.11, `x509-cert` 0.3 | Empreinte SHA-256 et lecture du certificat feuille | MIT OR Apache-2.0 (RustCrypto) |
 | `rcgen` 0.14 (développement) | Certificats de test générés à l'exécution | MIT OR Apache-2.0 |
 
