@@ -168,7 +168,8 @@
               <p>
                 Un mot de passe ou une clé est saisi une fois, puis reste dans le cœur Rust de
                 l'application. L'interface ne le revoit jamais, il n'apparaît ni dans les journaux
-                ni dans la liste des processus, et il est effacé de la mémoire au verrouillage.
+                ni dans la liste des processus, et il est effacé de la mémoire du cœur au
+                verrouillage (limites détaillées dans SECURITE.md).
               </p>
             </div>
             <div class="card">
@@ -176,7 +177,8 @@
               <p>
                 La clé de chaque serveur SSH et le certificat de chaque serveur RDP sont mémorisés à
                 la première connexion. S'ils changent, la connexion est <strong>refusée</strong>,
-                sans option « ignorer ».
+                sans option « ignorer » (en RDP avec IronRDP et FreeRDP ; le client Windows mstsc se
+                contente d'avertir).
               </p>
             </div>
             <div class="card">

@@ -173,7 +173,8 @@
               <p>
                 A password or key is entered once, then stays in the application's Rust core. The
                 interface never sees it again; it never appears in logs or the process list, and it
-                is wiped from memory when the vault locks.
+                is wiped from the core's memory when the vault locks (limits detailed in
+                SECURITE.md).
               </p>
             </div>
             <div class="card">
@@ -181,7 +182,8 @@
               <p>
                 The key of each SSH server and the certificate of each RDP server are remembered on
                 first connection. If they change, the connection is <strong>refused</strong>, with
-                no "ignore" option.
+                no "ignore" option (for RDP with IronRDP and FreeRDP; the Windows mstsc client only
+                warns).
               </p>
             </div>
             <div class="card">
