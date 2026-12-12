@@ -70,5 +70,9 @@ describe('pastille « Coffre »', () => {
       'title',
       'Verrouillage automatique après 10 minutes sans activité',
     );
+    // Le délai est aussi annoncé par le bouton, atteignable au clavier.
+    expect(
+      screen.getByRole('button', { name: 'Verrouiller le coffre (Ctrl+Maj+L)' }),
+    ).toHaveAccessibleDescription('Verrouillage automatique après 10 minutes sans activité');
   });
 });
