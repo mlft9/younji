@@ -1,6 +1,8 @@
 # Dépendances et compilation
 node_modules/
 dist/
+# Site de présentation assemblé par scripts/build-site.mjs.
+dist-site/
 target/
 src-tauri/target/
 # Moteur RDP compilé par scripts/build-rdp.mjs (bundle.externalBin).

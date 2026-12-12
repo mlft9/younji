@@ -5,6 +5,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+### Ajouté
+- Site de présentation (`site/`, FR et EN) publié sur GitHub Pages à l'adresse `younji.maximelefort.fr` par le workflow `pages.yml`. Site 100 % statique : aucun script, aucune ressource externe, CSP stricte, ni cookie ni traceur. Le workflow est en lecture seule, seul le job de déploiement (sur `main`) reçoit les droits Pages, et ses actions sont épinglées par SHA. Garde-fou : `tests/security/site.test.ts`. L'application ne dépend pas de ce site.
+
 ### Modifié
 - Paramètres > Mises à jour : les notes de version sont affichées formatées (titres, listes, `code`, gras, liens) au lieu du Markdown brut. Le rendu est fait par un petit analyseur sans dépendance qui produit des éléments React : aucun HTML venant du serveur n'est interprété, seuls les liens `https` sont cliquables et ils passent par la confirmation native du cœur (ADR-051). Visible à partir de la mise à jour qui suit la version qui contient ce changement.
 
