@@ -13,6 +13,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ### Modifié
 - La fenêtre de confirmation des liens de l'interface est supprimée au profit de la confirmation native.
+- README traduit en anglais (`README.md`, page d'accueil du dépôt) ; la version française devient `README.fr.md`, liée depuis l'anglais et inversement.
 - README et notes des releases GitHub : mention de la demande de signature de code Windows auprès de SignPath Foundation, en précisant que la signature n'est pas encore active (les notes de `latest.json` affichées dans l'application ne changent pas).
 
 ### Ajouté
