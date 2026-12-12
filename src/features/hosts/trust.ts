@@ -24,14 +24,24 @@ export type HostTrust =
 /** Longueur à partir de laquelle le cœur tronque la liste d'hôtes affichée. */
 const MAX_HOSTS_DISPLAY_LEN = 512;
 
-/** Forme canonique d'une adresse IPv6 (compressée, minuscules), ou `null` si invalide. */
+/**
+ * Forme canonique d'une adresse IPv6 (compressée, minuscules), ou `null` si invalide ou si
+ * la forme du cœur (`Ipv6Addr::to_string`) pourrait différer, comme pour les adresses
+ * IPv4-mapped (`::ffff:a.b.c.d`).
+ */
 function canonicalIpv6(raw: string): string | null {
+  // Seuls des chiffres hexadécimaux, `:` et `.` : `new URL` accepterait sinon du texte après `]`.
+  if (!/^[0-9A-Fa-f:.]+$/.test(raw)) return null;
+  let hostname: string;
   try {
-    const hostname = new URL(`http://[${raw}]/`).hostname;
-    return hostname.slice(1, -1);
+    hostname = new URL(`http://[${raw}]/`).hostname;
   } catch {
     return null;
   }
+  if (!hostname.startsWith('[') || !hostname.endsWith(']')) return null;
+  const canonical = hostname.slice(1, -1);
+  if (canonical.startsWith('::ffff:')) return null;
+  return canonical;
 }
 
 /**
@@ -41,8 +51,9 @@ function canonicalIpv6(raw: string): string | null {
  * jamais « vérifiée » à tort.
  */
 export function normalizeSshHost(raw: string): string | null {
-  // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f-\u009f]/.test(raw)) return null;
+  // ASCII visible et espaces seulement : un caractère non ASCII (U+FEFF, espace insécable…)
+  // n'est pas traité de la même façon par `trim` en JS et en Rust. Dans le doute, aucun état.
+  if (!/^[\x20-\x7e]*$/.test(raw)) return null;
   const trimmed = raw.trim();
   if (trimmed === '' || trimmed.length > 253) return null;
   const bracketed = /^\[(.*)\]$/.exec(trimmed);

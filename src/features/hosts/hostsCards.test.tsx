@@ -56,6 +56,10 @@ describe('état de confiance des hôtes', () => {
     expect(sshPattern('srvé.lab', 22)).toBeNull();
     expect(sshPattern('\u212Aelvin.lab', 22)).toBeNull();
     expect(sshPattern('bad host', 22)).toBeNull();
+    expect(sshPattern('::1]@xsrv.labx/[', 22)).toBeNull();
+    expect(sshPattern('::1]/[x', 22)).toBeNull();
+    expect(sshPattern('::ffff:192.0.2.1', 22)).toBeNull();
+    expect(sshPattern('\uFEFFsrv.lab', 22)).toBeNull();
     expect(sshPattern('pve.lab', 2222)).toBe('[pve.lab]:2222');
     expect(rdpEndpoint(' Win.Lab. ', 3389)).toBe('win.lab:3389');
     expect(rdpEndpoint('fe80::1', 3389)).toBe('[fe80::1]:3389');
