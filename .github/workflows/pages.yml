@@ -1,0 +1,59 @@
+# Publication du site de présentation (site/) sur GitHub Pages, domaine younji.maximelefort.fr.
+#
+# Site 100 % statique, sans dépendance npm ni générateur : le build ne fait que copier des fichiers.
+# Seul le job « deploy » reçoit les droits Pages, et uniquement sur main. L'application elle-même
+# ne dépend jamais de ce site (aucun appel réseau vers ce domaine).
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'docs/images/**'
+      - 'src-tauri/icons/app-icon.svg'
+      - 'src-tauri/icons/64x64.png'
+      - 'scripts/build-site.mjs'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+# Lecture seule par défaut.
+permissions:
+  contents: read
+
+# Un seul déploiement à la fois, sans annuler celui en cours.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Assemblage du site
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Node est préinstallé sur l'image du runner ; le script n'utilise que la bibliothèque standard.
+      - run: node scripts/build-site.mjs
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist-site/
+
+  deploy:
+    name: Déploiement GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    # Droits strictement nécessaires à actions/deploy-pages (jeton OIDC pour l'authentification).
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

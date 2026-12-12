@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Site 100 % statique : aucun script, aucune ressource externe. GitHub Pages ne permet pas
+         d'en-têtes HTTP personnalisés, la CSP est donc posée par balise meta. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Younji: secure SSH, SFTP and RDP client for Windows and Linux</title>
+    <meta
+      name="description"
+      content="Younji is a free (GPL-3.0) desktop SSH, SFTP and RDP client for Windows and Linux. Encrypted vault, verified host keys, signed updates, no telemetry."
+    />
+    <link rel="canonical" href="https://younji.maximelefort.fr/en/" />
+    <link rel="alternate" hreflang="fr" href="https://younji.maximelefort.fr/" />
+    <link rel="alternate" hreflang="en" href="https://younji.maximelefort.fr/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://younji.maximelefort.fr/en/" />
+    <link rel="icon" href="../images/logo.svg" type="image/svg+xml" />
+    <link rel="icon" href="../images/icon-64.png" type="image/png" sizes="64x64" />
+    <link rel="stylesheet" href="../style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container">
+        <a class="brand" href="./">
+          <img src="../images/logo.svg" alt="" width="32" height="32" />
+          Younji
+        </a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="#features">Features</a>
+          <a href="#screenshots">Screenshots</a>
+          <a href="#security">Security</a>
+          <a href="#download">Download</a>
+          <a href="https://github.com/mlft9/younji">GitHub</a>
+          <a class="lang" href="../" hreflang="fr" lang="fr">Français</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="content">
+      <div class="hero">
+        <div class="container">
+          <h1>Your servers, without handing over your secrets.</h1>
+          <p class="lead">
+            Younji is a desktop SSH, SFTP and RDP client for Windows and Linux, built with security
+            first. Your passwords and keys never leave an encrypted vault, and every connection is
+            checked against man-in-the-middle attacks.
+          </p>
+          <div class="actions">
+            <a class="button primary" href="#download">Download</a>
+            <a class="button secondary" href="https://github.com/mlft9/younji">Source code</a>
+          </div>
+          <p class="platforms">
+            Windows 10 / 11 · Debian, Ubuntu · AppImage · Free software (GPL-3.0)
+          </p>
+          <img
+            class="hero-shot"
+            src="../images/terminal.png"
+            alt="Younji: split-screen SSH terminal, two sessions on the same server"
+          />
+        </div>
+      </div>
+
+      <section id="features" class="alt">
+        <div class="container">
+          <h2>Features</h2>
+          <p class="section-intro">
+            Everything you need to manage servers in a single application, in the spirit of
+            MobaXterm or Termius.
+          </p>
+          <div class="grid">
+            <div class="card">
+              <h3>Connections</h3>
+              <ul>
+                <li>SSH with a password, a key (Ed25519, ECDSA, RSA) or a TOTP code</li>
+                <li>FIDO2 hardware keys (YubiKey…) through the OpenSSH agent</li>
+                <li>SFTP that follows the terminal's directory, or a dual-pane view</li>
+                <li>RDP remote desktop right inside a tab (IronRDP)</li>
+                <li>Local terminal: PowerShell, CMD, WSL, bash, zsh…</li>
+              </ul>
+            </div>
+            <div class="card">
+              <h3>Productivity</h3>
+              <ul>
+                <li>Tabs, split screen and input broadcasting</li>
+                <li>Host book with groups, tags and instant search</li>
+                <li>Reusable identities and snippets with variables</li>
+                <li>SSH key generator and deployment to a server</li>
+                <li>Import of <code>~/.ssh/config</code> and <code>known_hosts</code></li>
+                <li>English and French interface, light or dark theme</li>
+              </ul>
+            </div>
+            <div class="card">
+              <h3>Protection</h3>
+              <ul>
+                <li>Encrypted vault, locked manually or after inactivity</li>
+                <li>Unlock with Windows Hello or the Linux keyring (optional)</li>
+                <li>Encrypted vault backup, to restore on another machine</li>
+                <li>Signed updates, verified before installation</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="screenshots">
+        <div class="container">
+          <h2>Screenshots</h2>
+          <div class="shots">
+            <figure>
+              <img
+                src="../images/hotes.png"
+                alt="Host book imported from ~/.ssh/config"
+                loading="lazy"
+              />
+              <figcaption>Host book, imported from <code>~/.ssh/config</code></figcaption>
+            </figure>
+            <figure>
+              <img
+                src="../images/sftp.png"
+                alt="SFTP explorer: local folder on the left, server on the right"
+                loading="lazy"
+              />
+              <figcaption>Dual-pane SFTP transfer</figcaption>
+            </figure>
+            <figure>
+              <img
+                src="../images/cles.png"
+                alt="SSH keys generated in the vault and known host keys"
+                loading="lazy"
+              />
+              <figcaption>Keys and host keys in the vault</figcaption>
+            </figure>
+            <figure>
+              <img
+                src="../images/tofu.png"
+                alt="Host key fingerprint to check before accepting"
+                loading="lazy"
+              />
+              <figcaption>First connection: check the server's fingerprint</figcaption>
+            </figure>
+          </div>
+          <p class="note">
+            Screenshots show the French interface; English is available in the settings.
+          </p>
+        </div>
+      </section>
+
+      <section id="security" class="alt">
+        <div class="container">
+          <h2>Security</h2>
+          <p class="section-intro">
+            Younji handles access to your servers: security is part of the design, not a finishing
+            touch.
+          </p>
+          <div class="grid">
+            <div class="card">
+              <h3>Encrypted vault</h3>
+              <p>
+                The master password is derived with <strong>Argon2id</strong> (64 MiB, 3 passes) and
+                data is encrypted with <strong>XChaCha20-Poly1305</strong>. Without it the file is
+                unreadable; if it is forgotten, there is no backdoor.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Isolated secrets</h3>
+              <p>
+                A password or key is entered once, then stays in the application's Rust core. The
+                interface never sees it again; it never appears in logs or the process list, and it
+                is wiped from the core's memory when the vault locks (limits detailed in
+                SECURITE.md).
+              </p>
+            </div>
+            <div class="card">
+              <h3>No man in the middle</h3>
+              <p>
+                The key of each SSH server and the certificate of each RDP server are remembered on
+                first connection. If they change, the connection is <strong>refused</strong>, with
+                no "ignore" option (for RDP with IronRDP and FreeRDP; the Windows mstsc client only
+                warns).
+              </p>
+            </div>
+            <div class="card">
+              <h3>Malicious servers</h3>
+              <p>
+                SFTP file names are validated, dangerous escape sequences are filtered, and
+                authentication prompts sent by the server are clearly labelled as such.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Hardened application</h3>
+              <p>
+                Strict content security policy, minimal permissions, no remote content loaded,
+                JavaScript prototypes frozen against a compromised dependency.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Supply chain</h3>
+              <p>
+                Dependencies audited on every change (<code>cargo deny</code>,
+                <code>npm audit</code>), secret scanning in CI, updates signed in an isolated
+                environment with manual approval.
+              </p>
+            </div>
+          </div>
+          <p class="note">
+            <strong>Known limit:</strong> malware running on your machine while the vault is
+            unlocked can spy on what you do. Automatic locking shortens that window, but no client
+            can eliminate it.
+          </p>
+          <p>
+            No telemetry, no network call besides the connections you ask for and the update check,
+            which you start yourself. Threat model and cryptographic design:
+            <a href="https://github.com/mlft9/younji/blob/main/docs/SECURITE.md">SECURITE.md</a>
+            (in French). To report a vulnerability, follow the
+            <a href="https://github.com/mlft9/younji/blob/main/SECURITY.md">security policy</a>
+            instead of opening a public issue.
+          </p>
+        </div>
+      </section>
+
+      <section id="download">
+        <div class="container">
+          <h2>Download</h2>
+          <p class="section-intro">
+            Younji is a pre-release: the features are usable, but expect changes before version 1.0.
+          </p>
+          <div class="actions">
+            <a class="button primary" href="https://github.com/mlft9/younji/releases/latest"
+              >Latest version on GitHub</a
+            >
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">System</th>
+                  <th scope="col">File</th>
+                  <th scope="col">Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Windows 10 / 11</td>
+                  <td><code>Younji_&lt;version&gt;_x64-setup.exe</code></td>
+                  <td>Recommended installer</td>
+                </tr>
+                <tr>
+                  <td>Windows 10 / 11</td>
+                  <td><code>Younji_&lt;version&gt;_x64_en-US.msi</code></td>
+                  <td>Managed deployment (GPO, Intune…)</td>
+                </tr>
+                <tr>
+                  <td>Debian, Ubuntu</td>
+                  <td><code>Younji_&lt;version&gt;_amd64.deb</code></td>
+                  <td><code>sudo apt install ./Younji_&lt;version&gt;_amd64.deb</code></td>
+                </tr>
+                <tr>
+                  <td>Other Linux</td>
+                  <td><code>Younji_&lt;version&gt;_amd64.AppImage</code></td>
+                  <td><code>chmod +x</code>, then run the file</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="callout">
+            <p><strong>The Windows installers are not code signed.</strong></p>
+            <p>
+              They carry no Microsoft code signature, so Windows SmartScreen may show "Windows
+              protected your PC". Verify the file first as described below, then click
+              <em>More info</em> and <em>Run anyway</em>. A first application to the free program of
+              the <a href="https://signpath.org/">SignPath Foundation</a> was declined because the
+              project is still too young; a new application is planned.
+            </p>
+          </div>
+
+          <h3>Verify what you download</h3>
+          <p>
+            Each release publishes <code>SHA256SUMS.txt</code> checksums and a
+            <strong>provenance attestation</strong> proving that the files were built by the
+            repository's GitHub CI, from the public code.
+          </p>
+          <pre><code># Linux: checksum
+sha256sum --check --ignore-missing SHA256SUMS.txt
+
+# Windows (PowerShell): compare with the matching line of SHA256SUMS.txt
+Get-FileHash .\Younji_&lt;version&gt;_x64-setup.exe -Algorithm SHA256
+
+# Provenance (with GitHub CLI)
+gh attestation verify Younji_&lt;version&gt;_x64-setup.exe --repo mlft9/younji</code></pre>
+          <p>
+            Updates offered inside the application (Settings › Updates) are signed, and their
+            signature is verified before installation.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p>Younji, a personal free software project under the GPL-3.0 license.</p>
+        <ul>
+          <li><a href="https://github.com/mlft9/younji">GitHub</a></li>
+          <li><a href="https://github.com/mlft9/younji/releases">Releases</a></li>
+          <li><a href="https://github.com/mlft9/younji/issues">Report a bug</a></li>
+          <li>
+            <a href="https://github.com/mlft9/younji/blob/main/docs/CODE_SIGNING_POLICY.md"
+              >Code signing policy</a
+            >
+          </li>
+        </ul>
+        <p>This site uses no cookies, no trackers and no scripts.</p>
+      </div>
+    </footer>
+  </body>
+</html>
