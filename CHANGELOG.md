@@ -9,6 +9,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 - Terminal : après « Coller » ou « Copier » dans le menu du clic droit (ou Échap), le focus revient au terminal ; il n'est plus nécessaire de recliquer pour taper Entrée. Si l'accès au presse-papiers a été bloqué dans WebView2, « Coller » indique d'utiliser Ctrl+Maj+V au lieu de ne rien faire.
 
 ### Sécurité
+- Import de `~/.ssh/config` : l'analyse ne coûte plus « alias × lignes ». Un fichier piégé de 400 Ko (10 000 alias, 30 000 options) prenait environ 9 s, il prend désormais environ 20 ms. Les comparaisons de motifs à jokers sont plafonnées : au-delà, les alias restants sont signalés comme « limite atteinte » (constat du fuzzing, ADR-054).
 - Ouverture des liens externes : la confirmation est désormais affichée par le cœur Rust, dans une fenêtre native qui montre le site et l'adresse complète, pour tous les liens (et plus seulement OSC 8). Une dépendance npm compromise ne peut plus ouvrir une adresse (et y faire fuiter des données) sans l'accord de l'utilisateur. Le bouton par défaut refuse, un « Ouvrir » moins de 2 s après l'affichage vaut refus, une seule confirmation à la fois, pause croissante après chaque refus (ADR-051).
 
 ### Modifié

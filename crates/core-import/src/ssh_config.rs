@@ -14,11 +14,11 @@
 //! fichier, [`MAX_LINES`] lignes au total, [`MAX_HOSTS`] alias. Les clés privées
 //! (`IdentityFile`) ne sont jamais lues.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
-use crate::text::{display, is_unsafe, wildcard_match};
+use crate::text::{display, is_unsafe, lower_chars, wildcard_match, wildcard_match_chars};
 
 /// Profondeur maximale d'`Include`.
 pub const MAX_DEPTH: usize = 16;
@@ -413,15 +413,33 @@ fn is_concrete(pattern: &str) -> bool {
     !pattern.is_empty() && !pattern.contains(['*', '?', '!'])
 }
 
+/// Motif `Host` préparé une fois pour toutes : négation, caractères en minuscules ASCII.
+struct Pattern {
+    negated: bool,
+    chars: Vec<char>,
+}
+
+impl Pattern {
+    fn new(pattern: &str) -> Self {
+        let (negated, body) = match pattern.strip_prefix('!') {
+            Some(rest) => (true, rest),
+            None => (false, pattern),
+        };
+        Self {
+            negated,
+            chars: lower_chars(body),
+        }
+    }
+}
+
 /// Vrai si l'alias correspond au bloc `Host` : au moins un motif positif, aucun motif négatif.
-fn host_matches(patterns: &[String], alias: &str) -> bool {
+fn host_matches(patterns: &[Pattern], alias: &[char]) -> bool {
     let mut positive = false;
     for pattern in patterns {
-        if let Some(negated) = pattern.strip_prefix('!') {
-            if wildcard_match(negated, alias) {
+        if wildcard_match_chars(&pattern.chars, alias) {
+            if pattern.negated {
                 return false;
             }
-        } else if wildcard_match(pattern, alias) {
             positive = true;
         }
     }
@@ -457,9 +475,171 @@ fn check_value(value: &str) -> Result<(), SkipReason> {
     }
 }
 
+/// Budget de comparaisons de motifs à jokers pour tout le fichier, compté en pas (longueur du
+/// motif × longueur de l'alias, borne du pire cas de la comparaison). Une configuration réelle
+/// en consomme quelques dizaines de millions au plus (2 000 alias × 100 blocs à jokers) ; au-delà,
+/// les alias restants sont signalés (`LimitReached`) au lieu de faire durer l'analyse (constat du
+/// fuzzing, ADR-054). De l'ordre d'une seconde au pire.
+const MAX_MATCH_WORK: u64 = 200_000_000;
+/// Fichiers de clé retenus au plus par hôte.
+const MAX_IDENTITY_FILES: usize = 16;
+
+/// À qui s'applique un bloc de configuration.
+enum Applies<'a> {
+    /// Options placées avant le premier `Host` : tous les alias.
+    All,
+    /// Bloc `Host` et ses motifs.
+    Host(&'a [String]),
+    /// Bloc `Match` (non pris en charge) : personne.
+    Never,
+}
+
+/// Bloc de configuration résumé en une seule passe. Pour un alias, la première valeur obtenue
+/// gagne en parcourant les blocs qui lui correspondent : le résumé d'un bloc (sa première valeur
+/// de chaque option) suffit, et le coût par alias dépend du nombre de blocs, plus du nombre de
+/// lignes.
+struct Block<'a> {
+    applies: Applies<'a>,
+    hostname: Option<&'a str>,
+    user: Option<&'a str>,
+    port: Option<&'a str>,
+    identity_files: Vec<&'a str>,
+    warnings: Vec<HostWarning>,
+}
+
+impl<'a> Block<'a> {
+    fn new(applies: Applies<'a>) -> Self {
+        Self {
+            applies,
+            hostname: None,
+            user: None,
+            port: None,
+            identity_files: Vec::new(),
+            warnings: Vec::new(),
+        }
+    }
+
+    fn warn(&mut self, warning: HostWarning) {
+        if !self.warnings.contains(&warning) {
+            self.warnings.push(warning);
+        }
+    }
+
+    fn add_option(&mut self, key: &str, args: &'a [String]) {
+        let first = args.first().map(String::as_str);
+        match key {
+            "hostname" => self.hostname = self.hostname.or(first),
+            "user" => self.user = self.user.or(first),
+            "port" => self.port = self.port.or(first),
+            "identityfile" => {
+                if let Some(file) = first
+                    && self.identity_files.len() < MAX_IDENTITY_FILES
+                {
+                    self.identity_files.push(file);
+                    self.warn(HostWarning::IdentityFileNotImported);
+                }
+            }
+            "proxyjump" | "proxycommand" if first.is_some_and(|v| v != "none") => {
+                self.warn(HostWarning::ProxyIgnored);
+            }
+            "localforward" | "remoteforward" | "dynamicforward" => {
+                self.warn(HostWarning::ForwardingIgnored);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Découpe les éléments en blocs résumés.
+fn blocks(items: &[Item]) -> Vec<Block<'_>> {
+    let mut blocks = vec![Block::new(Applies::All)];
+    for item in items {
+        match item {
+            Item::Host(patterns) => blocks.push(Block::new(Applies::Host(patterns))),
+            Item::Match => blocks.push(Block::new(Applies::Never)),
+            Item::Option { key, args } => {
+                if let Some(block) = blocks.last_mut() {
+                    block.add_option(key, args);
+                }
+            }
+        }
+    }
+    blocks
+}
+
+/// Index des blocs : ceux qui valent pour tous, ceux dont les motifs sont tous des noms exacts
+/// (recherche directe), et ceux à jokers ou à négation (comparés motif par motif, sous budget).
+struct BlockIndex {
+    always: Vec<usize>,
+    by_name: HashMap<String, Vec<usize>>,
+    wildcard: Vec<(usize, Vec<Pattern>)>,
+}
+
+impl BlockIndex {
+    fn new(blocks: &[Block<'_>]) -> Self {
+        let mut index = Self {
+            always: Vec::new(),
+            by_name: HashMap::new(),
+            wildcard: Vec::new(),
+        };
+        for (i, block) in blocks.iter().enumerate() {
+            match block.applies {
+                Applies::All => index.always.push(i),
+                Applies::Never => {}
+                // Noms exacts : la comparaison revient à une égalité sans casse ASCII.
+                Applies::Host(patterns) if patterns.iter().all(|p| is_concrete(p)) => {
+                    for pattern in patterns {
+                        index
+                            .by_name
+                            .entry(pattern.to_ascii_lowercase())
+                            .or_default()
+                            .push(i);
+                    }
+                }
+                Applies::Host(patterns) => index
+                    .wildcard
+                    .push((i, patterns.iter().map(|p| Pattern::new(p)).collect())),
+            }
+        }
+        index
+    }
+
+    /// Blocs qui s'appliquent à l'alias, dans l'ordre du fichier. `work` : budget restant.
+    fn matching(&self, alias: &str, work: &mut u64) -> Result<Vec<usize>, SkipReason> {
+        let chars = lower_chars(alias);
+        let mut hits = self.always.clone();
+        if let Some(found) = self.by_name.get(&alias.to_ascii_lowercase()) {
+            hits.extend(found);
+        }
+        let alias_cost = chars.len() as u64 + 1;
+        for (i, patterns) in &self.wildcard {
+            let cost: u64 = patterns
+                .iter()
+                .map(|p| (p.chars.len() as u64 + 1).saturating_mul(alias_cost))
+                .sum();
+            *work = work.checked_sub(cost).ok_or(SkipReason::LimitReached)?;
+            if host_matches(patterns, &chars) {
+                hits.push(*i);
+            }
+        }
+        hits.sort_unstable();
+        hits.dedup();
+        Ok(hits)
+    }
+}
+
 /// Configuration effective de chaque alias concret.
 fn resolve(items: &[Item], skipped: &mut Vec<Skipped>) -> Vec<ImportedHost> {
+    resolve_with_budget(items, skipped, MAX_MATCH_WORK)
+}
+
+fn resolve_with_budget(
+    items: &[Item],
+    skipped: &mut Vec<Skipped>,
+    mut work: u64,
+) -> Vec<ImportedHost> {
     let mut aliases: Vec<&str> = Vec::new();
+    let mut seen_aliases: HashSet<&str> = HashSet::new();
     let mut seen_patterns: HashSet<String> = HashSet::new();
     for item in items {
         let Item::Host(patterns) = item else {
@@ -467,7 +647,7 @@ fn resolve(items: &[Item], skipped: &mut Vec<Skipped>) -> Vec<ImportedHost> {
         };
         for pattern in patterns {
             if is_concrete(pattern) {
-                if !aliases.contains(&pattern.as_str()) && aliases.len() < MAX_HOSTS {
+                if aliases.len() < MAX_HOSTS && seen_aliases.insert(pattern.as_str()) {
                     aliases.push(pattern);
                 }
             } else if !pattern.starts_with('!')
@@ -481,22 +661,28 @@ fn resolve(items: &[Item], skipped: &mut Vec<Skipped>) -> Vec<ImportedHost> {
         }
     }
 
+    let blocks = blocks(items);
+    let index = BlockIndex::new(&blocks);
     let mut hosts: Vec<ImportedHost> = Vec::new();
+    let mut seen_targets: HashSet<(String, u16, Option<String>)> = HashSet::new();
     for alias in aliases {
-        match resolve_alias(items, alias) {
+        let resolved = index
+            .matching(alias, &mut work)
+            .and_then(|hits| resolve_alias(&blocks, &hits, alias));
+        match resolved {
             Ok(host) => {
-                let duplicate = hosts.iter().any(|h| {
-                    h.hostname.eq_ignore_ascii_case(&host.hostname)
-                        && h.port == host.port
-                        && h.user == host.user
-                });
-                if duplicate {
+                let target = (
+                    host.hostname.to_ascii_lowercase(),
+                    host.port,
+                    host.user.clone(),
+                );
+                if seen_targets.insert(target) {
+                    hosts.push(host);
+                } else {
                     skipped.push(Skipped {
                         entry: format!("Host {}", display(alias)),
                         reason: SkipReason::Duplicate,
                     });
-                } else {
-                    hosts.push(host);
                 }
             }
             Err(reason) => skipped.push(Skipped {
@@ -508,8 +694,11 @@ fn resolve(items: &[Item], skipped: &mut Vec<Skipped>) -> Vec<ImportedHost> {
     hosts
 }
 
-fn resolve_alias(items: &[Item], alias: &str) -> Result<ImportedHost, SkipReason> {
-    let mut active = true;
+fn resolve_alias(
+    blocks: &[Block<'_>],
+    hits: &[usize],
+    alias: &str,
+) -> Result<ImportedHost, SkipReason> {
     let (mut hostname, mut user, mut port): (Option<&str>, Option<&str>, Option<&str>) =
         (None, None, None);
     let mut identity_files = Vec::new();
@@ -519,34 +708,17 @@ fn resolve_alias(items: &[Item], alias: &str) -> Result<ImportedHost, SkipReason
             warnings.push(w);
         }
     };
-    for item in items {
-        match item {
-            Item::Host(patterns) => active = host_matches(patterns, alias),
-            Item::Match => active = false,
-            Item::Option { key, args } if active => {
-                let first = args.first().map(String::as_str);
-                match key.as_str() {
-                    "hostname" => hostname = hostname.or(first),
-                    "user" => user = user.or(first),
-                    "port" => port = port.or(first),
-                    "identityfile" => {
-                        if let Some(file) = first
-                            && identity_files.len() < 16
-                        {
-                            identity_files.push(display(file));
-                            warn(HostWarning::IdentityFileNotImported);
-                        }
-                    }
-                    "proxyjump" | "proxycommand" if first.is_some_and(|v| v != "none") => {
-                        warn(HostWarning::ProxyIgnored);
-                    }
-                    "localforward" | "remoteforward" | "dynamicforward" => {
-                        warn(HostWarning::ForwardingIgnored);
-                    }
-                    _ => {}
-                }
+    for block in hits.iter().filter_map(|&i| blocks.get(i)) {
+        hostname = hostname.or(block.hostname);
+        user = user.or(block.user);
+        port = port.or(block.port);
+        for file in &block.identity_files {
+            if identity_files.len() < MAX_IDENTITY_FILES {
+                identity_files.push(display(file));
             }
-            Item::Option { .. } => {}
+        }
+        for &warning in &block.warnings {
+            warn(warning);
         }
     }
     let hostname = expand_tokens(hostname.unwrap_or(alias), alias)?;
@@ -814,5 +986,74 @@ mod tests {
             .filter(|s| s.reason == SkipReason::IncludeNotFound)
             .collect();
         assert_eq!(includes.len(), 2);
+    }
+
+    fn items(text: &str) -> Vec<Item> {
+        let mut reader = Reader {
+            ssh_dir: Path::new(""),
+            home: Path::new(""),
+            includes: false,
+            items: Vec::new(),
+            skipped: Vec::new(),
+            files: 1,
+            lines: 0,
+        };
+        reader.read_text(text, 0, &mut Vec::new(), "config");
+        reader.items
+    }
+
+    #[test]
+    fn exact_names_and_wildcards_keep_file_order() {
+        // Bloc exact (sans casse), bloc à jokers et bloc global : la première valeur gagne,
+        // dans l'ordre du fichier, quel que soit le chemin (index ou comparaison).
+        let report = parse_ssh_config_text(
+            "Port 2000\nHost *.lab\n  User ops\n  IdentityFile ~/.ssh/a\n\
+             Host WEB.lab\n  User admin\n  HostName 10.0.0.1\n  IdentityFile ~/.ssh/b\n\
+             Host web.lab !db.lab\n  ProxyJump bastion\n",
+        );
+        let web = host(&report, "WEB.lab");
+        assert_eq!(web.user.as_deref(), Some("ops"));
+        assert_eq!(web.port, 2000);
+        assert_eq!(web.hostname, "10.0.0.1");
+        assert_eq!(web.identity_files, ["~/.ssh/a", "~/.ssh/b"]);
+        assert_eq!(
+            web.warnings,
+            [
+                HostWarning::IdentityFileNotImported,
+                HostWarning::ProxyIgnored
+            ]
+        );
+    }
+
+    #[test]
+    fn many_hosts_resolve_without_quadratic_cost() {
+        // 10 000 alias exacts et 30 000 options : environ 9 s avant l'index, constat du fuzzing.
+        let mut text = String::new();
+        for i in 0..10_000 {
+            text.push_str(&format!("Host h{i}\n"));
+        }
+        for _ in 0..30_000 {
+            text.push_str("User x\n");
+        }
+        let started = std::time::Instant::now();
+        let report = parse_ssh_config_text(&text);
+        assert_eq!(report.hosts.len(), MAX_HOSTS);
+        // Large marge pour une compilation de test sans optimisation.
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    }
+
+    #[test]
+    fn wildcard_budget_reports_remaining_aliases() {
+        let items = items("Host a b c\nHost *z\n  User x\nHost *y\n  User y\n");
+        let mut skipped = Vec::new();
+        // Chaque alias coûte 2 motifs × 3 × 2 = 12 pas : le budget couvre deux alias.
+        let hosts = resolve_with_budget(&items, &mut skipped, 30);
+        assert_eq!(hosts.len(), 2);
+        let limited: Vec<_> = skipped
+            .iter()
+            .filter(|s| s.reason == SkipReason::LimitReached)
+            .map(|s| s.entry.as_str())
+            .collect();
+        assert_eq!(limited, ["Host c"]);
     }
 }

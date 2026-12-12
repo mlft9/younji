@@ -33,8 +33,17 @@ pub fn is_unsafe(c: char) -> bool {
 
 /// Correspondance d'un motif OpenSSH (`*`, `?`), sans tenir compte de la casse ASCII.
 pub fn wildcard_match(pattern: &str, text: &str) -> bool {
-    let p: Vec<char> = pattern.chars().map(|c| c.to_ascii_lowercase()).collect();
-    let t: Vec<char> = text.chars().map(|c| c.to_ascii_lowercase()).collect();
+    wildcard_match_chars(&lower_chars(pattern), &lower_chars(text))
+}
+
+/// Caractères d'un texte, en minuscules ASCII (forme attendue par [`wildcard_match_chars`]).
+pub fn lower_chars(text: &str) -> Vec<char> {
+    text.chars().map(|c| c.to_ascii_lowercase()).collect()
+}
+
+/// [`wildcard_match`] sur des caractères déjà passés par [`lower_chars`] : évite de refaire la
+/// conversion à chaque comparaison. Coût au pire proportionnel à `p.len() × t.len()`.
+pub fn wildcard_match_chars(p: &[char], t: &[char]) -> bool {
     // Algorithme glouton avec retour au dernier `*` : linéaire en pratique, sans récursion.
     let (mut pi, mut ti) = (0usize, 0usize);
     let mut star: Option<(usize, usize)> = None;
@@ -58,7 +67,7 @@ pub fn wildcard_match(pattern: &str, text: &str) -> bool {
             },
         }
     }
-    p[pi..].iter().all(|&c| c == '*')
+    p.get(pi..).unwrap_or_default().iter().all(|&c| c == '*')
 }
 
 #[cfg(test)]
