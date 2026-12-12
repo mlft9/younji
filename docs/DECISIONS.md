@@ -861,3 +861,13 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 - Abaisser `MAX_HOSTS` ou `MAX_LINES` : cela gêne les grosses configurations légitimes sans supprimer le coût quadratique.
 - Une limite de temps : le résultat dépendrait de la machine et ne serait pas reproductible ; un budget compté en opérations est déterministe.
 **Conséquences** : un fichier conçu pour épuiser le budget n'importe qu'une partie de ses alias, et le rapport le signale. Aucun changement pour une configuration réelle.
+
+## ADR-055 — Bootstrapper WebView2 intégré aux installeurs Windows
+**Statut** : Acceptée (12/12/2026) — validée par le porteur.
+**Contexte** : Microsoft Defender a mis en quarantaine `Younji_0.2.1_x64-setup.exe` (`Trojan:Win32/Bearfoos.B!ml`). Le hash correspond à `SHA256SUMS.txt`, l'attestation de provenance et la signature minisign sont valides : c'est une détection par apprentissage automatique (`!ml`) sur un installeur NSIS neuf, sans signature Authenticode et sans réputation. Parmi les traits qui pèsent, l'installeur embarque un **module de téléchargement** (`NSISdl.dll`) : en mode `downloadBootstrapper` (défaut de Tauri), il télécharge l'installeur WebView2 pendant l'installation si le runtime manque.
+**Décision** : `bundle.windows.webviewInstallMode` passe à `embedBootstrapper` : le bootstrapper WebView2 de Microsoft (signé par Microsoft) est intégré à l'installeur au lieu d'être téléchargé par l'installeur NSIS. Le faux positif de la 0.2.1 a été signalé à Microsoft en parallèle.
+**Alternatives écartées** :
+- `offlineInstaller` : environ 127 Mo de plus pour chaque installeur.
+- `skip` : une machine sans WebView2 obtiendrait une application qui ne démarre pas.
+- `fixedRuntime` : WebView2 ne serait plus mis à jour par Windows ; moins sûr (documentation Tauri).
+**Conséquences** : environ 1,8 Mo de plus par installeur Windows. Si le runtime manque, le bootstrapper intégré télécharge toujours WebView2 depuis Microsoft : le comportement réseau ne change pas, seul l'installeur Younji ne télécharge plus rien lui-même. Ce changement **réduit** les traits suspects sans garantir l'absence de détection : le levier principal reste la signature Authenticode (`SECURITE.md`, signature du code Windows).

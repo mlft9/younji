@@ -8,11 +8,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 ### Corrigé
 - Écran de déverrouillage : après plusieurs mots de passe faux, un compte à rebours indique quand un nouvel essai est possible, et les boutons « Déverrouiller » et « Windows Hello » (ou trousseau) restent grisés pendant l'attente. Auparavant, un clic sur Windows Hello attendait en silence jusqu'à 30 s avant que la fenêtre du PIN s'ouvre. Le délai progressif est inchangé : il court désormais à partir du dernier échec, ce qui garde le même écart minimal entre deux essais.
 - Activation de Windows Hello (Paramètres › Sécurité) : un texte prévient que Windows demande le PIN (ou le geste) deux fois de suite, pour la vérification de la signature (ADR-042).
+- Interface : défiler au pavé tactile jusqu'en haut (ou en bas) d'un panneau, par exemple Paramètres, ne fait plus glisser toute la fenêtre avec une bande vide (effet élastique de WebView2 sous Windows). Le document ne défile plus du tout : seuls les panneaux internes défilent.
 
 ### Ajouté
 - Site de présentation (`site/`, FR et EN) publié sur GitHub Pages à l'adresse `younji.fr` par le workflow `pages.yml`. Site 100 % statique : aucun script, aucune ressource externe, CSP stricte, ni cookie ni traceur. Le workflow est en lecture seule, seul le job de déploiement (sur `main`) reçoit les droits Pages, et ses actions sont épinglées par SHA. Garde-fou : `tests/security/site.test.ts`. L'application ne dépend pas de ce site.
 
 ### Modifié
+- Installeurs Windows : le bootstrapper WebView2 de Microsoft est intégré à l'installeur (`embedBootstrapper`) au lieu d'être téléchargé pendant l'installation. L'installeur NSIS n'embarque plus de module de téléchargement, l'un des traits qui ont fait classer `Younji_0.2.1_x64-setup.exe` comme `Trojan:Win32/Bearfoos.B!ml` par Defender (faux positif signalé à Microsoft). Environ 1,8 Mo de plus (ADR-055).
 - README (FR et EN) : lien vers le site ; deux promesses de sécurité nuancées pour coller à `docs/SECURITE.md`. Avec le client RDP système de Windows (mstsc), un certificat changé déclenche un avertissement de mstsc et non un refus ; l'effacement des secrets au verrouillage concerne la mémoire du cœur, avec les limites listées au §6.
 - Paramètres > Mises à jour : les notes de version sont affichées formatées (titres, listes, `code`, gras, liens) au lieu du Markdown brut. Le rendu est fait par un petit analyseur sans dépendance qui produit des éléments React : aucun HTML venant du serveur n'est interprété, seuls les liens `https` sont cliquables et ils passent par la confirmation native du cœur (ADR-051). Visible à partir de la mise à jour qui suit la version qui contient ce changement.
 
