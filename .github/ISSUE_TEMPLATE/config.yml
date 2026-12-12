@@ -1,0 +1,8 @@
+# Pas d'issue vierge : on passe par un modèle, et les failles partent en signalement privé.
+blank_issues_enabled: false
+contact_links:
+  - name: 🔒 Vulnérabilité de sécurité / Security vulnerability
+    url: https://github.com/mlft9/younji/security/advisories/new
+    about: >-
+      N'ouvrez pas d'issue publique : signalez-la en privé (voir SECURITY.md).
+      Do not open a public issue: report it privately (see SECURITY.md).

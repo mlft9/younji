@@ -4,6 +4,8 @@ Merci de l'intérêt que vous portez au projet. Ce guide explique comment compil
 
 > **Vulnérabilité ?** N'ouvrez pas d'issue publique : suivez la [politique de sécurité](SECURITY.md).
 
+En participant, vous acceptez le [code de conduite](CODE_OF_CONDUCT.md). Les issues passent par les modèles proposés (bug ou demande de fonctionnalité) et chaque PR par la liste de vérifications de son modèle.
+
 ## Prérequis
 Sous Windows, développez **nativement** (pas dans WSL) : c'est indispensable pour produire les binaires Windows.
 
