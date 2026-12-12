@@ -1,0 +1,4 @@
+Host web web2 !web3 *.lab
+  HostName! %h.exam
+  User root
+  Port 22

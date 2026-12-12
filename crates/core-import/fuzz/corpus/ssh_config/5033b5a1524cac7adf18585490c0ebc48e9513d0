@@ -1,0 +1,7 @@
+Host web wn ~/.ssh/config réa/config réaliste (aucun secret, aucune clé).
+Include config.d/*
+
+Hostisb`nota
+    HostName bastion.example.test
+    Userastion.example.texam
+  User .d

@@ -1,0 +1,9 @@
+Host ueb web2 !web3 *.lab
+  Host=Name %h.examplae.oro
+  User = "ops team"
+  Port 70000
+  ProxyJump bHost web wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww*.lab
+  HostName %h.example.org
+  User = "ops teyJump bastion
+  LocalForwHostName %h.examplastioj
+  LocalFe.orgor

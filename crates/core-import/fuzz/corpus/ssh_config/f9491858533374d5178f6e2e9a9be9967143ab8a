@@ -1,0 +1,14 @@
+Host web web3 !web3j*.lab b\   Port 80ts
+2H
+o2 ab
+    HostName 805.0. weHost pveHost ve.la/
+    oPtr 5519
+Match host foo
+  User nobody
+Incltde %h.example.org
+  Usssh/id_ed25519
+M!atch host foo
+  User dddnfig.d/*
+Host *
+  Ucer root
+  Port 22

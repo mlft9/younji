@@ -1,0 +1,15 @@
+Host web w!2e1bbweb3 *.lab
+  HostNamedentit0yFie config.d/*
+Host *
+  Utch host foo
+  Uuer nobody
+ bastion
+  Local\\\\\\\\\\\\\\\\NamedentityFile ~/.s3 *.lab
+  Host wtname3 *user
+  HostNaile ~/*ssh/ied_d25519
+Match host foo
+  User nobody
+Incltde config.d/*
+Host *
+  Use:~r root
+  Port 24

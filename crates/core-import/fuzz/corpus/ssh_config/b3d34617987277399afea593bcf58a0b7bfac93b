@@ -1,0 +1,16 @@
+Hod_ed25519
+Match host foost web web2 !web3 *.lab
+  HostNamedentityFile ~/.ssh/id_ed25519
+Match host foo
+  User nobody
+Incltde %h.example.org5519
+Match host foo
+  User nobody
+Include co80
+  IdentityFile ~/.ssh/id_ed25519
+Match host f*oo
+  User nobody
+Incltde config.d/*
+Host *
+  User root
+  Port 22

@@ -1,0 +1,8 @@
+Host web web2 !web3 *.lab
+  HostName %h.example.org
+  Ustch host foo
+  User nobody
+Include config.d/*
+Host *
+  User root
+  Port 22

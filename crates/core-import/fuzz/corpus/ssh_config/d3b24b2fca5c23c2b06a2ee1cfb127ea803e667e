@@ -1,0 +1,13 @@
+Host web web2.lYncltde %h.example.org
+  User = "ops team"
+  Port 70000
+  ProxyJump bastion
+  LocalForward 8080 localhost:80
+  Iweb2 !w *.3eblYncltde %h.example.ops team"
+  Port 70000
+  ProxyJump bastion
+  LocalForward 80ncltde %h.example.org
+  User = "ops team"
+  Port 699tityFile ~/.ssh/id_ed25519
+Mar root
+  Port 22

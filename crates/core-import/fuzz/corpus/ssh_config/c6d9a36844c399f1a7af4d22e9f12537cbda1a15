@@ -1,0 +1,8 @@
+Host!web web2 !web3 *.lab
+  HostNamedentityFilPort
+Match host f*oo
+  User nobody
+Incltde config.d/*
+Ho
+s* t  User root
+  Port 22

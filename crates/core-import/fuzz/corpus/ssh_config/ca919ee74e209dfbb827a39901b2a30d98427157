@@ -1,0 +1,12 @@
+Host web web2 !web3 *.lYne %h.examcltde %h.example.org
+  User = "ops team"
+  Port 88650
+  ProxyJump bastion
+  ple.org
+  User = "ops team"
+  Port ncltde %h.examcltde %h.ext 88650
+  ProxyJump bastion
+  ple.org
+  User = "ops team"
+  Port ncltde %h.examcltde %h.example.org
+  User = "oPs team"080 localhos$Host web t:

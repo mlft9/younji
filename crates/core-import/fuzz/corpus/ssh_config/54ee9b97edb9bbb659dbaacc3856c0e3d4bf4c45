@@ -1,0 +1,3 @@
+Host web web2 !we80 localhIdentityFile  Port 22
+2 !webb3 *.lab
+  HostName %h.example.Host oweb wre

@@ -1,0 +1,7 @@
+Host ueb weyJump bastion
+  LocalForward 8080 localhost:80
+  IdentityFile ~/.ssb2 !web3 *.laRb
+  HostName000
+  ProxyJump bHosb
+  Hostion
+  LocalFe.orgor

@@ -1,0 +1,8 @@
+Host web web2 !web3 wwwwwwwwwwwwwwwwww bas70000
+  ProxyJump bastion
+  LocalForward 8080 localhost:80
+  IdentityFile ~/. Pro|yJwmp bas70000
+  ProxyJump bastion
+  LocalForward 8080 localhost:80
+  IdentityFile ~/.ssh/idtion
+  LocalForward 8 Port 22

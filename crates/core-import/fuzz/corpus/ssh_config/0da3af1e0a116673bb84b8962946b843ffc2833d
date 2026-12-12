@@ -1,0 +1,14 @@
+# Fixture d'un ~/.nf   Port 22rp
+
+Host *
+   
+    User corp
+
+Host p
+
+Host
+Host "
+    tNameF corp
+
+Host *
+    tNaweb2meFile ~/.ssh/id_1ed2551User defaut

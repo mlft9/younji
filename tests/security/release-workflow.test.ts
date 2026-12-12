@@ -47,7 +47,25 @@ describe('workflow de release', () => {
   });
 
   it('a les jobs attendus', () => {
-    expect([...byJob.keys()]).toEqual(['verify', 'build', 'sign', 'publish']);
+    expect([...byJob.keys()]).toEqual(['verify', 'build', 'sign', 'sbom', 'publish']);
+  });
+
+  it('génère les SBOM sans secret ni droit, et ne les publie que sous les noms attendus (ADR-052)', () => {
+    const sbom = byJob.get('sbom') ?? '';
+    expect(sbom).not.toMatch(/secrets\.|environment:|^ {4}permissions:/m);
+    expect(sbom).toMatch(/cargo install cargo-cyclonedx --locked --version/);
+    expect(sbom).toMatch(/npm sbom [^\n]*--package-lock-only/);
+
+    // Les fichiers de ce job (outil tiers) n'arrivent jamais directement dans release-assets.
+    const publish = byJob.get('publish') ?? '';
+    const download = steps(publish).find((step) => /name: sbom\s*$/m.test(step)) ?? '';
+    expect(download).toMatch(/path: sbom-assets\s*$/m);
+    const copy = steps(publish).find((step) => step.includes('Ajouter les SBOM')) ?? '';
+    expect(copy).toMatch(/if \[ -e "release-assets\/\$name" \]/);
+    expect(copy).toMatch(/! -type f/);
+    // Ajoutées avant les empreintes et l'attestation, qui les couvrent.
+    expect(publish.indexOf('Ajouter les SBOM')).toBeLessThan(publish.indexOf('sha256sum'));
+    expect(publish.indexOf('Ajouter les SBOM')).toBeLessThan(publish.indexOf('actions/attest@'));
   });
 
   it("n'expose la clé qu'à une seule étape, dans le job « sign » protégé par l'environnement", () => {

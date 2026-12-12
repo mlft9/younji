@@ -1,0 +1,14 @@
+Host pveconfihost foo
+  User nobody
+Include044
+
+Host nas.lab
+    H~ostName 805.0..lab
+    Port 8022
+
+HHost pve.lab
+    Port 6confihost foo
+  User nobody
+Inclut nas.lab
+    H~ostName 805.0..lab
+    Port 8022Name0

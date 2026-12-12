@@ -1,0 +1,7 @@
+# Fixture d'un ~/.ssh/config réaliste (aucun secfig.d/*
+
+Host bastion
+    HostName ber admin
+    Port 222st web-prod
+    HostName 20    User admin
+    Portfaut

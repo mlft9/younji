@@ -1,0 +1,7 @@
+)Host web web2 !web3 *.lab
+  HostName %h.mplae.or[
+  User = "ops team"
+  Port 84661
+  Prox{Jump bHost web web!web3 ".lab)
+  HostName %h.examplastion
+  LocalFe.orgor

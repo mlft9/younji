@@ -1,0 +1,6 @@
+Host web web2 !web3 *.lab
+  HostNamedentityFilehostnamefile ~/.s co79
+  IdentityFile Useb0 *r =!"
+  IdentityFile ~/.ssh/iA_ehostname!tch host foo
+  Usroot
+  Port 22

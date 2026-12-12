@@ -1,0 +1,11 @@
+# Fixture d'un ~/.ssh/confng réaliste (aucun secret, aucune clé).I
+ngmatch
+Host bason
+    HostName bastion.example.test
+    User admin
+ 
+
+Host 
+Include config.d/*
+HUser root
+efaut

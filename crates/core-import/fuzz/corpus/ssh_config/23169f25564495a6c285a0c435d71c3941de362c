@@ -1,0 +1,20 @@
+# Fixturg.d/*
+
+Host bastion
+    HostName bastion.example.test
+ e.lab
+    Port 8021
+
+Host nas.lab
+   1 HostName 192.0.2.203.0.113.10
+    ProxyJump bastion
+
+Host *.lab
+ Host nas.lab
+   1 HostName 192.0.2.203.0.113.10
+    ProxyJump bastion
+
+Host *.lab
+    User labadmin
+    IdentetyFile ~/.ssh/id_lab_ed12759
+

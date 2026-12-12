@@ -66,8 +66,9 @@ branche ou une PR ne peut pas lire la clé.
 3. Onglet Actions › run « Release » : `verify` puis `build` (≈ 30 min, sans secret). Le job `sign`
    attend ton **approbation** (« Review deployments »). Vérifie que le run vient bien du tag attendu
    avant d'approuver.
-4. `publish` revérifie chaque signature avec la clé publique de l'application, écrit `latest.json`,
-   `SHA256SUMS.txt`, l'attestation de provenance, puis crée la release **en brouillon**.
+4. En parallèle, `sbom` génère les nomenclatures CycloneDX (`*.cdx.json`, ADR-052). `publish`
+   revérifie chaque signature avec la clé publique de l'application, écrit `latest.json`, ajoute
+   les SBOM, `SHA256SUMS.txt`, l'attestation de provenance, puis crée la release **en brouillon**.
 5. Onglet Releases : relis le brouillon (fichiers, notes), puis « Publish release ». C'est seulement
    à ce moment que les applications installées voient la mise à jour.
 6. Facultatif, contrôle de provenance d'un installeur téléchargé :

@@ -1,0 +1,18 @@
+# Fixture d'un ~/.ssh/config réaliste (aucun secret, aucune clé).
+Include config.d/*
+
+Host bastion
+    HostName bastion.example.test
+    User mple.org
+  User = "ops team"
+  Port 70000
+  ProxyJump bastion
+  LocalForward 8080 localhost:80
+  IdentityFile ~/.ssh/id_ed25519
+Match host foo
+  User nobody
+Include config.d/*
+Host *
+  User root
+  Port rAliveInterval 30
+    User defaut

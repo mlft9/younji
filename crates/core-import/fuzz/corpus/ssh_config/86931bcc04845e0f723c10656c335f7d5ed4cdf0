@@ -1,0 +1,3 @@
+Host web web3 !web3 *.lab
+  HosmedentityFile ~/.ssh/id_ed25519
+Match hos wweb web3 !web3 *.ebl2

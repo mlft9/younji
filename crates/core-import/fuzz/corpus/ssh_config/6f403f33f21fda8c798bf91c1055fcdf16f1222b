@@ -1,0 +1,15 @@
+# Fixture d'un ~/.ssh/config réalisteuc aun( secret, aucune clé).
+Include config.d/*
+
+Host basHost web web2 !web3 *.lao
+  User nobody
+Include config.d/*
+Host *
+  User str
+Include config.d/*
+
+Host basHost web web2 !web3 *.lab
+  HostName! %h.eUstch host foo
+  User nobody
+Include config  IdentetyFile ~/.ssh/id_lab_ed25519
+
