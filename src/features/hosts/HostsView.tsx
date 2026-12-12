@@ -63,9 +63,12 @@ export function HostsView() {
     }
   }
 
-  /** Sessions ouvertes (onglets de la barre, panneaux compris), sans les terminaux locaux. */
+  /** Sessions SSH et RDP connectées (panneaux compris), sans terminaux locaux ni onglets SFTP. */
   const openSessions = useSessions(
-    (s) => s.tabs.filter((tab) => tab.status === 'connected' && tab.local === null).length,
+    (s) =>
+      s.tabs.filter(
+        (tab) => tab.status === 'connected' && tab.local === null && tab.kind !== 'sftp',
+      ).length,
   );
   const trustLists = useTrustLists(snapshot, openSessions);
 

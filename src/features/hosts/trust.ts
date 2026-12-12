@@ -17,12 +17,54 @@ export type HostTrust =
   | { kind: 'verified'; detail: string }
   | { kind: 'unknown' }
   | { kind: 'revoked' }
+  | { kind: 'unreadable' }
   | { kind: 'pinned'; detail: string }
   | { kind: 'unpinned' };
 
+/** Longueur à partir de laquelle le cœur tronque la liste d'hôtes affichée. */
+const MAX_HOSTS_DISPLAY_LEN = 512;
+
+/** Forme canonique d'une adresse IPv6 (compressée, minuscules), ou `null` si invalide. */
+function canonicalIpv6(raw: string): string | null {
+  try {
+    const hostname = new URL(`http://[${raw}]/`).hostname;
+    return hostname.slice(1, -1);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Hôte normalisé comme `core_ssh::target::normalize_host` : IPv6 canonique sans crochets,
+ * nom en minuscules ASCII sans point final. `null` si le cœur refuserait l'adresse. En cas
+ * d'écart résiduel avec le cœur, le motif ne correspond à rien : la carte affiche « inconnue »,
+ * jamais « vérifiée » à tort.
+ */
+export function normalizeSshHost(raw: string): string | null {
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(raw)) return null;
+  const trimmed = raw.trim();
+  if (trimmed === '' || trimmed.length > 253) return null;
+  const bracketed = /^\[(.*)\]$/.exec(trimmed);
+  if (bracketed) return canonicalIpv6(bracketed[1] ?? '');
+  if (trimmed.includes(':')) return canonicalIpv6(trimmed);
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(trimmed)) {
+    const parts = trimmed.split('.');
+    // Comme `Ipv4Addr` en Rust : chaque octet ≤ 255, sans zéro de tête.
+    const ok = parts.every((p) => Number(p) <= 255 && (p === '0' || !p.startsWith('0')));
+    if (ok) return trimmed;
+  }
+  const host = trimmed.replace(/[A-Z]/g, (c) => c.toLowerCase()).replace(/\.$/, '');
+  const valid =
+    host !== '' &&
+    host.split('.').every((label) => /^[a-z0-9_-]{1,63}$/.test(label) && !/^-|-$/.test(label));
+  return valid ? host : null;
+}
+
 /** Forme de l'hôte dans `known_hosts`, identique à `core_ssh::known_hosts::host_pattern`. */
-export function sshPattern(address: string, port: number): string {
-  const host = address.toLowerCase();
+export function sshPattern(address: string, port: number): string | null {
+  const host = normalizeSshHost(address);
+  if (host === null) return null;
   return port === 22 ? host : `[${host}]:${String(port)}`;
 }
 
@@ -47,15 +89,24 @@ export function hostTrust(host: HostEntry, lists: TrustLists): HostTrust | null 
   }
   if (!lists.knownHosts) return null;
   const pattern = sshPattern(host.address, host.port);
+  if (pattern === null) return null;
   const matches = lists.knownHosts.filter((entry) =>
     entry.hosts.split(',').some((h) => h.trim().toLowerCase() === pattern),
   );
-  // Une clé révoquée l'emporte : le cœur refusera la connexion.
-  if (matches.some((entry) => entry.revoked)) return { kind: 'revoked' };
-  const first = matches[0];
-  return first
-    ? { kind: 'verified', detail: `${first.algorithm} ${first.fingerprint}` }
-    : { kind: 'unknown' };
+  // Comme le cœur : une clé révoquée l'est quel que soit l'hôte nommé sur sa ligne.
+  const revokedKeys = new Set(
+    lists.knownHosts.filter((e) => e.revoked && e.fingerprint !== '').map((e) => e.fingerprint),
+  );
+  if (matches.some((e) => e.revoked || revokedKeys.has(e.fingerprint))) {
+    return { kind: 'revoked' };
+  }
+  if (matches.length === 0) return { kind: 'unknown' };
+  // Liste d'hôtes tronquée à l'affichage : la correspondance n'est pas sûre, aucun état.
+  if (matches.some((e) => e.hosts.length >= MAX_HOSTS_DISPLAY_LEN)) return null;
+  const readable = matches.find((e) => e.fingerprint !== '');
+  // Clé illisible seulement : le cœur refusera la connexion (clé « changée »).
+  if (!readable) return { kind: 'unreadable' };
+  return { kind: 'verified', detail: `${readable.algorithm} ${readable.fingerprint}` };
 }
 
 /** Nombre de clés d'hôte confirmées (non révoquées), ou `null` si la liste est illisible. */

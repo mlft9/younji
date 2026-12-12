@@ -35,7 +35,7 @@ export function SecurityBanner({ confirmed, openSessions }: Props) {
       <Stat
         icon={<Atom aria-hidden="true" className="size-4 text-primary" />}
         label={t('hosts.banner.kex')}
-        value="ML-KEM-768 + X25519"
+        value={t('hosts.banner.kexValue', { kex: 'ML-KEM-768 + X25519' })}
         hint={t('hosts.banner.kexHint')}
       />
       <Stat

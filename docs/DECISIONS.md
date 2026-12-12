@@ -54,6 +54,7 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 | 051 | Confirmation des liens externes par le cœur (fenêtre native) | Acceptée, prise en autonomie, à relire |
 | 056 | Échange de clés post-quantique pour SSH et RDP | Acceptée, validée par le porteur |
 | 058 | Verrouillage dans une pastille globale, en un clic et sans compte à rebours | Acceptée, prise en autonomie, à relire |
+| 059 | État de confiance des hôtes affiché sans nouvelle commande IPC, purement informatif | Acceptée, prise en autonomie, à relire |
 
 ---
 
@@ -928,3 +929,23 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 - Afficher un compte à rebours : seul le cœur connaît l'instant du verrouillage automatique, et l'interface ne signale l'activité que toutes les 15 s (`vault_touch`). Un décompte côté interface serait approximatif et pourrait rassurer à tort. Le synchroniser exigerait une nouvelle commande IPC, sans gain de sécurité.
 - Laisser le verrouillage seulement au raccourci et dans les Paramètres : geste moins visible.
 **Conséquences** : aucun changement côté Rust, IPC, CSP ni capabilities. Le risque de verrouillage accidentel diminue, et le geste reste aussi rapide qu'avant.
+
+## ADR-059 — État de confiance des hôtes affiché sans nouvelle commande IPC, purement informatif
+**Statut** : Acceptée (12/12/2026) — prise en autonomie, à relire par le porteur.
+**Contexte** : la sous-étape R4 de la refonte (`ROADMAP.md`, étape 13bis) affiche sur chaque carte d'hôte l'état de sa clé d'hôte (SSH) ou de son certificat (RDP). Le plan d'ensemble envisageait une commande IPC en lecture seule pour fournir cet état. Or le cœur expose déjà les empreintes publiques par `known_host_list` et `rdp_certificate_list`.
+**Décision** :
+- **Aucune nouvelle commande IPC.** `src/features/hosts/trust.ts` charge les deux listes et recalcule le motif de chaque hôte comme le cœur : `sshPattern` reproduit `core_ssh::known_hosts::host_pattern`, `rdpEndpoint` reproduit `core_vault::rdp_endpoint`. Des tests (`hostsCards.test.tsx`) vérifient l'équivalence.
+- **États** : SSH « vérifiée » (algorithme et empreinte SHA256 en infobulle), « inconnue », « révoquée » ou « clé illisible » ; RDP « épinglé » ou « inconnu ».
+- **Fidélité au cœur, dans le doute aucun « vérifiée »** (après la revue de sécurité) :
+  - l'adresse est normalisée comme `normalize_host` (point final, crochets et forme canonique IPv6, minuscules ASCII). Une adresse que le cœur refuserait n'a aucun état ;
+  - une clé `@revoked` l'est quel que soit l'hôte nommé sur sa ligne ;
+  - une clé illisible (empreinte vide) donne « clé illisible », car le cœur refusera ;
+  - une liste d'hôtes de 512 caractères ou plus est tronquée à l'affichage, donc aucun état n'est affiché.
+- **Purement informatif** : la décision de confiance reste dans le cœur, qui vérifie la clé ou le certificat à chaque connexion (TOFU strict, ADR-006, ADR-023). Si une liste ne peut pas être lue, la carte n'affiche aucun état plutôt qu'un état deviné.
+- **Bandeau de sécurité** limité à des faits publics : nombre de clés confirmées, chiffrement du coffre fixé par `SECURITE.md`, préférence d'échange de clés de Younji (pas la valeur négociée, qui viendra session par session en R5), nombre de sessions ouvertes.
+**Alternatives écartées** :
+- Commande IPC dédiée renvoyant l'état calculé par le cœur : élargit la surface IPC sans gain de sécurité, puisque l'affichage ne décide de rien.
+- Afficher la valeur d'échange de clés négociée dans le bandeau : elle dépend de chaque serveur et n'existe qu'une fois la session ouverte.
+- Deviner un état par défaut (« inconnue ») quand une liste est illisible : afficherait une information potentiellement fausse.
+**Conséquences** : aucun changement côté Rust, IPC, CSP ni capabilities. Si le format des motifs change dans le cœur, `trust.ts` doit suivre ; un écart ne fausserait qu'un badge, jamais la vérification. Les tests d'équivalence servent de garde-fou.
+**Risque résiduel (Faible, à relire par le porteur)** : `known_host_list` renvoie la liste d'hôtes nettoyée pour l'affichage (ASCII visible seulement). Un `known_hosts` importé et piégé avec un nom non ASCII (`srvé.lab`) pourrait donc faire afficher « vérifiée » sur la carte `srv.lab`, alors que le cœur présentera une demande TOFU. Il faut pour cela que l'utilisateur ait importé un fichier piégé, malgré l'avertissement de l'import, et la demande TOFU reste affichée. La correction complète est une commande en lecture seule qui renvoie l'état calculé par le cœur pour chaque hôte du carnet, sans argument. Elle touche Rust, capabilities et liste blanche d'isolation, et n'est pas vérifiable dans l'environnement de cette sous-étape : elle est proposée en suivi.

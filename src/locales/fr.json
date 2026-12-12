@@ -560,7 +560,8 @@
       "kex": "Échange de clés",
       "kexHint": "Échange hybride post-quantique proposé en premier aux serveurs SSH qui le prennent en charge.",
       "sessions": "Sessions ouvertes",
-      "sessionsHint": "Sessions SSH et RDP connectées en ce moment."
+      "sessionsHint": "Sessions SSH et RDP connectées en ce moment.",
+      "kexValue": "{{kex}} (préféré)"
     },
     "card": {
       "connect": "Connecter",
@@ -573,7 +574,9 @@
       "revoked": "Clé révoquée",
       "pinned": "Certificat épinglé",
       "unpinned": "Certificat inconnu",
-      "unpinnedHint": "Aucun certificat enregistré : il vous sera présenté à la première connexion."
+      "unpinnedHint": "Aucun certificat enregistré : il vous sera présenté à la première connexion.",
+      "unreadable": "Clé illisible",
+      "unreadableHint": "La clé enregistrée pour cet hôte est illisible : la connexion sera refusée. Supprimez-la dans Clés > Clés d'hôte connues."
     }
   },
   "keys": {

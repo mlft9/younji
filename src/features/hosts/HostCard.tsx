@@ -155,6 +155,13 @@ function TrustBadge({ trust }: { trust: HostTrust | null }) {
           {t('hosts.trust.revoked')}
         </Badge>
       );
+    case 'unreadable':
+      return (
+        <Badge variant="danger" title={t('hosts.trust.unreadableHint')}>
+          <ShieldAlert aria-hidden="true" />
+          {t('hosts.trust.unreadable')}
+        </Badge>
+      );
     case 'unknown':
       return (
         <Badge variant="neutral" title={t('hosts.trust.unknownHint')}>
