@@ -23,11 +23,11 @@
   --muted-foreground: #525a78;
   --accent: #e4e7fb;
   --accent-foreground: #1b2140;
-  --destructive: #c42b2b;
+  --destructive: #b42323;
   --destructive-foreground: #ffffff;
   --success: #0b7a52;
   --success-foreground: #ffffff;
-  --warning: #9a4a05;
+  --warning: #7c3a00;
   --warning-foreground: #ffffff;
   --border: #dde0ee;
   --input: #cfd3e6;
@@ -129,8 +129,7 @@
   --color-brand-foreground: var(--brand-foreground);
   --font-sans: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
   --font-display: 'Sora Variable', 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-mono:
-    'JetBrains Mono Variable', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace;
+  --font-mono: 'JetBrains Mono Variable', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace;
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
