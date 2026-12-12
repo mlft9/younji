@@ -14,6 +14,7 @@ disable-model-invocation: true
    - `src-tauri/Cargo.toml`
    - `src-tauri/tauri.conf.json`
    - les `Cargo.toml` des crates internes, si elles sont versionnées
+   - les lockfiles des workspaces séparés qui dépendent des crates internes : `crates/rdp-engine/Cargo.lock` (rdp-protocol) et `crates/core-import/fuzz/Cargo.lock` (core-import). Les régénérer avec `cargo metadata --manifest-path <dossier>/Cargo.toml --format-version 1 > /dev/null`, puis vérifier avec `--locked`, sinon la CI échoue.
 4. Dans `CHANGELOG.md`, renomme `[Non publié]` en `[$0] - <date du jour AAAA-MM-JJ>` et ajoute une nouvelle section `[Non publié]` vide au-dessus.
 5. Commite : `chore(release): version $0`.
 6. Montre le résumé : versions modifiées, extrait du CHANGELOG.
