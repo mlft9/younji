@@ -7,6 +7,10 @@ import { installExternalDropGuard } from './features/sftp/dnd';
 import { initI18n } from './i18n';
 import { detectLanguage, systemLanguages } from './i18n/languages';
 import { loadSettings, useSettings } from './stores/settings';
+// Polices de l'identité Aurore, embarquées en local (CSP : font-src 'self', aucun appel réseau).
+import '@fontsource-variable/inter';
+import '@fontsource-variable/sora';
+import '@fontsource-variable/jetbrains-mono';
 import './index.css';
 
 async function start() {

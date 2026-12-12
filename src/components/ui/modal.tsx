@@ -72,7 +72,7 @@ export function Modal({
   return (
     <div
       className={cn(
-        'z-40 flex items-center justify-center bg-black/50 p-4',
+        'z-40 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]',
         scope === 'panel' ? 'absolute inset-0' : 'fixed inset-0',
       )}
     >
@@ -85,7 +85,7 @@ export function Modal({
         tabIndex={-1}
         onKeyDown={onKeyDown}
         className={cn(
-          'flex max-h-full w-full max-w-lg flex-col gap-4 overflow-auto rounded-lg border bg-background p-6 text-foreground shadow-lg outline-none',
+          'surface-glass flex max-h-full w-full max-w-lg flex-col gap-4 overflow-auto rounded-xl border bg-card p-6 text-card-foreground outline-none',
           className,
         )}
       >

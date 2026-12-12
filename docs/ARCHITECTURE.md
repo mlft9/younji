@@ -79,7 +79,9 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 │   │   ├── layout/               AppShell (avec bandeau de diffusion), Sidebar (avec bouton « Verrouiller »),
 │   │   │                         TabBar (onglets de terminal et SFTP, nombre de panneaux, pastille de
 │   │   │                         diffusion)
-│   │   ├── ui/                   Composants de base (button, avec variante destructive ; input, modal, native-select)
+│   │   ├── ui/                   Composants de base aux couleurs Aurore : button (variantes destructive
+│   │   │                         et success), input, modal, native-select ; badge, switch, tabs
+│   │   │                         (motif WAI-ARIA, clavier) et card, ajoutés pour la refonte (ADR-057)
 │   │   ├── ConfirmDialog.tsx     Confirmation générique (bouton rouge pour une action destructrice)
 │   │   ├── SessionChecklist.tsx  Sessions à cocher, avec nom et adresse (diffusion, envoi de snippet)
 │   │   └── NameDialog.tsx        Saisie d'un nom (groupe, clé), longueur bornée comme dans le cœur
@@ -158,7 +160,8 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 │   │   ├── types.ts              Types partagés (miroir des structures Rust)
 │   │   └── utils.ts              Utilitaire de classes CSS (cn)
 │   ├── test/setup.ts             Initialisation des tests Vitest
-│   └── index.css                 Tailwind, thèmes, masquage de l'iframe d'isolation
+│   └── index.css                 Tailwind, jetons de thème Aurore (sombre, clair dérivé), familles de
+│                                 polices, masquage de l'iframe d'isolation
 ├── isolation/                    Application d'isolation Tauri (index.html + index.js, sans dépendance)
 ├── src-tauri/                    Application Tauri (fine)
 │   ├── src/
@@ -467,6 +470,11 @@ Moteur `younji-rdp` (workspace séparé, `crates/rdp-engine/Cargo.lock`, ADR-044
 | `rcgen` 0.14 (développement) | Certificats de test générés à l'exécution | MIT OR Apache-2.0 |
 
 Exception cargo-deny propre au moteur : RUSTSEC-2023-0071 (`rsa` 0.10 rc figée par IronRDP, aucune opération à clé privée RSA ; `SECURITE.md` §8). Aucune dépendance npm.
+
+### Dépendances ajoutées à l'étape 13bis
+| Dépendance | Rôle | Note |
+|---|---|---|
+| `@fontsource-variable/inter`, `/sora`, `/jetbrains-mono` 5.3.1 | Polices de l'interface, des titres et à chasse fixe, embarquées | OFL-1.1 ; versions figées ; uniquement des CSS et des `woff2`, aucun script d'installation (ADR-057) |
 
 **Dépendances entre crates** : `core-ssh` et `core-vault` ne dépendent pas l'une de l'autre (ADR-004). C'est `src-tauri` qui fait le lien :
 - il lit une identité dans le coffre (mot de passe, clé privée) et la passe à `core-ssh` sous forme de `Credentials` ;
@@ -1058,6 +1066,7 @@ sequenceDiagram
 - **Paramètres** (APP-05, VLT-03, VLT-04) : langue (système, français, anglais), thème (système, clair, sombre) et taille de police du terminal (8 à 32), appliqués à chaud et enregistrés dans `settings.json` ; délai de verrouillage automatique (1, 5, 10, 15, 30 ou 60 min, enregistré dans le coffre) ; changement du mot de passe maître ; section **Déverrouillage par le système** (`SystemUnlockSection`, VLT-05), affichée seulement si la plateforme a un mécanisme : activation avec le mot de passe maître, désactivation, rappel que le mot de passe reste utilisable (et, sous Linux, que tout programme de la session peut lire le trousseau) ; section **Sauvegarde** (`features/backup/BackupSection`, VLT-06) : export avec phrase de passe, confirmation et indicateur de robustesse (mêmes règles que le mot de passe maître), import en « Fusionner » (par défaut) ou « Remplacer » (confirmation qui mentionne les clés d'hôte), bilan des éléments ajoutés ; champs vidés dès l'envoi ; section **RDP** : disposition du clavier (automatique ou l'une des 14 dispositions) et partage du presse-papiers (désactivé par défaut, avec l'avertissement d'ADR-046) ; section **Mises à jour** (`UpdateSection`, APP-07) : « Rechercher une mise à jour » sur clic seulement, version et notes en texte brut, avertissement (sessions fermées, coffre verrouillé), « Installer et redémarrer » avec progression, message dédié si les mises à jour ne sont pas configurées ; raccourcis clavier ; nom et version via `app_info`.
 - **Langue** : en mode « système », détectée depuis `navigator.languages` (première langue prise en charge), repli sur l'anglais. Fixée avant le premier rendu pour éviter un affichage dans la mauvaise langue.
 - **Thème** : en mode « système », suit `prefers-color-scheme` à chaud ; classe `light` / `dark` sur `<html>`.
+- **Identité visuelle** (ADR-057) : les couleurs sont des jetons CSS dans `src/index.css` (noms de shadcn/ui, plus `--success`, `--warning`, `--brand-gradient`, `--app-backdrop`), avec une palette sombre et une palette claire dérivée  ; les composants s'appuient sur ces jetons plutôt que sur des couleurs en dur. Les polices Inter, Sora et JetBrains Mono sont importées dans `main.tsx` depuis les paquets `@fontsource-variable` et servies en fichiers `woff2` locaux, jamais en `data:` (`assetsInlineLimit` dans `vite.config.ts`), pour respecter `font-src 'self'`. Garde-fous : `tests/ui/aurora-tokens.test.ts` (contraste, polices sans URL distante).
 - Stores zustand : `useSettings`, `useUi`, `useSessions` (onglets et panneaux), `useBroadcast` (cibles de la diffusion), `useSnippetRun` (dialogues d'envoi de snippet), `useSftp` (transferts et éditions affichés) et `useVault` (état du coffre et contenu affichable, sans secret, vidé dès le verrouillage).
 
 ## 7. Outillage et CI/CD
