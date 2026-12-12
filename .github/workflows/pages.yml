@@ -1,4 +1,4 @@
-# Publication du site de présentation (site/) sur GitHub Pages, domaine younji.maximelefort.fr.
+# Publication du site de présentation (site/) sur GitHub Pages, domaine younji.fr.
 #
 # Site 100 % statique, sans dépendance npm ni générateur : le build ne fait que copier des fichiers.
 # Seul le job « deploy » reçoit les droits Pages, et uniquement sur main. L'application elle-même

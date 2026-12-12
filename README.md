@@ -8,7 +8,7 @@
 [![Release](https://img.shields.io/github/v/release/mlft9/younji?include_prereleases&label=version)](https://github.com/mlft9/younji/releases)
 [![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-[Website](https://younji.maximelefort.fr/en/) · [Download](https://github.com/mlft9/younji/releases) · [Features](#features) · [Security](#security) · [Contributing](CONTRIBUTING.md)
+[Website](https://younji.fr/en/) · [Download](https://github.com/mlft9/younji/releases) · [Features](#features) · [Security](#security) · [Contributing](CONTRIBUTING.md)
 
 **English** · [Français](README.fr.md)
 
