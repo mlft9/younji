@@ -550,7 +550,31 @@
     "rdpExistingCredential": "{{name}} : client RDP lancé avec l'identifiant déjà enregistré dans Windows pour ce serveur (Younji ne l'a pas modifié).",
     "rdpBadge": "RDP",
     "openRdpSystem": "Ouvrir avec le client du système (fenêtre séparée)",
-    "openRdpSystemFor": "Ouvrir {{name}} avec le client du système"
+    "openRdpSystemFor": "Ouvrir {{name}} avec le client du système",
+    "banner": {
+      "label": "État de sécurité",
+      "fingerprints": "Empreintes confirmées",
+      "fingerprintsHint": "Clés d'hôte SSH acceptées et vérifiées à chaque connexion.",
+      "vault": "Coffre chiffré",
+      "vaultHint": "Coffre chiffré en XChaCha20-Poly1305, clé dérivée du mot de passe maître par Argon2id.",
+      "kex": "Échange de clés",
+      "kexHint": "Échange hybride post-quantique proposé en premier aux serveurs SSH qui le prennent en charge.",
+      "sessions": "Sessions ouvertes",
+      "sessionsHint": "Sessions SSH et RDP connectées en ce moment."
+    },
+    "card": {
+      "connect": "Connecter",
+      "open": "Ouvrir"
+    },
+    "trust": {
+      "verified": "Empreinte vérifiée",
+      "unknown": "Empreinte inconnue",
+      "unknownHint": "Aucune clé enregistrée : elle vous sera présentée à la première connexion.",
+      "revoked": "Clé révoquée",
+      "pinned": "Certificat épinglé",
+      "unpinned": "Certificat inconnu",
+      "unpinnedHint": "Aucun certificat enregistré : il vous sera présenté à la première connexion."
+    }
   },
   "keys": {
     "title": "Clés privées",
@@ -887,7 +911,8 @@
       "invalid_value": "adresse ou utilisateur invalide",
       "duplicate": "doublon d'un hôte précédent",
       "already_in_vault": "déjà dans le carnet"
-    }
+    },
+    "lineLabel": "Importer des hôtes :"
   },
   "backup": {
     "title": "Sauvegarde chiffrée",

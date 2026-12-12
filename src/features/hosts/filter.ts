@@ -53,3 +53,11 @@ export function filterHosts(
     })
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 }
+
+/** Deux lettres pour l'avatar : initiales des deux premiers mots, sinon les deux premières lettres. */
+export function initials(name: string): string {
+  const words = name.split(/[\s._-]+/).filter(Boolean);
+  const letters =
+    words.length >= 2 ? `${words[0]?.[0] ?? ''}${words[1]?.[0] ?? ''}` : name.slice(0, 2);
+  return letters.toUpperCase();
+}
