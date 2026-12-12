@@ -5,6 +5,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.2.1] - 2026-12-12
+
 ### Corrigé
 - Terminal : après « Coller » ou « Copier » dans le menu du clic droit (ou Échap), le focus revient au terminal ; il n'est plus nécessaire de recliquer pour taper Entrée. Si l'accès au presse-papiers a été bloqué dans WebView2, « Coller » indique d'utiliser Ctrl+Maj+V au lieu de ne rien faire.
 
