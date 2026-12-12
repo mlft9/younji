@@ -119,6 +119,13 @@
   #root {
     @apply h-full;
   }
+  /* Le document ne défile jamais : seuls les panneaux internes défilent. Sans cela, un geste du pavé
+     tactile arrivé en butée remonte jusqu'à la page, que WebView2 (Windows) fait rebondir avec un
+     effet élastique : toute l'interface glisse et laisse une bande vide. */
+  html,
+  body {
+    @apply overflow-hidden overscroll-none;
+  }
   body {
     @apply bg-background text-foreground antialiased select-none;
   }
