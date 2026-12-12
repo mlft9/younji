@@ -15,4 +15,5 @@ mod text;
 pub use known_hosts::{KnownHostsMerge, KnownHostsSkip, merge_known_hosts};
 pub use ssh_config::{
     ConfigReport, HostWarning, ImportedHost, SkipReason, Skipped, parse_ssh_config,
+    parse_ssh_config_text,
 };

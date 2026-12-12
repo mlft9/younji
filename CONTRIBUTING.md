@@ -32,6 +32,16 @@ npm run tauri dev
 | `npm run audit` | `cargo deny check` + `npm audit` |
 | `npm run build:app` | Installeurs locaux, moteur RDP inclus (`npm run tauri build` seul ne l'embarque pas) |
 
+### Fuzzing de l'import
+Les parseurs de `~/.ssh/config` et de `known_hosts` (fichiers non fiables) ont deux cibles de fuzzing dans `crates/core-import/fuzz/` (ADR-053). La CI les lance 60 s à chaque push ; pour une séance plus longue, sous **Linux ou WSL** (libFuzzer n'est pas pris en charge par la toolchain MSVC) :
+```bash
+rustup toolchain install nightly-2026-12-11 --profile minimal
+cargo install --locked cargo-fuzz
+cd crates/core-import
+cargo +nightly-2026-12-11 fuzz run known_hosts fuzz/corpus/known_hosts fuzz/seeds/known_hosts -- -max_total_time=600
+```
+Une entrée qui fait échouer une cible est écrite dans `fuzz/artifacts/<cible>/` (en CI : artefact `fuzz-artifacts` du run). Pour la rejouer : `cargo +nightly-2026-12-11 fuzz run <cible> <fichier>`.
+
 ## Organisation du code
 ```
 src/            Interface React + TypeScript

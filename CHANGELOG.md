@@ -16,6 +16,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 - README et notes des releases GitHub : mention de la demande de signature de code Windows auprès de SignPath Foundation, en précisant que la signature n'est pas encore active (les notes de `latest.json` affichées dans l'application ne changent pas).
 
 ### Ajouté
+- Fuzzing des parseurs d'import `~/.ssh/config` et `known_hosts` (cargo-fuzz), lancé en CI à chaque push. La cible `known_hosts` vérifie qu'aucun fichier importé ne peut ajouter une autre clé à un hôte déjà connu (ADR-053).
 - `docs/CODE_SIGNING_POLICY.md` : politique de signature de code demandée par SignPath Foundation (ce qui est signé, rôles, confidentialité), en anglais, liée depuis le README. Elle précise que la signature n'est pas encore active.
 
 ## [0.2.0] - 2026-12-11

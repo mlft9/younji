@@ -250,6 +250,7 @@ DEK ──XChaCha20-Poly1305(clé système, AAD = en-tête YNJS ‖ en-tête du 
 - **Moteur RDP (étape 12, ADR-044)** : workspace séparé, avec son `Cargo.lock` et son `deny.toml` (mêmes règles que le dépôt), vérifiés en CI (fmt, clippy, tests, cargo-deny). Exception unique : l'avis RUSTSEC-2023-0071 (Marvin, canal auxiliaire temporel sur le **déchiffrement RSA par clé privée**) touche `rsa 0.10.0-rc.18`, figée par IronRDP ; le moteur ne détient aucune clé privée RSA (pas de carte à puce ni de PKU2U, seulement identifiant et mot de passe). À retirer dès qu'IronRDP publie une version fondée sur `rsa` 0.10 finale.
 - **Licence BSL-1.0** (Boost, permissive, compatible GPL-3.0) admise par exception pour les seules crates `clipboard-win` et `error-code` (presse-papiers Windows, étape 12).
 - Actions GitHub épinglées par SHA, `permissions` minimales, gitleaks à chaque push.
+- **Fuzzing (ADR-053)** : les deux parseurs de fichiers non fiables importés (`~/.ssh/config`, `known_hosts`) sont fuzzés avec cargo-fuzz (libFuzzer) dans `crates/core-import/fuzz/`, 60 s par cible à chaque push. Les cibles vérifient des propriétés de sécurité, pas seulement l'absence de panique : la fusion de `known_hosts` ne modifie jamais l'existant et **n'ajoute jamais une autre clé à un hôte connu** (TOFU, ADR-023) ; aucune valeur importée n'est vide, hors bornes ou porteuse de caractères de contrôle ou invisibles.
 - Chaque nouvelle dépendance est justifiée : utilité, maintenance active, licence, surface d'attaque.
 
 ## 9. Signalement de vulnérabilités

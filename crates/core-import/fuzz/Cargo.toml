@@ -1,0 +1,32 @@
+# Fuzzing des parseurs d'import OpenSSH (ADR-053), avec cargo-fuzz et libFuzzer (nightly).
+# Workspace à part : hors du workspace principal, jamais compilé dans l'application.
+[package]
+name = "core-import-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-only"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+core-import = { path = ".." }
+
+[[bin]]
+name = "ssh_config"
+path = "fuzz_targets/ssh_config.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "known_hosts"
+path = "fuzz_targets/known_hosts.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
+members = ["."]

@@ -819,3 +819,17 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 - Le risque résiduel est l'ingénierie sociale : un utilisateur qui accepte sans lire. La fenêtre met le site en avant pour le limiter.
 - La logique (validation, délai, garde) reste dans `src-tauri/src/commands/url.rs`, à côté de la commande existante : elle dépend du plugin de dialogue et n'a pas d'usage hors de l'application.
 
+## ADR-053 — Fuzzing des parseurs d'import OpenSSH
+**Statut** : Acceptée (12/12/2026) — validée par le porteur (« preuves de confiance », suite de l'audit de fiabilité).
+**Contexte** : `core-import` lit deux fichiers que Younji ne contrôle pas : `~/.ssh/config` (avec `Include`, jokers, guillemets) et un `known_hosts` choisi par l'utilisateur, qui peut venir d'ailleurs. Les tests unitaires couvrent les cas prévus ; le fuzzing cherche les cas imprévus, en particulier ceux qui contourneraient la règle TOFU (ADR-023).
+**Décision** :
+- `cargo-fuzz` (libFuzzer), dans un workspace séparé `crates/core-import/fuzz/` (exclu du workspace principal, jamais compilé dans l'application). Dépendance unique : `libfuzzer-sys` ((MIT OR Apache-2.0) AND NCSA, compatibles GPL-3.0).
+- Deux cibles qui vérifient des **propriétés**, pas seulement l'absence de panique : `known_hosts` (existant conservé à l'identique, aucune nouvelle clé pour un hôte connu hors `@revoked`, aucune ligne `@cert-authority`, hachée, à joker ou à caractère de contrôle ajoutée, taille maximale respectée) ; `ssh_config` (valeurs non vides, bornées, sans caractère de contrôle ou invisible, port non nul, au plus `MAX_HOSTS` hôtes).
+- Point d'entrée `parse_ssh_config_text` (masqué de la doc) : même lecture qu'à partir d'un fichier, mais sans système de fichiers (`Include` signalé, jamais suivi), pour une exécution déterministe. Un test vérifie qu'il donne le même résultat que la lecture d'un fichier.
+- CI : 60 s par cible à chaque push, nightly **datée** et `cargo-fuzz` à version figée ; délai de 10 s par entrée ; l'entrée fautive est conservée en artefact. Les séances longues se font en local (Linux ou WSL).
+- Vérifié par mutation : en désactivant le refus des conflits dans `merge_known_hosts`, la cible signale « TOFU violé » en moins d'une seconde.
+**Alternatives écartées** :
+- Tests de propriétés (`proptest`) seuls : plus simples, mais sans guidage par la couverture, ils explorent mal un format texte.
+- OSS-Fuzz / ClusterFuzzLite : séances longues et continues, mais intégration plus lourde pour un projet personnel ; possible plus tard.
+- Fuzzer `parse_ssh_config` avec un fichier temporaire : `Include` absolu lirait de vrais fichiers du poste, exécution non déterministe.
+**Conséquences** : environ 4 minutes de CI en plus (en parallèle des autres jobs). Premier constat : une configuration piégée de ~400 Ko (10 000 alias et 40 000 options, sous la limite de 1 Mio) prend environ 9 s à analyser (coût quadratique alias × lignes dans `resolve`). L'analyse tourne hors du fil de l'interface (`spawn_blocking`) : simple lenteur de l'aperçu d'import, sans blocage de l'application. Correctif à part.
