@@ -141,7 +141,15 @@
     "hostFailedTitle": "Connexion à {{host}} impossible",
     "retry": "Réessayer",
     "closePane": "Fermer le panneau",
-    "securityKeyTouch": "Touchez votre clé de sécurité pour vous connecter…"
+    "securityKeyTouch": "Touchez votre clé de sécurité pour vous connecter…",
+    "status": {
+      "label": "Sécurité de la session",
+      "hostKeyVerified": "Clé d'hôte vérifiée",
+      "kexHint": "Échange de clés négocié avec le serveur pour cette connexion.",
+      "postQuantum": "post-quantique",
+      "classic": "classique, non post-quantique",
+      "cipherHint": "Chiffrement négocié avec le serveur pour cette connexion."
+    }
   },
   "hostKey": {
     "presented": "Clé présentée par le serveur",
@@ -772,7 +780,9 @@
       "failed": "Échec du renvoi"
     },
     "editForce": "Renvoyer quand même (écrase la version du serveur)",
-    "editStop": "Arrêter l'édition (supprime la copie locale)"
+    "editStop": "Arrêter l'édition (supprime la copie locale)",
+    "localTitle": "Local",
+    "remoteTitle": "Distant"
   },
   "panes": {
     "toolbar": "Outils du panneau",

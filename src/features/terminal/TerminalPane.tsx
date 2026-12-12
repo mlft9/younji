@@ -20,6 +20,7 @@ import {
 import { useUi } from '@/stores/ui';
 
 import { PaneToolbar } from './PaneToolbar';
+import { SessionStatusBar } from './SessionStatusBar';
 import { closePane, terminalSession } from './TerminalSession';
 import { TerminalView } from './TerminalView';
 
@@ -242,6 +243,9 @@ export function TerminalPane({ tab, active, focused, split }: TerminalPaneProps)
             </div>
           )}
         </div>
+        {tab.status === 'connected' && !local && tab.security && (
+          <SessionStatusBar security={tab.security} />
+        )}
       </div>
       {tab.sftpPanelOpen && <SftpSidePanel tab={tab} />}
     </div>

@@ -1,4 +1,4 @@
-import { LoaderCircle, RotateCw, X } from 'lucide-react';
+import { HardDrive, LoaderCircle, RotateCw, Server, X } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -75,11 +75,15 @@ export function SftpTabPanel({ tab, active }: { tab: SessionTab; active: boolean
       )}
       {sftpId !== null && (
         <>
-          <div className="flex min-h-0 flex-1">
+          <div className="flex min-h-0 flex-1 gap-3 p-3">
             <section
               aria-label={t('sftp.localPane')}
-              className="flex min-w-0 flex-1 flex-col border-r"
+              className="surface-glass flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border bg-card"
             >
+              <h2 className="flex items-center gap-2 px-3 pt-2.5 pb-1 font-display text-sm font-semibold">
+                <HardDrive aria-hidden="true" className="size-4 text-primary" />
+                {t('sftp.localTitle')}
+              </h2>
               <LocalBrowser
                 sftpId={sftpId}
                 root={root}
@@ -91,7 +95,14 @@ export function SftpTabPanel({ tab, active }: { tab: SessionTab; active: boolean
                 onPathChange={setLocalPath}
               />
             </section>
-            <section aria-label={t('sftp.remotePane')} className="flex min-w-0 flex-1 flex-col">
+            <section
+              aria-label={t('sftp.remotePane')}
+              className="surface-glass flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border bg-card"
+            >
+              <h2 className="flex items-center gap-2 px-3 pt-2.5 pb-1 font-display text-sm font-semibold">
+                <Server aria-hidden="true" className="size-4 text-primary" />
+                {t('sftp.remoteTitle')}
+              </h2>
               <RemoteBrowser
                 sftpId={sftpId}
                 path={remotePath}
@@ -100,7 +111,10 @@ export function SftpTabPanel({ tab, active }: { tab: SessionTab; active: boolean
               />
             </section>
           </div>
-          <TransferList sftpId={sftpId} />
+          <TransferList
+            sftpId={sftpId}
+            className="mx-3 mb-3 overflow-hidden rounded-2xl border bg-card"
+          />
           {conflict && <ConflictDialog key={conflict.job} transfer={conflict} />}
         </>
       )}

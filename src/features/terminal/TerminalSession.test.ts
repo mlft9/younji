@@ -187,6 +187,17 @@ describe('TerminalSession', () => {
     expect(tab()).toMatchObject({ status: 'connected', pendingHostKey: null, errorCode: null });
   });
 
+  it('retient les paramètres de sécurité publics annoncés à la connexion', async () => {
+    const { emit, tab } = await connected();
+    const security = {
+      hostKey: KEY,
+      kex: 'mlkem768x25519-sha256',
+      cipher: 'chacha20-poly1305@openssh.com',
+    };
+    emit({ type: 'connected', security });
+    expect(tab()).toMatchObject({ status: 'connected', security });
+  });
+
   it('suit les questions du serveur (2FA) sans conserver les réponses', async () => {
     const { session, emit, tab } = await connected();
     emit({ type: 'authenticating' });

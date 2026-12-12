@@ -466,7 +466,10 @@ impl Client {
         ));
         self.handle.decide_host_key(true).unwrap();
         assert_eq!(self.next_event().await, SessionEvent::Authenticating);
-        assert_eq!(self.next_event().await, SessionEvent::Connected);
+        assert!(matches!(
+            self.next_event().await,
+            SessionEvent::Connected { .. }
+        ));
     }
 }
 
@@ -496,14 +499,54 @@ async fn unknown_host_key_is_shown_then_saved_once_accepted() {
     assert_eq!(fixture.auth_attempts.load(Ordering::SeqCst), 0);
     client.handle.decide_host_key(true).unwrap();
     assert_eq!(client.next_event().await, SessionEvent::Authenticating);
-    assert_eq!(client.next_event().await, SessionEvent::Connected);
+    assert!(matches!(
+        client.next_event().await,
+        SessionEvent::Connected { .. }
+    ));
     client.wait_output("pty xterm-256color 80x24").await;
     client.wait_output("pret").await;
 
     // Seconde connexion : clé connue, aucune question.
     let mut second = Client::connect(&fixture, password(PASSWORD));
     assert_eq!(second.next_event().await, SessionEvent::Authenticating);
-    assert_eq!(second.next_event().await, SessionEvent::Connected);
+    assert!(matches!(
+        second.next_event().await,
+        SessionEvent::Connected { .. }
+    ));
+}
+
+#[tokio::test]
+async fn connected_event_reports_public_security_parameters() {
+    let fixture = start_server(None).await;
+    let mut client = Client::connect(&fixture, password(PASSWORD));
+    assert!(matches!(
+        client.next_event().await,
+        SessionEvent::HostKeyUnknown { .. }
+    ));
+    client.handle.decide_host_key(true).unwrap();
+    assert_eq!(client.next_event().await, SessionEvent::Authenticating);
+    let SessionEvent::Connected { security } = client.next_event().await else {
+        panic!("attendu Connected");
+    };
+    // Clé d'hôte acceptée pour cette connexion, et algorithmes négociés (noms seulement).
+    let host_key = security.host_key.expect("clé d'hôte retenue");
+    assert_eq!(host_key.fingerprint, fingerprint(&fixture.host_key));
+    assert_eq!(host_key.algorithm, "ssh-ed25519");
+    assert!(!security.kex.is_empty());
+    assert!(!security.kex.contains("none"));
+    assert!(!security.cipher.is_empty());
+    assert_ne!(security.cipher, "none");
+
+    // Clé déjà connue : elle est aussi rapportée.
+    let mut second = Client::connect(&fixture, password(PASSWORD));
+    assert_eq!(second.next_event().await, SessionEvent::Authenticating);
+    let SessionEvent::Connected { security } = second.next_event().await else {
+        panic!("attendu Connected");
+    };
+    assert_eq!(
+        security.host_key.map(|k| k.fingerprint),
+        Some(fingerprint(&fixture.host_key))
+    );
 }
 
 #[tokio::test]
@@ -913,7 +956,10 @@ async fn keyboard_interactive_questions_are_asked_and_answered() {
     );
     client.answer(answers(&[CODE])).unwrap();
     assert_eq!(client.next_event().await, SessionEvent::Authenticating);
-    assert_eq!(client.next_event().await, SessionEvent::Connected);
+    assert!(matches!(
+        client.next_event().await,
+        SessionEvent::Connected { .. }
+    ));
     client.wait_output("pret").await;
     assert_eq!(*fixture.answers.lock().unwrap(), vec![CODE.to_owned()]);
     // Plus rien n'est attendu.
@@ -942,7 +988,10 @@ async fn stored_password_answers_the_pam_password_question_only() {
     );
     client.answer(answers(&[CODE])).unwrap();
     assert_eq!(client.next_event().await, SessionEvent::Authenticating);
-    assert_eq!(client.next_event().await, SessionEvent::Connected);
+    assert!(matches!(
+        client.next_event().await,
+        SessionEvent::Connected { .. }
+    ));
     assert_eq!(
         *fixture.answers.lock().unwrap(),
         vec![PASSWORD.to_owned(), CODE.to_owned()]
@@ -973,7 +1022,10 @@ async fn without_stored_password_every_question_goes_to_the_user() {
     );
     client.answer(answers(&[CODE])).unwrap();
     assert_eq!(client.next_event().await, SessionEvent::Authenticating);
-    assert_eq!(client.next_event().await, SessionEvent::Connected);
+    assert!(matches!(
+        client.next_event().await,
+        SessionEvent::Connected { .. }
+    ));
 }
 
 #[tokio::test]
@@ -993,7 +1045,10 @@ async fn password_then_code_after_partial_success() {
     );
     client.answer(answers(&[CODE])).unwrap();
     assert_eq!(client.next_event().await, SessionEvent::Authenticating);
-    assert_eq!(client.next_event().await, SessionEvent::Connected);
+    assert!(matches!(
+        client.next_event().await,
+        SessionEvent::Connected { .. }
+    ));
     // Le mot de passe, déjà accepté par la méthode `password`, n'est pas renvoyé.
     assert_eq!(*fixture.answers.lock().unwrap(), vec![CODE.to_owned()]);
 }

@@ -30,6 +30,7 @@ function terminal(
     remoteCwd: null,
     sftpPanelOpen: false,
     rdp: null,
+    security: null,
   };
 }
 

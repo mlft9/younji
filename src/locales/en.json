@@ -141,7 +141,15 @@
     "hostFailedTitle": "Cannot connect to {{host}}",
     "retry": "Retry",
     "closePane": "Close pane",
-    "securityKeyTouch": "Touch your security key to sign in…"
+    "securityKeyTouch": "Touch your security key to sign in…",
+    "status": {
+      "label": "Session security",
+      "hostKeyVerified": "Host key verified",
+      "kexHint": "Key exchange negotiated with the server for this connection.",
+      "postQuantum": "post-quantum",
+      "classic": "classic, not post-quantum",
+      "cipherHint": "Encryption negotiated with the server for this connection."
+    }
   },
   "hostKey": {
     "presented": "Key presented by the server",
@@ -772,7 +780,9 @@
       "failed": "Upload failed"
     },
     "editForce": "Upload anyway (overwrites the server's version)",
-    "editStop": "Stop editing (deletes the local copy)"
+    "editStop": "Stop editing (deletes the local copy)",
+    "localTitle": "Local",
+    "remoteTitle": "Remote"
   },
   "panes": {
     "toolbar": "Pane tools",

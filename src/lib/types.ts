@@ -62,6 +62,16 @@ export interface AuthPromptInfo {
   prompts: PromptField[];
 }
 
+/**
+ * Paramètres de sécurité d'une session SSH (`SessionSecurityDto`, étape 13bis R5) : données
+ * publiques négociées en clair pendant la poignée de main (aucun secret).
+ */
+export interface SessionSecurity {
+  hostKey: HostKeyInfo | null;
+  kex: string;
+  cipher: string;
+}
+
 /** Événement d'état d'une session (`SessionEventDto`). */
 export type SessionEvent =
   | { type: 'hostKeyUnknown'; key: HostKeyInfo }
@@ -75,7 +85,7 @@ export type SessionEvent =
   | { type: 'securityKeyTouch' }
   | ({ type: 'authPrompt' } & AuthPromptInfo)
   | { type: 'keyDeployed'; added: boolean }
-  | { type: 'connected' }
+  | { type: 'connected'; security?: SessionSecurity }
   | { type: 'disconnected'; code: string };
 
 // ------------------------------------------------------------------ terminal local (étape 7)

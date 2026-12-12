@@ -24,6 +24,6 @@ pub use known_hosts::{HostKeyStatus, KeyInfo, KnownHostEntry, KnownHosts, KnownH
 pub use prompt::{AuthPrompt, PromptAnswers, PromptField};
 pub use session::{
     ConnectParams, DeployParams, HIGH_WATERMARK, MAX_INPUT_CHUNK, SessionEvent, SessionHandle,
-    SessionSink,
+    SessionSecurity, SessionSink,
 };
 pub use target::{MAX_COLS, MAX_ROWS, Target, TermSize};

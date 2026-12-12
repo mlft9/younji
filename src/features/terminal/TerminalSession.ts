@@ -532,7 +532,7 @@ export class TerminalSession {
         break;
       case 'connected':
         this.everConnected = true;
-        this.update({ status: 'connected', errorCode: null });
+        this.update({ status: 'connected', errorCode: null, security: event.security ?? null });
         this.focus();
         break;
       case 'disconnected':
