@@ -1,0 +1,7 @@
+Host web web2 !web3 *.lab
+  HostNamedentityFile ~/.ssh/ier = ,
+  IdentityFile ~/.ssh/id_ed25519
+Match host foo
+  User nobody
+Include ot
+  Port 22

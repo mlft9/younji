@@ -1,0 +1,11 @@
+Hed25519
+Match host foo
+  User  Port 70000
+  ProxyJump bdy
+Include config.d/*
+Host *
+  User roxample.org
+  Ustch host foo
+  User nobody
+Include configser root
+  Port 22

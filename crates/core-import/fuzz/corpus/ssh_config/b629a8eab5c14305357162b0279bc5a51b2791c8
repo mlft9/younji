@@ -1,0 +1,13 @@
+# Fixture d'un ~/.ssh/config réalisd/*
+
+Host basHost web web2 !web3 *.lab
+  Hostonfig.d/*
+Host *
+  User roxample.org
+  Ustch"hostr
+Include config.d/*
+
+Host basHost web web3 !we config  Identetyile eb2 !web3 *.lab
+  HostName! %h.eUstch host foo
+~/.ssh/id_lab_ed2551;
+

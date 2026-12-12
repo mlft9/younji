@@ -1,0 +1,19 @@
+Hed25519
+Match host foo
+  User  Port 70000
+  ProxyJump bdy
+Include confihost foo
+  User nobody
+Include co80519
+Match host foo
+  User  Port 70000
+  ProxyJump bdy
+Include confihost foo
+  User nobody
+Include co80
+  IdentityFile ~/.ssh/id_ed25519
+Match host foo
+  User nobody
+Incltde config.d/*
+Host er root
+  Port 22

@@ -1,0 +1,4 @@
+Host web web2 !web3 *.lab
+  Host baastion
+  LocalForwardn
+  LocalForward 8080 localhost# Fixtu:8

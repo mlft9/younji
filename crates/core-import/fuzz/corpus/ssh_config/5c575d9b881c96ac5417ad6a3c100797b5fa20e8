@@ -1,0 +1,18 @@
+#  réalise.labucun secret, aucune clé).
+Include config.d/*
+
+Host bastion
+    sHotName bastion.localhost:80
+  IdentityFile ~/.ssh  Uatch host foo
+  User nobody
+Incltde %h.example.org
+  User = "ops team"
+  Port 70002
+  ProxyJump bastion
+  LocalForwardorg
+9 localhost:80
+  IdentityFile ~/.ssh  User corp
+
+Host *
+    ServerAliveInterval 30
+    User defaut

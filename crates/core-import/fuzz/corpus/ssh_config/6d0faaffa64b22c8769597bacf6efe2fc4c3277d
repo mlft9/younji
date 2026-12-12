@@ -1,0 +1,6 @@
+# Fi dmi  n2t
+  222
+
+Host web-prod3
+.0.113.10
+    ProxyJump 

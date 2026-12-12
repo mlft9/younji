@@ -1,0 +1,5 @@
+Host web web2 !web3 *.laRb
+  HostName000
+  ProxyJump bHost web web2 !web3 ".lab
+  HostName %h.eoxyJump bHost web web2 !web3 HostName %h.examplastion
+  LocalFe.orgor

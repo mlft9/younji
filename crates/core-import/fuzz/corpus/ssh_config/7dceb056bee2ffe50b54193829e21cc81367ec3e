@@ -1,0 +1,19 @@
+Host web web2 !web3 *.lab
+  HostNamedentityFile ~/.ssh/id_ed25519
+Match host foo
+  User nobody
+Incltde %h.exampost web web2 !web3 *.lab
+  HostName %h.examplele.org
+  User = "
+  IdentityFile ~/.ssh/id_ed25519
+Match host foo
+  User nobody
+Include co80
+  IdentityFile ~/.ssh/id_ed25519
+Moo
+  User foo
+  User nobody
+Incltde config.d/*
+Host *
+  User root
+  Port 22

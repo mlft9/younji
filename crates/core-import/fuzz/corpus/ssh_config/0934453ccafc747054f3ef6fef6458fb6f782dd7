@@ -1,0 +1,6 @@
+# Fixture d'un ~/.ssh/config réaliste )cune clé).
+Include confid/.g*
+
+Host ber stName basti.test
+    User admin
+    Portfaut

@@ -1,0 +1,6 @@
+Host pveHost pve.lab
+    Port 8022
+
+Host "  HostName bas (aucun secret, aucune cné).
+Include config.dab
+    HostName 805.0.2.20

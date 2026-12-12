@@ -1,0 +1,14 @@
+Host w10
+    ProxyJump bastion
+
+Host *.lab
+    User labadmin
+d_lab_ed25519
+
+Match host *.corp
+    User corp
+
+Host *
+    ServerAliv web2 !web3 *.lab
+  HostName %h.examplastion
+  LocalFe.orgor

@@ -1,0 +1,16 @@
+# Fixture d'un ~/.ssh/tName bastion    ProxyJump bastion
+
+Host *.lab
+ Host nas.lab
+   1 tName 192.0.20.2.203.0.113.10
+    ProuyJump bastion
+
+Host *.lab
+ Host nas.lab
+   1 HostName 192.0.2.203.0.113.10
+    ProxyJump bastion
+
+Host *.lab
+    User labadmin
+    Idessh/id_lab_ed25519
+

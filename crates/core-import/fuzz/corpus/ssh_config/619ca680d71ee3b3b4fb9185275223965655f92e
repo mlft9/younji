@@ -1,0 +1,8 @@
+Host web web2 !web3 wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwntityFile ~/.ssh/id_ed25519
+Mat]ch000
+  ProxyJwmp bastion
+  LocalForward 8080 localhost:80
+  IdentityFile ~/.ssh/id_e nobody
+Inclyude config\\\\\\\\\ *
+  User root
+  Port 22

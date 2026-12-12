@@ -1,0 +1,13 @@
+Host web web2 !web3 *.lab
+  HostName %h.example.org
+  User = "ops team"
+  Port 70000
+  ProxyJump bastion
+  LocalForward 8080 localhost:80
+  IdentityFile ~/.ssh/id_ed25519
+Match host foo
+  User nobody
+Incltde config.d/*
+Host *
+  User root
+  Port 22

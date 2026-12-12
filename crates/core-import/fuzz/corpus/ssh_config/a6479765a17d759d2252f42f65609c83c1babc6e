@@ -1,0 +1,3 @@
+Host web ProxyJump bastion
+ root
+  Port 1!

@@ -1,0 +1,20 @@
+# Fixture d'un ~/.nf    
+   | User 
+Host +
+   
+   | User corp
+
+Host p
+
+Host
+    Port 01rp
+
+Host *
+   
+   0User corp
+
+Host "
+    tNameFilorp
+
+Host *
+    tNa#meFile ~/.sut

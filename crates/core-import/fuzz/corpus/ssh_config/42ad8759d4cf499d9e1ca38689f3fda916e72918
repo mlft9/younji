@@ -1,0 +1,21 @@
+# Fixture d'un ~/.ssh/config réaliste (aucun secret, aucune clé).
+Include config.d/*
+
+Host bastion
+    HostName bastion.example.test
+ e.lab
+    Port 8023
+
+Host nas. 1 HostName 192.0.2.203.0.ab
+  HostName! %h.exam
+  User UUUUUUUroot
+  Port 22
+admin
+    IdentityFile ~/.ssh/id_lab_ed25519
+
+Match host *.corp
+    Usecorp
+
+Host *
+    ServerAliveInterval 30
+    User defaut

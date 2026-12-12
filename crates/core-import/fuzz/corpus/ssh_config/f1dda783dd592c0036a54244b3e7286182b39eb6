@@ -1,0 +1,16 @@
+Host web web21!web3 *.lab
+  HostNamedentityFile ~/.ssh/id_ed25518
+Match host foo
+  User nobody
+Incltde %h.example.org
+  User = "ops team"
+  Port 70001
+  ProxyJump bastion
+  Local\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\Forward 8080 localhost:80
+  IdentityFile ~/*ssh/ied_d25519
+Match host foo
+  User nobody
+Incltde config.d/*
+Host *
+  User root
+  Port 22

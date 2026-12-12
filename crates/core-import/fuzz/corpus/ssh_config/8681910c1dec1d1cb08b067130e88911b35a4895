@@ -1,0 +1,5 @@
+Host web web2 !web3 *.lab
+  HostNam!obod9
+Include config.d/*mg.d/*mple.org
+-  Ustr root
+  Port 21

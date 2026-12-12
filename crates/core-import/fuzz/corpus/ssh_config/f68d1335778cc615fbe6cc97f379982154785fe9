@@ -1,0 +1,11 @@
+# Fixture d'un ~/.ssh/config réalise.labucun secret, aucune clé).
+Include config.d/*
+
+Host bas~Host web web2 !web3 *.lab
+  HostNamedentityFile ~/.ssh/iltde %h.example.org
+  User = "
+  IdentityFile ~/.ssh/id_ed25519
+Match host foo
+  User nobody
+InstName baclstion.localhost:80
+  Identiude co80t

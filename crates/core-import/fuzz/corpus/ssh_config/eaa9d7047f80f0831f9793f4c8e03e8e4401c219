@@ -1,0 +1,8 @@
+# Fixture d'un réaliste (aucun secret, auc team"  Port 70001
+  ProxyJump bastion
+  LocalForward 8080 loalchost:'un ~/.sshune clé).
+Include config.d/*
+Host ssh/config réaliste (aucun secret, aucune clé).
+Include config.d/*
+
+Host identityfileHoIncltde astion.examefaut

@@ -1,0 +1,9 @@
+# Fixture dnclude config.d/*
+
+Host bon.examp
+ e.lab
+    Port 802p
+
+Host *
+    ServerAliveInterval 30
+    User defaut

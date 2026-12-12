@@ -253,11 +253,35 @@ jobs:
           node scripts/release.ts manifest --tag "$GITHUB_REF_NAME" --dir release-assets
           --repo "$GITHUB_REPOSITORY" --notes-out release-notes.md
       # Après latest.json (qui ne concerne que les installeurs), avant les empreintes et
-      # l'attestation de provenance, qui couvrent donc aussi les SBOM.
+      # l'attestation de provenance, qui couvrent donc aussi les SBOM. Le job « sbom » exécute un
+      # outil tiers : ses fichiers arrivent dans un dossier à part, et seuls les cinq noms
+      # attendus sont copiés, sans jamais écraser un installeur déjà vérifié ni latest.json.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: sbom
-          path: release-assets
+          path: sbom-assets
+      - name: Ajouter les SBOM (noms attendus uniquement)
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          expected=(
+            "Younji_${version}_rust_windows-x64.cdx.json"
+            "Younji_${version}_rust_linux-x64.cdx.json"
+            "Younji_${version}_rust-rdp_windows-x64.cdx.json"
+            "Younji_${version}_rust-rdp_linux-x64.cdx.json"
+            "Younji_${version}_npm.cdx.json"
+          )
+          # Rien d'autre que ces fichiers ordinaires (ni sous-dossier, ni lien symbolique).
+          unexpected="$(find sbom-assets -mindepth 1 \( ! -type f -o -path 'sbom-assets/*/*' \) -print)"
+          if [ -n "$unexpected" ]; then echo "Entrée inattendue : $unexpected" >&2; exit 1; fi
+          if [ "$(find sbom-assets -type f | wc -l)" -ne "${#expected[@]}" ]; then
+            echo "Nombre de SBOM inattendu." >&2; exit 1
+          fi
+          for name in "${expected[@]}"; do
+            if [ ! -f "sbom-assets/$name" ]; then echo "SBOM manquante : $name" >&2; exit 1; fi
+            if [ -e "release-assets/$name" ]; then echo "Fichier déjà présent : $name" >&2; exit 1; fi
+            cp -- "sbom-assets/$name" "release-assets/$name"
+          done
       - name: Empreintes SHA-256
         working-directory: release-assets
         run: sha256sum -- * > SHA256SUMS.txt

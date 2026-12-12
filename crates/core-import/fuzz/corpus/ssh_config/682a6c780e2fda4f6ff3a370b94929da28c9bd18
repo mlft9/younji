@@ -1,0 +1,11 @@
+Host web weHost b
+    Hoixture d'un ~/.ssfig rclude config.d/*
+
+Host bas d'un ~/.ssh/config rclude config.d/ b
+    Hoixture d'un ~/.ssfig rclude config.d/*
+
+Host bas d'un ~/.ssh/config rclude config.d/*
+
+Host bastis*
+
+Host bastis

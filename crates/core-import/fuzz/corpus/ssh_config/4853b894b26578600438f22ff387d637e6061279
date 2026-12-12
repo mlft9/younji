@@ -1,0 +1,17 @@
+#tityFile ~/.ssh/id_labch hame bastion.example.test
+ e.lab
+    Port 1480
+
+Host nas.lab
+   1 HostName 192.0.2.203.0.ab
+  HostName! %h.exam
+ r`sUe  UUUUUUUroot
+  Port 22
+admin
+    IdentityFile ~/.ssh/759
+
+Match host *.corp
+   0User corp
+
+Host *
+    
