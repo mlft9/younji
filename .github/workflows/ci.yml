@@ -124,6 +124,57 @@ jobs:
         if: failure()
         run: docker logs younji-sshd
 
+  fuzz:
+    name: Fuzzing de l'import OpenSSH (cargo-fuzz)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    # Séance courte à chaque push : elle attrape les régressions grossières (panique, violation
+    # de la règle TOFU) sans ralentir la CI. Les longues séances se lancent en local (ADR-053).
+    env:
+      # Nightly datée (libFuzzer exige des options de compilation instables) : reproductible.
+      FUZZ_TOOLCHAIN: nightly-2026-12-11
+      CARGO_FUZZ_VERSION: 0.13.2
+      FUZZ_SECONDS: '60'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchains (stable pour fmt/clippy, nightly datée pour libFuzzer)
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: crates/core-import/fuzz -> target
+      # `--locked` ici fait échouer le job si fuzz/Cargo.lock n'est plus à jour (cargo-fuzz n'a
+      # pas cette option).
+      - name: Format et clippy des cibles de fuzzing
+        run: |
+          cargo fmt --manifest-path crates/core-import/fuzz/Cargo.toml --check
+          cargo clippy --manifest-path crates/core-import/fuzz/Cargo.toml --locked -- -D warnings
+      - name: Installer cargo-fuzz (version figée)
+        run: cargo install cargo-fuzz --locked --version "$CARGO_FUZZ_VERSION"
+      # Chaque cible part des entrées de seeds/ ; un délai de 10 s par entrée signale aussi les
+      # entrées anormalement lentes.
+      - name: Lancer les cibles
+        working-directory: crates/core-import
+        run: |
+          set -euo pipefail
+          for target in ssh_config known_hosts; do
+            mkdir -p "fuzz/corpus/$target"
+            cargo "+$FUZZ_TOOLCHAIN" fuzz run "$target" "fuzz/corpus/$target" "fuzz/seeds/$target" \
+              -- -max_total_time="$FUZZ_SECONDS" -timeout=10 -rss_limit_mb=2048
+          done
+      # L'entrée qui fait échouer une cible, pour la rejouer en local (voir CONTRIBUTING.md).
+      - name: Entrées en échec
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-artifacts
+          path: crates/core-import/fuzz/artifacts/
+          if-no-files-found: ignore
+          retention-days: 14
+
   cargo-deny:
     name: cargo-deny (avis, licences, sources)
     runs-on: ubuntu-22.04
@@ -139,6 +190,11 @@ jobs:
         with:
           manifest-path: crates/rdp-engine/Cargo.toml
           command: check
+      # Fuzzing de l'import : jamais embarqué, seuls les avis de sécurité sont vérifiés (ADR-053).
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          manifest-path: crates/core-import/fuzz/Cargo.toml
+          command: check advisories
 
   gitleaks:
     name: Détection de secrets (gitleaks)

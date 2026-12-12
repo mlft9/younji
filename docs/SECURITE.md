@@ -251,6 +251,7 @@ DEK ──XChaCha20-Poly1305(clé système, AAD = en-tête YNJS ‖ en-tête du 
 - **Licence BSL-1.0** (Boost, permissive, compatible GPL-3.0) admise par exception pour les seules crates `clipboard-win` et `error-code` (presse-papiers Windows, étape 12).
 - **SBOM (ADR-052)** : chaque release joint des nomenclatures logicielles CycloneDX 1.5 (Rust : application et moteur RDP, une par système publié ; npm : dépendances embarquées dans l'interface). Générées par un job sans secret ni droit d'écriture (`cargo-cyclonedx` à version figée, `npm sbom` qui lit `package-lock.json` sans rien installer), puis couvertes par `SHA256SUMS.txt` et l'attestation de provenance comme les installeurs.
 - Actions GitHub épinglées par SHA, `permissions` minimales, gitleaks à chaque push.
+- **Fuzzing (ADR-053)** : les deux parseurs de fichiers non fiables importés (`~/.ssh/config`, `known_hosts`) sont fuzzés avec cargo-fuzz (libFuzzer) dans `crates/core-import/fuzz/`, 60 s par cible à chaque push. Les cibles vérifient des propriétés de sécurité, pas seulement l'absence de panique : la fusion de `known_hosts` ne modifie jamais l'existant et **n'ajoute jamais une autre clé à un hôte connu** (TOFU, ADR-023) ; aucune valeur importée n'est vide, hors bornes ou porteuse de caractères de contrôle ou invisibles.
 - Chaque nouvelle dépendance est justifiée : utilité, maintenance active, licence, surface d'attaque.
 
 ## 9. Signalement de vulnérabilités

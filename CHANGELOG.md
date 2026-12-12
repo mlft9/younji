@@ -18,6 +18,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ### Ajouté
 - Releases : nomenclatures logicielles (SBOM) au format CycloneDX jointes à chaque version, pour les dépendances Rust (application et moteur RDP, Windows et Linux) et npm embarquées. Elles sont couvertes par `SHA256SUMS.txt` et l'attestation de provenance (ADR-052).
+- Fuzzing des parseurs d'import `~/.ssh/config` et `known_hosts` (cargo-fuzz), lancé en CI à chaque push. La cible `known_hosts` vérifie qu'aucun fichier importé ne peut ajouter une autre clé à un hôte déjà connu (ADR-053).
 - Standards communautaires GitHub : code de conduite (Contributor Covenant 2.1, FR/EN, signalement par le canal privé de GitHub), modèles d'issue (bug, demande de fonctionnalité ; issues vierges désactivées, failles redirigées vers le signalement privé) et modèle de PR reprenant les règles de `CONTRIBUTING.md`.
 - `docs/CODE_SIGNING_POLICY.md` : politique de signature de code demandée par SignPath Foundation (ce qui est signé, rôles, confidentialité), en anglais, liée depuis le README. Elle précise que la signature n'est pas encore active.
 

@@ -1,8 +1,9 @@
 [workspace]
 # Les crates métier rejoignent le workspace à leur étape (ARCHITECTURE.md §2).
 members = ["src-tauri", "crates/core-import", "crates/core-rdp", "crates/core-ssh", "crates/core-sysunlock", "crates/core-term", "crates/core-vault", "crates/rdp-protocol"]
-# Moteur RDP : workspace séparé, avec son propre Cargo.lock (ADR-044).
-exclude = ["crates/rdp-engine"]
+# Moteur RDP : workspace séparé, avec son propre Cargo.lock (ADR-044). Fuzzing de l'import :
+# workspace séparé, compilé en nightly par cargo-fuzz (ADR-053).
+exclude = ["crates/rdp-engine", "crates/core-import/fuzz"]
 resolver = "3"
 
 [workspace.package]

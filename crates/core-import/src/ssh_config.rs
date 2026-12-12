@@ -153,6 +153,8 @@ enum Item {
 struct Reader<'a> {
     ssh_dir: &'a Path,
     home: &'a Path,
+    /// `false` : `Include` n'est jamais suivi (variante sans système de fichiers).
+    includes: bool,
     items: Vec<Item>,
     skipped: Vec<Skipped>,
     files: usize,
@@ -165,6 +167,7 @@ pub fn parse_ssh_config(path: &Path, ssh_dir: &Path, home: &Path) -> ConfigRepor
     let mut reader = Reader {
         ssh_dir,
         home,
+        includes: true,
         items: Vec::new(),
         skipped: Vec::new(),
         files: 0,
@@ -172,6 +175,35 @@ pub fn parse_ssh_config(path: &Path, ssh_dir: &Path, home: &Path) -> ConfigRepor
     };
     let mut stack = Vec::new();
     reader.read_file(path, 0, &mut stack, &display(&path.to_string_lossy()));
+    let Reader {
+        items, mut skipped, ..
+    } = reader;
+    let hosts = resolve(&items, &mut skipped);
+    ConfigReport { hosts, skipped }
+}
+
+/// Variante de [`parse_ssh_config`] qui lit un texte au lieu d'un fichier, sans jamais toucher
+/// au système de fichiers : chaque `Include` est signalé (`IncludeNotFound`) sans être suivi.
+/// Mêmes bornes que la lecture d'un fichier. Sert de point d'entrée au fuzzing (`fuzz/`), où
+/// l'exécution doit rester déterministe.
+#[doc(hidden)]
+pub fn parse_ssh_config_text(text: &str) -> ConfigReport {
+    let mut reader = Reader {
+        ssh_dir: Path::new(""),
+        home: Path::new(""),
+        includes: false,
+        items: Vec::new(),
+        skipped: Vec::new(),
+        files: 0,
+        lines: 0,
+    };
+    let label = "config";
+    if text.len() as u64 > MAX_FILE_SIZE {
+        reader.skip(label.to_owned(), SkipReason::FileTooLarge);
+    } else {
+        reader.files = 1;
+        reader.read_text(text, 0, &mut Vec::new(), label);
+    }
     let Reader {
         items, mut skipped, ..
     } = reader;
@@ -209,6 +241,11 @@ impl Reader<'_> {
         };
         self.files += 1;
         stack.push(canonical);
+        self.read_text(&text, depth, stack, label);
+        stack.pop();
+    }
+
+    fn read_text(&mut self, text: &str, depth: usize, stack: &mut Vec<PathBuf>, label: &str) {
         for line in text.lines() {
             if self.lines >= MAX_LINES {
                 self.skip(label.to_owned(), SkipReason::LimitReached);
@@ -229,13 +266,19 @@ impl Reader<'_> {
                 }
                 "include" => {
                     for pattern in &args {
-                        self.include(pattern, depth, stack);
+                        if self.includes {
+                            self.include(pattern, depth, stack);
+                        } else {
+                            self.skip(
+                                format!("Include {}", display(pattern)),
+                                SkipReason::IncludeNotFound,
+                            );
+                        }
                     }
                 }
                 _ => self.items.push(Item::Option { key, args }),
             }
         }
-        stack.pop();
     }
 
     fn include(&mut self, pattern: &str, depth: usize, stack: &mut Vec<PathBuf>) {
@@ -754,5 +797,22 @@ mod tests {
     fn oversized_files_are_refused() {
         let (_home, report) = parse(&"#".repeat(MAX_FILE_SIZE as usize + 1));
         assert_eq!(report.skipped[0].reason, SkipReason::FileTooLarge);
+    }
+
+    #[test]
+    fn text_variant_matches_file_and_never_follows_include() {
+        let content = "Host web\n  HostName 10.0.0.5\n  User admin\n  Port 2222\n\
+                       Host *.lab\n  User ops\nMatch all\n";
+        let (_home, from_file) = parse(content);
+        assert_eq!(parse_ssh_config_text(content), from_file);
+
+        let report = parse_ssh_config_text("Include /etc/ssh/ssh_config ~/.ssh/other\nHost a\n");
+        assert_eq!(report.hosts.len(), 1);
+        let includes: Vec<_> = report
+            .skipped
+            .iter()
+            .filter(|s| s.reason == SkipReason::IncludeNotFound)
+            .collect();
+        assert_eq!(includes.len(), 2);
     }
 }
