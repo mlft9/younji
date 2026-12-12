@@ -65,14 +65,12 @@ Téléchargez la dernière version sur la page [Releases](https://github.com/mlf
 | Debian, Ubuntu | `Younji_<version>_amd64.deb` | `sudo apt install ./Younji_<version>_amd64.deb` |
 | Autres Linux | `Younji_<version>_amd64.AppImage` | `chmod +x` puis lancer le fichier |
 
-> **Windows SmartScreen** : les installeurs ne portent pas encore de signature de code Microsoft (demande en cours, voir ci-dessous). Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur *Informations complémentaires*, puis *Exécuter quand même*, après avoir vérifié le fichier comme ci-dessous.
+> **Windows SmartScreen** : les installeurs ne portent pas de signature de code Microsoft (voir ci-dessous). Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur *Informations complémentaires*, puis *Exécuter quand même*, après avoir vérifié le fichier comme ci-dessous.
 
 ### Signature de code Windows
-Younji a demandé à bénéficier du programme de signature de code gratuite pour l'open source de [SignPath Foundation](https://signpath.org/). **La signature n'est pas encore active** : les installeurs publiés jusqu'ici ne sont pas signés par SignPath. Une fois la demande acceptée, les installeurs Windows seront signés à partir du code public de ce dépôt, par la CI GitHub, et chaque release l'indiquera :
+**Les installeurs Windows ne sont pas signés.** Pour vérifier qu'un fichier vient bien de ce projet, utilisez `SHA256SUMS.txt` et l'attestation de provenance décrites ci-dessous.
 
-> Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
-
-*Windows code signing: an application to the SignPath Foundation open source program is pending. Current installers are **not** signed by SignPath yet.*
+Une première demande au programme de signature de code gratuite pour l'open source de [SignPath Foundation](https://signpath.org/) a été refusée, le projet étant encore trop jeune et pas assez visible. Une nouvelle demande est prévue quand le projet sera plus connu ; les installeurs seraient alors signés à partir du code public de ce dépôt, par la CI GitHub.
 
 Les règles de signature (ce qui est signé, rôles, confidentialité) sont décrites dans la [politique de signature de code](docs/CODE_SIGNING_POLICY.md) (*[Code signing policy](docs/CODE_SIGNING_POLICY.md)*).
 

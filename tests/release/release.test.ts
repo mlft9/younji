@@ -358,12 +358,15 @@ describe('clé publique embarquée', () => {
 });
 
 describe('notes de la page Releases', () => {
-  it('ajoutent la mention SignPath sans prétendre que les installeurs sont signés', () => {
+  it('disent que les installeurs ne sont pas signés, sans mention de signature SignPath', () => {
     const page = releasePageNotes('### Ajouté\n- Une fonction.');
     expect(page.startsWith('### Ajouté\n- Une fonction.\n\n---')).toBe(true);
-    expect(page).toContain('Free code signing provided by [SignPath.io]');
-    expect(page).toContain('certificate by [SignPath Foundation]');
-    expect(page).toContain('ne sont pas encore signés');
-    expect(SIGNING_NOTICE).toContain('not signed by SignPath yet');
+    expect(page).toContain('**ne sont pas signés**');
+    expect(SIGNING_NOTICE).toContain('**not signed**');
+    expect(page).toContain('SHA256SUMS.txt');
+    // La mention exigée par SignPath ne doit apparaître que sur des installeurs réellement signés.
+    expect(page).not.toContain('Free code signing provided by');
+    expect(page).not.toContain('pending');
+    expect(page).not.toContain('en cours');
   });
 });

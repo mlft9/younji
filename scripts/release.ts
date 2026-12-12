@@ -284,17 +284,18 @@ export function changelogSection(changelog: string, version: string): string {
 }
 
 /**
- * Mention de la signature de code Windows, ajoutée aux notes de la page GitHub Releases
- * (exigée par le programme SignPath Foundation), mais pas aux notes de `latest.json` affichées
- * dans l'application. Tant que la demande n'est pas acceptée, le texte dit explicitement que les
- * installeurs ne sont pas signés par SignPath : à mettre à jour quand la signature sera active.
+ * Mention de la signature de code Windows, ajoutée aux notes de la page GitHub Releases, mais pas
+ * aux notes de `latest.json` affichées dans l'application. Les installeurs Windows ne sont pas
+ * signés (première demande SignPath Foundation refusée, nouvelle demande prévue plus tard) : le
+ * texte le dit explicitement et ne reprend surtout pas la mention « Free code signing provided
+ * by SignPath », qui laisserait croire le contraire. À mettre à jour si la signature devient active.
  */
 export const SIGNING_NOTICE = [
   '---',
   '',
-  "**Signature de code Windows** : une demande est en cours auprès du programme de signature open source de SignPath Foundation. Les installeurs de cette version **ne sont pas encore signés** par SignPath : vérifiez-les avec `SHA256SUMS.txt` et l'attestation de provenance (voir le README).",
+  "**Signature de code Windows** : les installeurs Windows de cette version **ne sont pas signés**, Windows SmartScreen peut donc afficher un avertissement. Vérifiez-les avec `SHA256SUMS.txt` et l'attestation de provenance (voir le README). Une nouvelle demande auprès du programme de signature open source de SignPath Foundation est prévue quand le projet aura plus de visibilité.",
   '',
-  '*Windows code signing: an application to the SignPath Foundation open source program is pending. Once accepted, releases will state: Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). The installers of this release are not signed by SignPath yet.*',
+  '*Windows code signing: the Windows installers of this release are **not signed**, so Windows SmartScreen may show a warning. Check them with `SHA256SUMS.txt` and the provenance attestation (see the README). A new application to the SignPath Foundation open source program is planned once the project is better known.*',
 ].join('\n');
 
 /** Notes de la page GitHub Releases : section du CHANGELOG suivie de la mention de signature. */
