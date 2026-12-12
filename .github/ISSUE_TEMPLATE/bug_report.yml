@@ -1,0 +1,76 @@
+name: 🐛 Bug
+description: Signaler un dysfonctionnement / Report a bug
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Faille de sécurité ? N'ouvrez pas d'issue publique**, utilisez le [signalement privé](https://github.com/mlft9/younji/security/advisories/new) ([SECURITY.md](https://github.com/mlft9/younji/blob/main/SECURITY.md)).
+        **Security issue? Do not open a public issue**, use [private reporting](https://github.com/mlft9/younji/security/advisories/new) instead.
+
+        ⚠️ Ne collez jamais de mot de passe, de clé privée, d'adresse ou de nom d'hôte réels. Masquez-les dans les journaux et les captures.
+        ⚠️ Never paste real passwords, private keys, IP addresses or hostnames. Redact them from logs and screenshots.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Que se passe-t-il ? / What happens?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire / Steps to reproduce
+      placeholder: |
+        1. …
+        2. …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportement attendu / Expected behavior
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version de Younji / Younji version
+      description: Paramètres › Mises à jour, ou le commit si compilé depuis les sources. / Settings › Updates, or the commit if built from source.
+      placeholder: 0.x.y
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Système / OS
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux (.deb)
+        - Linux (AppImage)
+        - Autre / Other
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Fonctionnalité / Area
+      multiple: true
+      options:
+        - SSH / terminal
+        - SFTP
+        - RDP
+        - Terminal local / Local terminal
+        - Coffre / Vault
+        - Import (~/.ssh/config, known_hosts)
+        - Mises à jour / Updates
+        - Interface / UI
+        - Autre / Other
+  - type: textarea
+    id: logs
+    attributes:
+      label: Journaux ou captures / Logs or screenshots
+      description: Masquez les données sensibles. / Redact sensitive data.
+      render: text
