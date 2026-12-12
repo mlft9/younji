@@ -115,11 +115,7 @@ export function SnippetRunDialog({ run }: { run: { snippetId: EntryId; targets: 
           >
             {preview ?? t('snippets.previewPending')}
           </pre>
-          {multiline && (
-            <p className="text-xs text-amber-700 dark:text-amber-400">
-              {t('snippets.multilineWarning')}
-            </p>
-          )}
+          {multiline && <p className="text-xs text-warning">{t('snippets.multilineWarning')}</p>}
         </div>
         <div className="flex flex-col gap-1">
           <span className="text-sm font-medium">{t('snippets.targets')}</span>

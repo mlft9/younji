@@ -18,14 +18,14 @@ import {
 
 const STATUS_COLOR: Record<TabStatus, string> = {
   form: 'bg-muted-foreground/40',
-  connecting: 'bg-amber-500',
-  authenticating: 'bg-amber-500',
-  hostKey: 'bg-amber-500',
-  authPrompt: 'bg-amber-500',
-  securityKey: 'bg-amber-500',
-  connected: 'bg-emerald-500',
-  disconnected: 'bg-red-500',
-  blocked: 'bg-red-500',
+  connecting: 'bg-warning',
+  authenticating: 'bg-warning',
+  hostKey: 'bg-warning',
+  authPrompt: 'bg-warning',
+  securityKey: 'bg-warning',
+  connected: 'bg-success',
+  disconnected: 'bg-destructive',
+  blocked: 'bg-destructive',
 };
 
 const TAB_CLASS =

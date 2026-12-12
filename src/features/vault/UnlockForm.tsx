@@ -148,10 +148,10 @@ export function UnlockForm({ reason, onUnlocked }: UnlockFormProps) {
       onSubmit={(event) => void submit(event)}
       noValidate
       aria-labelledby={`${id}-title`}
-      className="flex w-full max-w-sm flex-col gap-4 rounded-lg border bg-background p-6 shadow-sm"
+      className="flex w-full max-w-sm flex-col gap-4 surface-glass rounded-2xl border bg-card p-6"
     >
-      <h1 id={`${id}-title`} className="flex items-center gap-2 text-lg font-semibold">
-        <LockKeyhole aria-hidden="true" className="size-5" />
+      <h1 id={`${id}-title`} className="flex items-center gap-2 font-display text-lg font-semibold">
+        <LockKeyhole aria-hidden="true" className="size-5 text-primary" />
         {t('vault.unlock.title')}
       </h1>
       {reason && reason !== 'manual' && (

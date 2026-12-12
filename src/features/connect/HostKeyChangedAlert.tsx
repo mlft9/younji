@@ -36,11 +36,11 @@ export function HostKeyChangedAlert({
     <section
       role="alert"
       aria-labelledby={`${id}-title`}
-      className="flex w-full max-w-xl flex-col gap-4 rounded-lg border-2 border-destructive bg-background p-6 shadow-lg"
+      className="flex w-full max-w-xl flex-col gap-4 rounded-2xl border-2 border-destructive bg-card p-6 shadow-lg"
     >
       <h2
         id={`${id}-title`}
-        className="flex items-center gap-2 text-lg font-semibold text-destructive"
+        className="flex items-center gap-2 font-display text-lg font-semibold text-destructive"
       >
         <ShieldAlert aria-hidden="true" className="size-6" />
         {t('hostKey.changed.title')}

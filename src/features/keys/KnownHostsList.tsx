@@ -68,7 +68,7 @@ export function KnownHostsList() {
   return (
     <section aria-labelledby="known-hosts-title" className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <h2 id="known-hosts-title" className="text-base font-semibold">
+        <h2 id="known-hosts-title" className="font-display text-base font-semibold">
           {t('knownHosts.title')}
         </h2>
         <Button
@@ -94,7 +94,7 @@ export function KnownHostsList() {
       </div>
       {error && <ErrorMessage code={error} />}
       {notice && (
-        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+        <p role="status" className="text-sm text-success">
           {notice}
         </p>
       )}
@@ -105,7 +105,10 @@ export function KnownHostsList() {
         <ul aria-label={t('knownHosts.title')} className="flex flex-col gap-1">
           {entries.map((entry) => (
             // Position de la ligne : unique, même si deux lignes sont identiques.
-            <li key={entry.line} className="flex items-center gap-3 rounded-md border px-3 py-2">
+            <li
+              key={entry.line}
+              className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5"
+            >
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex items-center gap-2 truncate font-mono text-sm">
                   {entry.revoked && (

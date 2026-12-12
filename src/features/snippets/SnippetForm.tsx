@@ -96,7 +96,7 @@ export function SnippetForm({ snippet, onSaved, onClose }: SnippetFormProps) {
             }}
           />
         </label>
-        <p className="text-xs text-amber-700 dark:text-amber-400">{t('snippets.noSecrets')}</p>
+        <p className="text-xs text-warning">{t('snippets.noSecrets')}</p>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>
             {t('common.cancel')}

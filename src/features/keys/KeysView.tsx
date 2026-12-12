@@ -86,12 +86,12 @@ export function KeysView() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
-      <h1 className="text-xl font-semibold">{t('nav.keys')}</h1>
+      <h1 className="font-display text-2xl font-semibold">{t('nav.keys')}</h1>
       {error && <ErrorMessage code={error} />}
 
       <section aria-labelledby="keys-title" className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
-          <h2 id="keys-title" className="text-base font-semibold">
+          <h2 id="keys-title" className="font-display text-base font-semibold">
             {t('keys.title')}
           </h2>
           <Button
@@ -120,8 +120,11 @@ export function KeysView() {
         ) : (
           <ul aria-label={t('keys.title')} className="flex flex-col gap-1">
             {snapshot.keys.map((key) => (
-              <li key={key.id} className="flex items-center gap-3 rounded-md border px-3 py-2">
-                <KeyRound aria-hidden="true" className="size-4 shrink-0 opacity-70" />
+              <li
+                key={key.id}
+                className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5"
+              >
+                <KeyRound aria-hidden="true" className="size-4 shrink-0 text-primary" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm font-medium">{key.name}</span>
                   <span className="truncate font-mono text-xs text-muted-foreground">
@@ -191,7 +194,7 @@ export function KeysView() {
 
       <section aria-labelledby="identities-title" className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
-          <h2 id="identities-title" className="text-base font-semibold">
+          <h2 id="identities-title" className="font-display text-base font-semibold">
             {t('identities.title')}
           </h2>
           <Button
@@ -219,9 +222,9 @@ export function KeysView() {
               return (
                 <li
                   key={identity.id}
-                  className="flex items-center gap-3 rounded-md border px-3 py-2"
+                  className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5"
                 >
-                  <UserRound aria-hidden="true" className="size-4 shrink-0 opacity-70" />
+                  <UserRound aria-hidden="true" className="size-4 shrink-0 text-primary" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-medium">{identity.name}</span>
                     <span className="truncate text-xs text-muted-foreground">

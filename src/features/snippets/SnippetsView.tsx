@@ -52,7 +52,7 @@ export function SnippetsView() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t('nav.snippets')}</h1>
+        <h1 className="font-display text-2xl font-semibold">{t('nav.snippets')}</h1>
         <Button
           onClick={() => {
             setDialog({ kind: 'edit', snippet: null });
@@ -83,7 +83,7 @@ export function SnippetsView() {
       </div>
       {error && <ErrorMessage code={error} />}
       {snippets.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-8 text-center">
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed p-8 text-center">
           <SquareTerminal aria-hidden="true" className="size-8 text-muted-foreground" />
           <p className="text-sm text-muted-foreground">{t('snippets.empty')}</p>
         </div>
@@ -92,13 +92,16 @@ export function SnippetsView() {
       ) : (
         <ul className="flex flex-col gap-2">
           {visible.map((snippet) => (
-            <li key={snippet.id} className="flex items-start gap-3 rounded-lg border p-3">
+            <li
+              key={snippet.id}
+              className="surface-glass flex items-start gap-3 rounded-2xl border bg-card p-4"
+            >
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{snippet.name}</p>
                 {snippet.description !== '' && (
                   <p className="text-sm text-muted-foreground">{snippet.description}</p>
                 )}
-                <pre className="mt-1 max-h-24 overflow-auto rounded bg-muted px-2 py-1 font-mono text-xs whitespace-pre-wrap">
+                <pre className="mt-1 max-h-24 overflow-auto rounded-lg bg-secondary px-2 py-1 font-mono text-xs whitespace-pre-wrap">
                   {snippet.content}
                 </pre>
               </div>

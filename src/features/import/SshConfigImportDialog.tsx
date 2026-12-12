@@ -86,10 +86,7 @@ export function SshConfigImportDialog({
                         </span>
                       )}
                       {host.warnings.map((code) => (
-                        <span
-                          key={code}
-                          className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"
-                        >
+                        <span key={code} className="flex items-center gap-1 text-xs text-warning">
                           <TriangleAlert aria-hidden="true" className="size-3 shrink-0" />
                           {t(`import.warning.${code}`, {
                             files: host.identityFiles.join(', '),

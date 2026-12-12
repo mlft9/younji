@@ -79,7 +79,7 @@ export function UpdateSection() {
           {t(state.kind === 'checking' ? 'update.checking' : 'update.check')}
         </Button>
         {state.kind === 'upToDate' && (
-          <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+          <p role="status" className="text-sm text-success">
             {t('update.upToDate')}
           </p>
         )}

@@ -13,9 +13,9 @@ import {
 const BAR_COLORS: Record<StrengthScore, string> = {
   0: 'bg-destructive',
   1: 'bg-destructive',
-  2: 'bg-amber-500',
-  3: 'bg-emerald-600',
-  4: 'bg-emerald-600',
+  2: 'bg-warning',
+  3: 'bg-success',
+  4: 'bg-success',
 };
 
 interface PasswordStrengthProps {

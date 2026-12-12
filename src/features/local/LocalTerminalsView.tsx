@@ -49,7 +49,7 @@ export function LocalTerminalsView() {
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">{t('nav.local')}</h1>
+        <h1 className="font-display text-2xl font-semibold">{t('nav.local')}</h1>
         <Button
           size="sm"
           variant="outline"
@@ -73,10 +73,10 @@ export function LocalTerminalsView() {
         </p>
       ) : profiles.length === 0 ? (
         !errorCode && (
-          <p className="rounded-md border p-4 text-sm text-muted-foreground">{t('local.none')}</p>
+          <p className="rounded-2xl border p-4 text-sm text-muted-foreground">{t('local.none')}</p>
         )
       ) : (
-        <ul className="flex flex-col divide-y rounded-md border">
+        <ul className="surface-glass flex flex-col divide-y overflow-hidden rounded-2xl border bg-card">
           {profiles.map((profile) => (
             <li key={profile.id} className="flex flex-wrap items-center gap-2 p-3">
               <Terminal aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />

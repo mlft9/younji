@@ -32,7 +32,7 @@ function TransferRow({ transfer }: { transfer: Transfer }) {
           className={cn(
             'shrink-0',
             transfer.status === 'failed' && 'text-destructive',
-            transfer.status === 'done' && 'text-green-700 dark:text-green-400',
+            transfer.status === 'done' && 'text-success',
           )}
         >
           {t(`sftp.status.${transfer.status}`)}

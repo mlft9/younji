@@ -2,6 +2,7 @@ import { LoaderCircle, RotateCw } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { BrandMark } from '@/components/BrandMark';
 import { Button } from '@/components/ui/button';
 import { ErrorMessage } from '@/features/connect/ErrorMessage';
 import { useVault } from '@/stores/vault';
@@ -31,8 +32,9 @@ export function VaultGate({ children }: { children: ReactNode }) {
   return (
     <main
       data-testid="vault-gate"
-      className="flex h-full items-start justify-center overflow-auto bg-muted/30 p-8 pt-[12vh]"
+      className="flex h-full flex-col items-center gap-8 overflow-auto p-8 pt-[10vh]"
     >
+      <BrandMark />
       {status === 'missing' && <CreateVaultForm onCreated={() => void refreshStatus()} />}
       {status === 'locked' && (
         <UnlockForm reason={reason} onUnlocked={() => void refreshStatus()} />

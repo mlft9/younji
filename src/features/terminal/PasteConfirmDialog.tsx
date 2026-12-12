@@ -42,7 +42,7 @@ export function PasteConfirmDialog({
         {broadcastTo.length > 0 && (
           <div
             role="alert"
-            className="rounded-md border-2 border-red-600 p-2 font-medium text-red-700 dark:text-red-400"
+            className="rounded-md border-2 border-destructive p-2 font-medium text-destructive"
           >
             <p>{t('paste.broadcast', { count: broadcastTo.length })}</p>
             <ul className="mt-1 list-disc pl-5 font-normal">
