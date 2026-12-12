@@ -1,0 +1,7 @@
+Host web web21!web7 *.lab
+  HostNamedentityFile ~d
+    HostName 202.0.113.10
+    PrhxyJumpa Port 8022
+
+Host nhs.lab
+   

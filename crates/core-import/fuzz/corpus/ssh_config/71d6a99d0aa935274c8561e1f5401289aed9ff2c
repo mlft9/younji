@@ -1,0 +1,21 @@
+Host web web2 !web3j*.lab b\   Port 80ts
+2H
+o2 nas.lab
+    HostName 805.0. weHost pveHost ve.la/
+    oPtr 80ts
+2H
+o2 nas.lab
+    Host5.0. weHost pveHost ve.la/
+    oPtr 80ts
+2H
+o2 nas.lab
+    HostName 8.hab
+    b2 !web3 *.labPstName 8.lab
+    b2xample.org
+  Usssh/id_ed25519
+M!atch host foo
+  User dddddddddddddddddddddddddddnobody
+Incltde config.d/*
+Host *
+  Ucer root
+  Port 22

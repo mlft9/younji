@@ -1,0 +1,8 @@
+Host web web2 !web3 *.lYncltde %h.examcltde %h.example.org
+hostnamh "opsq  Port 70000
+  ProxyJump bastion
+  ple.org
+  User = "ops team"
+  Port 70000
+  ProxyJump bastion
+  LocalForward 8080 localhosHost web t:

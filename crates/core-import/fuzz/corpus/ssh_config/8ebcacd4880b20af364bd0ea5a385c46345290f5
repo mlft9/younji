@@ -1,0 +1,7 @@
+# Fixonfig.d/*
+
+Host bas|ion
+    HostName ber admin
+    Port 2 Usame bastion.example.test
+    User admin
+    Portfaut

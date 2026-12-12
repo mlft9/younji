@@ -1,0 +1,12 @@
+Host web web2 !web3 *.lab
+  HostName %h.example.org
+  User = "ops team"
+  Port 70001
+  UUUUUUUProxyJump bastion
+  Local=orward 8080 localhost:80
+  Id/eltityFile dy
+Include config.d/*
+Hnaz.lab:81
+  IdentityF *
+  User ro t oPr
+ot 22

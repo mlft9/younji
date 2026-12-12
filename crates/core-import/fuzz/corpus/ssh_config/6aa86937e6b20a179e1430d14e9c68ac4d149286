@@ -1,0 +1,9 @@
+# Fixtur   Port 8022
+
+Host naer = "
+  IdentityFile ~/e 193.. corp
+
+Host *User corp
+
+Host *
+    SerHost w'%n.easer 2

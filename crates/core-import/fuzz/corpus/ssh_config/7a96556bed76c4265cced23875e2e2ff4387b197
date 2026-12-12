@@ -1,0 +1,7 @@
+Host web web.lab
+  HostName! %h.exam
+  User UU!webhab
+  HostName! %h.exam
+  User UUUUUUUroot
+
+  Port 44

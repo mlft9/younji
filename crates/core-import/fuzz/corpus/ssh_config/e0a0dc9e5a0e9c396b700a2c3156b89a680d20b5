@@ -1,0 +1,13 @@
+Host ueb weyJump bastion
+  LocalForward 8080 localhost:80
+  IdentityFile ~/.ssb2 !web3 *rd 8080 localhost:80
+  IentityFile ~/.ssb2 !web3 *.laRb
+  HostName000
+  ProxyJump bHoName000
+  ProxyJump bH000
+  ProxyJump bHoName000
+  ProxyJump bHost web w8080 localhost:80
+  IdentityFile ~/.ssb2 !web3 *.laRb
+  HostName000
+  Proxeb2 !web3 .lab
+  HostName %h.ergor

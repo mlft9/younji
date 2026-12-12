@@ -1,0 +1,10 @@
+Host web web2 !web3 *.lab
+  HostName %h.example.org
+  Use=r o" ps team"
+  Port 35000
+  ProxyJump bastion
+  LocalForward ocalhosntityHl
+  Hos{Nam2
+F[ile ~/.ssh/id_ed25519
+Match host foo
+  User nobo

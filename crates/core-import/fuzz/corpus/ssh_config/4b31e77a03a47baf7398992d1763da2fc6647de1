@@ -1,0 +1,10 @@
+# Fixture dcret, aucune clé).
+Include config.d/*
+
+Host bastissh/id_lab_ed25519
+
+Match host *.corp
+    User corp
+
+Host *
+    SedentetyFile ~/.ssh/r defaut

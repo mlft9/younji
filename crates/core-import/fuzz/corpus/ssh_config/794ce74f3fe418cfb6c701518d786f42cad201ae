@@ -1,0 +1,9 @@
+Hed25519
+Mt 8022]
+
+Host  User  
+  ProxyJump rg
+  Ustch host foo
+  User nobody
+Include configser root
+  Port 22

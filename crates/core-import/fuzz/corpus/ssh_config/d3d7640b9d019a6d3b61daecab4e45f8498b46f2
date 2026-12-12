@@ -1,0 +1,6 @@
+Host web webw2 3e!b *.lab
+  H)stNamedenuityFile lab
+    Port 8022
+
+Host nas.lab=
+    HostNam~/.ssh/id_ed05

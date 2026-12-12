@@ -1,0 +1,8 @@
+Host web webw2 3e!b *.lab
+
+    Port 8022
+
+Host nas.labobody
+Incltde %h.example.org
+  User = "
+  I193../isshd_e

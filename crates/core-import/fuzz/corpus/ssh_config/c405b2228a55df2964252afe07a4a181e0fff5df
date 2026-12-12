@@ -1,0 +1,11 @@
+#liste (aastion
+  LocalForward 8080 loalchost:80
+  IdentityFile ~s/.shџd_ed25519
+Match
+Host nas.lab
+    Hbody
+Inh/id_ed25518
+Mtch
+Host .lab
+ Interval 60
+    User defaut

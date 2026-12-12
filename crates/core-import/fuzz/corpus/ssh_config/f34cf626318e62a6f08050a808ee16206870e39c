@@ -1,0 +1,4 @@
+Host web wn ~/.ssh/config réaliste (aucun secret, aucune clé).
+Include ce bastion.examp%le.texam
+  User root
+  Port .d

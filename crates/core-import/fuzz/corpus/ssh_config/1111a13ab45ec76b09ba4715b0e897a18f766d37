@@ -1,0 +1,5 @@
+Host web web2 !web3 *.l config.d/*
+Host *
+t *
+  User root
+   Port 2

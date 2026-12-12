@@ -1,0 +1,22 @@
+Host web web2 !web3 *.lab
+  HostNam User roxample.org
+  Ustch host foo
+  User nobody
+Include config.d/*
+Host *
+  Usere! %h.y
+Include config.d/*
+Host *
+  User rox]ample.org
+  Ustch host foo
+  Userch host foo
+  User nobody
+Include config.d/*
+Host *
+  User roxample.org
+  Ustch host foo
+  User nobody
+Include config.d/*
+Host *
+  User root
+  Port 22

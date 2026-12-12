@@ -1,0 +1,6 @@
+Host web web2 !web3 *.lYncltde %h.example.org
+  User = roxyJump bastion
+  LocalForward 8080 localhost:80
+  IdentityFile ~/.ssh/id_ed25519
+Mar root
+  Port 22

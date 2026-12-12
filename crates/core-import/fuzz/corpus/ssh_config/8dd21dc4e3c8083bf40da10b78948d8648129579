@@ -1,0 +1,15 @@
+Host web web2 !web3 *.lab
+  HostName! %h.eUstost foo
+  User nobody
+Include config.d/*
+Host *
+  User roxample.org
+   config.d/*
+Host *
+  User roxample.org
+  Ustch host foo
+  User nobody
+Include config.d/*
+Host *
+  User root
+  Port 22

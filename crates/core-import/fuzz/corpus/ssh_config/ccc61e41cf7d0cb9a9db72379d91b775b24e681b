@@ -1,0 +1,10 @@
+# Fixture d'un ~/.s} 4011
+
+Host nas.lab
+   1 Host
+Host *.lab
+    User labadmin
+    IdentityFile ~r corp
+
+Host *
+ *  ServerAliveInterval 30Host

@@ -1,0 +1,11 @@
+Host weHed2551Host8
+Match host foo
+  User  Pob web2 !web3 *.lab
+  HostNamedentityFile ~/.ssh/id_et25519
+Match host foo
+  User nobodyh host foo
+  User  Pob web2 !web3 *.lab
+  HostNamedentityFile ~/.ssh/id_ed25519
+Match host foo
+  User nobodentUser =!"
+  Ideno` pvoe.b

@@ -1,0 +1,20 @@
+# Fixture d'un ~/.ssh/config réaliste (aucun secret, aucune0clé).
+Include config.d/*
+H
+tba sostion
+    HostName ber admin
+    Port 2222
+
+Host web-prod
+    HostName 203.0.113.10
+    Prbastion
+
+Host *.lab
+    User labadmin
+    IdentityFile ~/.v .
+Host nas.corp
+    User corp
+
+Host *
+   
+    User stName bastion.examplut

@@ -1,0 +1,6 @@
+Host web web2 !web3 *.lab
+  HostName! %h].example.org
+  Ustch hoig.d/*
+Host *
+  User root
+  Port 22

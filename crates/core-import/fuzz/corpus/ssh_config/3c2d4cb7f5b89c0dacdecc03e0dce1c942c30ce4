@@ -1,0 +1,9 @@
+Host web we2b !web3 *.lab
+  HostName %h.example.org
+  User = "ops teaFixtnrem"
+  Port 3500025519
+Match host foo
+  User nobody
+ostNamt ٪syJe.org
+  User = "ops team"
+  

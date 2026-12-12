@@ -1,0 +1,5 @@
+Host web 3 !web3 *.lab
+  HostName.org
+  Ustch hosost *
+  User root
+  Port 22

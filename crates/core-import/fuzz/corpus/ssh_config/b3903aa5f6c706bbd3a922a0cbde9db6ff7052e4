@@ -1,0 +1,6 @@
+# Fixture d'un ~/.ssh/config réalisteun ~/.ssh/configlude config.d/*
+
+Host (aucun secret, aucune. clé).
+web web3 !web3* .lab
+  HostName %xHost weHed2021Host8
+Match .h

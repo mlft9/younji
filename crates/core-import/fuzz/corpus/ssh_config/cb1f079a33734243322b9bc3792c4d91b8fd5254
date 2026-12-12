@@ -1,0 +1,6 @@
+Host web web4 !web3 Hnst pve.lab
+    Port 80*.lab
+ =HostName  Port 222
+
+Hme 192.0.2.202
+

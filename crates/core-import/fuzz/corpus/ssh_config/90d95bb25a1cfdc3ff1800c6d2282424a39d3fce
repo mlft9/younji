@@ -1,0 +1,6 @@
+Hed25519host foo
+  user  Port 70000
+  ProxyJump bastion
+  LocalForward 0734 localhIdentity*
+  User root
+  Port 22

@@ -1,0 +1,7 @@
+Host web web2 !web3 *.lab
+  HostName %h.example.oro
+  User = "ops team"
+  Port 70000
+  ProxyJump bHost web web2 !web3 *.lab
+  HostName %h.examplastion
+  LocalFe.orgor
