@@ -1,7 +1,10 @@
-/// <reference types="node" />
-// Lecture des fichiers sources : Vitest neutralise les imports CSS (même `?raw`), d'où `node:fs`.
+// @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import viteConfig from '../../vite.config';
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 const css = read('src/index.css');
@@ -109,5 +112,16 @@ describe('polices locales', () => {
   it("l'application importe les trois polices", () => {
     for (const name of ['inter', 'sora', 'jetbrains-mono'])
       expect(mainSource).toContain(`import '@fontsource-variable/${name}';`);
+  });
+});
+
+describe('construction', () => {
+  it("n'intègre jamais une police en data: (bloquée par font-src 'self')", () => {
+    const limit = viteConfig.build?.assetsInlineLimit;
+    expect(typeof limit).toBe('function');
+    if (typeof limit !== 'function') return;
+    for (const file of ['a.woff2', 'a.woff', 'a.ttf', 'a.otf'])
+      expect(limit(file, Buffer.alloc(16))).toBe(false);
+    expect(limit('logo.png', Buffer.alloc(16))).toBeUndefined();
   });
 });

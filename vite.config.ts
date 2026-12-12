@@ -32,6 +32,9 @@ export default defineConfig({
     target: process.env.TAURI_ENV_PLATFORM === 'windows' ? 'chrome111' : 'safari15',
     minify: !process.env.TAURI_ENV_DEBUG,
     sourcemap: Boolean(process.env.TAURI_ENV_DEBUG),
+    // Jamais de police intégrée en `data:` : la CSP (`font-src 'self'`) la bloquerait. Les petits
+    // sous-ensembles de polices restent donc des fichiers servis par l'application.
+    assetsInlineLimit: (file: string) => (/\.(woff2?|ttf|otf)$/i.test(file) ? false : undefined),
   },
   test: {
     globals: true,

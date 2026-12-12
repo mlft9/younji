@@ -99,6 +99,10 @@
     --sidebar: #0d1228;
     --sidebar-foreground: #e9ecfb;
     --border: #283262;
+    --success: #34d399;
+    --warning: #fbbf24;
+    --destructive: #f87171;
+    --app-backdrop: #0a0e1f;
   }
 }
 
