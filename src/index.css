@@ -3,33 +3,49 @@
 /* Le thème sombre s'applique via la classe .dark posée sur <html> par useApplySettings. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Palette shadcn/ui (thème clair par défaut). */
+/* Identité « Aurore » (étape 13bis, ADR-057) : bleu nuit, halos cyan et violet.
+   Les noms des variables restent ceux de shadcn/ui ; seules les valeurs changent.
+   Thème clair dérivé (choix du porteur) : fond ivoire bleuté, mêmes rôles de couleur. */
 :root {
   color-scheme: light;
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-accent: oklch(0.94 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
+  --background: #f5f6fb;
+  --foreground: #12162b;
+  --card: #ffffff;
+  --card-foreground: #12162b;
+  --popover: #ffffff;
+  --popover-foreground: #12162b;
+  --primary: #3b4fd8;
+  --primary-foreground: #ffffff;
+  --secondary: #e9ebf5;
+  --secondary-foreground: #1b2140;
+  --muted: #eceef6;
+  --muted-foreground: #525a78;
+  --accent: #e4e7fb;
+  --accent-foreground: #1b2140;
+  --destructive: #c42b2b;
+  --destructive-foreground: #ffffff;
+  --success: #0b7a52;
+  --success-foreground: #ffffff;
+  --warning: #9a4a05;
+  --warning-foreground: #ffffff;
+  --border: #dde0ee;
+  --input: #cfd3e6;
+  --ring: #3b4fd8;
+  --sidebar: #eef0f8;
+  --sidebar-foreground: #12162b;
+  --sidebar-accent: #e1e5f8;
+  --sidebar-accent-foreground: #1b2140;
+  --sidebar-border: #dde0ee;
+  /* Actions principales : dégradé bleu, indigo, violet (texte blanc lisible sur toute la longueur). */
+  --brand-gradient: linear-gradient(135deg, #0b63a8 0%, #4338ca 55%, #6d28d9 100%);
+  --brand-foreground: #ffffff;
+  /* Fond de l'application : halos très légers, sans image ni ressource externe. */
+  --app-backdrop:
+    radial-gradient(900px 520px at 88% -12%, rgb(109 40 217 / 7%), transparent 62%),
+    radial-gradient(760px 520px at 12% 112%, rgb(11 99 168 / 6%), transparent 60%), #f5f6fb;
+  --surface-gradient: linear-gradient(180deg, #ffffff, #fafbff);
+  --surface-shadow: 0 1px 2px rgb(18 22 43 / 6%), 0 8px 24px rgb(18 22 43 / 6%);
 }
 
 /* Palette sombre, partagée entre la classe forcée et le réglage du système
@@ -38,39 +54,51 @@
    l'emporte toujours sur une règle en couche, et la palette sombre serait sinon ignorée. */
 .dark {
   color-scheme: dark;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
+  --background: #0a0e1f;
+  --foreground: #e9ecfb;
+  --card: #121936;
+  --card-foreground: #e9ecfb;
+  --popover: #141b3a;
+  --popover-foreground: #e9ecfb;
+  --primary: #5ec8fa;
+  --primary-foreground: #070b1c;
+  --secondary: #1b2448;
+  --secondary-foreground: #e9ecfb;
+  --muted: #1b2448;
+  --muted-foreground: #9ca5cc;
+  --accent: #222c56;
+  --accent-foreground: #e9ecfb;
+  --destructive: #f87171;
+  --destructive-foreground: #1a0708;
+  --success: #34d399;
+  --success-foreground: #04150e;
+  --warning: #fbbf24;
+  --warning-foreground: #1c1203;
+  --border: #283262;
+  --input: #2e3970;
+  --ring: #5ec8fa;
+  --sidebar: #0d1228;
+  --sidebar-foreground: #e9ecfb;
+  --sidebar-accent: #1f2850;
+  --sidebar-accent-foreground: #e9ecfb;
+  --sidebar-border: #232c58;
+  --brand-gradient: linear-gradient(135deg, #38bdf8 0%, #818cf8 55%, #a78bfa 100%);
+  --brand-foreground: #070b1c;
+  --app-backdrop:
+    radial-gradient(900px 520px at 88% -12%, rgb(167 139 250 / 20%), transparent 62%),
+    radial-gradient(760px 520px at 12% 112%, rgb(56 189 248 / 14%), transparent 60%), #0a0e1f;
+  --surface-gradient: linear-gradient(180deg, #19214a, #121936);
+  --surface-shadow: 0 0 0 1px rgb(167 139 250 / 6%), 0 12px 32px rgb(5 7 20 / 55%);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
     color-scheme: dark;
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --border: oklch(1 0 0 / 10%);
+    --background: #0a0e1f;
+    --foreground: #e9ecfb;
+    --sidebar: #0d1228;
+    --sidebar-foreground: #e9ecfb;
+    --border: #283262;
   }
 }
 
@@ -93,6 +121,16 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-brand-foreground: var(--brand-foreground);
+  --font-sans: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Sora Variable', 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono:
+    'JetBrains Mono Variable', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace;
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -128,5 +166,31 @@
   }
   body {
     @apply bg-background text-foreground antialiased select-none;
+    background: var(--app-backdrop);
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display tracking-tight;
+  }
+}
+
+/* Utilitaires de l'identité Aurore. */
+@utility bg-brand {
+  background-image: var(--brand-gradient);
+  color: var(--brand-foreground);
+}
+@utility surface-glass {
+  background-image: var(--surface-gradient);
+  box-shadow: var(--surface-shadow);
+}
+
+/* Mouvements réduits : aucune transition décorative si le système le demande. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }
