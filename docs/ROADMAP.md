@@ -21,6 +21,7 @@ Les identifiants (SSH-01, VLT-02…) renvoient au `docs/CAHIER_DES_CHARGES.md`.
 | 11 | Clés FIDO2 | ✅ |
 | 12 | RDP natif (IronRDP) + mises à jour intégrées | 🟨 |
 | 13 | Finitions et publication | 🟨 |
+| 13bis | Refonte visuelle Aurore (R1 à R7) | 🟨 |
 | **Phase 2** | **Younji, le client qui protège** | |
 | 14 | Observer et tracer | ⬜ |
 | 15 | Modification sûre, durcissement SSH et Proxmox | ⬜ |
@@ -219,6 +220,32 @@ Contenu : version portable (APP-06), mises à jour signées (APP-07 : mécanisme
 - [ ] La version portable fonctionne depuis une clé USB, sans rien écrire dans le profil utilisateur.
 - [ ] Une mise à jour publiée est détectée, vérifiée (signature) et installée.
 - [ ] Le README permet à un inconnu d'installer et de comprendre le projet en 5 minutes.
+
+---
+
+## Étape 13bis — Refonte visuelle Aurore (R1 à R7)
+Refonte de l'interface pour la 0.2.2, selon la direction artistique « Aurore » choisie par le porteur : bleu nuit, halos cyan et violet, polices Inter, Sora et JetBrains Mono, avec un thème clair dérivé (ADR-057). Découpée en sept sous-étapes livrées et testées une à une. Aucune exigence fonctionnelle ne change : seules l'apparence et l'organisation des écrans évoluent.
+
+> R1 livrée, en attente de test par le porteur. R2 à R7 à faire.
+
+| Sous-étape | Contenu | Statut |
+|---|---|---|
+| R1 | Fondations visuelles : jetons de couleur sombre et clair, polices embarquées, composants de base | 🟨 |
+| R2 | Coque de l'application : barre latérale et barre d'onglets ; le bouton « Verrouiller » passe dans une pastille « Coffre » en haut à droite de la barre d'onglets, loin de Paramètres | ⬜ |
+| R3 | Paramètres découpés en 7 onglets verticaux | ⬜ |
+| R4 | Écran Hôtes | ⬜ |
+| R5 | Terminal et SFTP, dont la police et les couleurs du terminal | ⬜ |
+| R6 | Écrans restants et dialogues | ⬜ |
+| R7 | Icône de l'application et site de présentation | ⬜ |
+
+**Critères d'acceptation**
+- [ ] R1 : thèmes sombre et clair appliqués à chaud, sans flash clair au démarrage en mode sombre ; polices affichées sans aucun appel réseau, CSP inchangée ; textes lisibles (contraste d'au moins 4,5:1) et états de sécurité distincts aussi par la luminosité ; écrans existants inchangés dans leur structure.
+- [ ] R2 : « Verrouiller » reste accessible en un clic et par Ctrl+Maj+L, à l'écart de Paramètres pour éviter un clic par erreur.
+- [ ] R3 : chaque réglage existant se retrouve dans l'un des 7 onglets ; navigation complète au clavier.
+- [ ] R4 à R6 : aucune fonction perdue ; les alertes de sécurité (clé d'hôte modifiée, certificat RDP modifié, diffusion active) restent aussi visibles qu'avant.
+- [ ] R5 : le terminal garde une mesure des cellules correcte (aucun décalage du curseur) dans les deux thèmes.
+- [ ] R7 : icône lisible aux petites tailles (barre des tâches, onglets) ; le site reste statique, sans ressource externe.
+- [ ] Toutes les chaînes ajoutées existent en FR et en EN.
 
 ---
 
