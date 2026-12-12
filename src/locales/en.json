@@ -23,7 +23,6 @@
   },
   "settings": {
     "title": "Settings",
-    "appearance": "Appearance",
     "language": {
       "label": "Language",
       "description": "By default, Younji follows the system language.",
@@ -58,7 +57,9 @@
       "current": "Current password",
       "new": "New password",
       "changePasswordSubmit": "Change password",
-      "passwordChanged": "Master password changed. The old one no longer works. System unlock, if it was enabled, must be turned on again."
+      "passwordChanged": "Master password changed. The old one no longer works. System unlock, if it was enabled, must be turned on again.",
+      "lockNow": "Lock now",
+      "lockNowDescription": "Locks the vault and closes every open session. Also available from the “Vault” pill at the top right, or {{shortcut}}."
     },
     "systemUnlock": {
       "title": {
@@ -88,6 +89,16 @@
       "layoutAuto": "Automatic (system language)",
       "clipboard": "Share the clipboard (text)",
       "clipboardDescription": "Text copied on the server reaches the local clipboard, and text copied locally is offered to the server when you return to the tab. Off by default: once enabled, a server can replace your clipboard without any action on your part. Only enable sharing for servers you trust."
+    },
+    "tabs": {
+      "label": "Settings categories",
+      "general": "General",
+      "terminal": "Terminal",
+      "rdp": "Remote desktop",
+      "security": "Security",
+      "backup": "Backup",
+      "shortcuts": "Shortcuts",
+      "about": "About"
     }
   },
   "common": {
@@ -468,6 +479,12 @@
       "score2": "Fair: still too easy to guess.",
       "score3": "Strong.",
       "score4": "Very strong."
+    },
+    "pill": {
+      "open": "Vault unlocked",
+      "autoLock_one": "Locks automatically after {{count}} minute of inactivity",
+      "autoLock_other": "Locks automatically after {{count}} minutes of inactivity",
+      "lockLabel": "Lock the vault ({{shortcut}})"
     }
   },
   "hosts": {

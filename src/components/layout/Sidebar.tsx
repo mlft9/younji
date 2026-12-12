@@ -1,7 +1,6 @@
 import {
   FolderTree,
   KeyRound,
-  Lock,
   type LucideIcon,
   Server,
   Settings,
@@ -10,8 +9,6 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { formatShortcut } from '@/features/shortcuts/shortcuts';
-import { lockNow } from '@/features/vault/lock';
 import { cn } from '@/lib/utils';
 import { HOME_TAB_ID, useSessions } from '@/stores/sessions';
 import { type Section, useUi } from '@/stores/ui';
@@ -24,69 +21,88 @@ const ITEMS: readonly { section: Section; icon: LucideIcon }[] = [
   { section: 'sftp', icon: FolderTree },
 ];
 
-function SidebarItem({ section, icon: Icon }: { section: Section; icon: LucideIcon }) {
+function SidebarItem({
+  section,
+  icon: Icon,
+  compact,
+}: {
+  section: Section;
+  icon: LucideIcon;
+  compact: boolean;
+}) {
   const { t } = useTranslation();
-  const active = useUi((s) => s.activeSection === section);
+  // Pendant une session, aucune section n'est « en cours » : seul l'onglet de session l'est.
+  const active = useUi((s) => s.activeSection === section) && !compact;
   const activateTab = useSessions((s) => s.activate);
   const setActiveSection = useUi((s) => s.setActiveSection);
+  const label = t(`nav.${section}`);
 
   return (
     <li>
       <button
         type="button"
         aria-current={active ? 'page' : undefined}
+        // Barre repliée : le nom reste annoncé (aria-label) et affiché au survol (title).
+        aria-label={compact ? label : undefined}
+        title={compact ? label : undefined}
         onClick={() => {
           setActiveSection(section);
           // Les sections s'affichent dans l'onglet d'accueil.
           activateTab(HOME_TAB_ID);
         }}
         className={cn(
-          'flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm outline-none transition-colors',
+          'flex w-full items-center gap-3 rounded-lg py-2 text-sm outline-none transition-colors',
+          compact ? 'justify-center px-0' : 'px-3',
           'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
           'focus-visible:ring-[3px] focus-visible:ring-ring/50',
-          active && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
+          active && 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground',
         )}
       >
-        <Icon aria-hidden="true" className="size-4 shrink-0" />
-        <span>{t(`nav.${section}`)}</span>
+        <Icon aria-hidden="true" className={cn('size-4 shrink-0', active && 'text-primary')} />
+        {!compact && <span>{label}</span>}
       </button>
     </li>
   );
 }
 
-/** Barre latérale par sections, dans l'esprit de Termius (APP-01). */
+/**
+ * Barre latérale par sections, dans l'esprit de Termius (APP-01). Elle se replie en icônes
+ * quand un onglet de session est affiché, pour laisser la place au terminal (étape 13bis, R2).
+ * « Verrouiller » n'est plus ici : il est dans la pastille « Coffre » de la barre d'onglets.
+ */
 export function Sidebar() {
   const { t } = useTranslation();
+  const compact = useSessions((s) => s.activeTabId !== HOME_TAB_ID);
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
-      <div className="px-4 py-4">
-        <p className="text-base font-semibold tracking-tight">{t('app.name')}</p>
-        <p className="text-xs text-muted-foreground">{t('app.tagline')}</p>
+    <aside
+      data-compact={compact}
+      className={cn(
+        'flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width]',
+        compact ? 'w-16' : 'w-56',
+      )}
+    >
+      <div className={cn('py-4', compact ? 'px-2 text-center' : 'px-4')}>
+        {compact ? (
+          <p className="font-display text-base font-bold" title={t('app.name')}>
+            <span aria-hidden="true">Y</span>
+            <span className="sr-only">{t('app.name')}</span>
+          </p>
+        ) : (
+          <>
+            <p className="font-display text-base font-bold tracking-tight">{t('app.name')}</p>
+            <p className="text-xs text-muted-foreground">{t('app.tagline')}</p>
+          </>
+        )}
       </div>
       <nav aria-label={t('nav.label')} className="flex flex-1 flex-col justify-between px-2 pb-3">
         <ul className="flex flex-col gap-1">
           {ITEMS.map((item) => (
-            <SidebarItem key={item.section} {...item} />
+            <SidebarItem key={item.section} {...item} compact={compact} />
           ))}
         </ul>
         <ul className="flex flex-col gap-1">
-          <SidebarItem section="settings" icon={Settings} />
-          <li>
-            <button
-              type="button"
-              onClick={() => void lockNow()}
-              title={formatShortcut('lock', t)}
-              className={cn(
-                'flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm outline-none transition-colors',
-                'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-                'focus-visible:ring-[3px] focus-visible:ring-ring/50',
-              )}
-            >
-              <Lock aria-hidden="true" className="size-4 shrink-0" />
-              <span>{t('vault.lock')}</span>
-            </button>
-          </li>
+          <SidebarItem section="settings" icon={Settings} compact={compact} />
         </ul>
       </nav>
     </aside>

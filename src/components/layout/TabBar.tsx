@@ -3,6 +3,7 @@ import { type KeyboardEvent, type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { closeTab } from '@/features/terminal/TerminalSession';
+import { VaultPill } from '@/features/vault/VaultPill';
 import { cn } from '@/lib/utils';
 import { useBroadcast } from '@/stores/broadcast';
 import {
@@ -256,6 +257,8 @@ export function TabBar() {
       >
         <Plus aria-hidden="true" className="size-4" />
       </button>
+      {/* Verrouiller vit ici, loin de « Paramètres » (étape 13bis, R2). */}
+      <VaultPill />
     </div>
   );
 }

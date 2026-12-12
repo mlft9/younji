@@ -53,6 +53,7 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 | 046 | Presse-papiers RDP désactivé par défaut | Acceptée, prise en autonomie, à relire |
 | 051 | Confirmation des liens externes par le cœur (fenêtre native) | Acceptée, prise en autonomie, à relire |
 | 056 | Échange de clés post-quantique pour SSH et RDP | Acceptée, validée par le porteur |
+| 058 | Verrouillage dans une pastille globale, en un clic et sans compte à rebours | Acceptée, prise en autonomie, à relire |
 
 ---
 
@@ -913,3 +914,17 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 - Thème sombre seul : écarté par le porteur, qui garde un thème clair.
 - Renommer les variables de couleur : obligerait à reprendre tous les composants pour un gain nul.
 **Conséquences** : environ 350 Ko de polices en plus dans l'application (15 fichiers `woff2`, sous-ensembles latin, cyrillique, grec et vietnamien). Les trois polices sont sous licence SIL OFL-1.1, compatible avec une distribution aux côtés d'un logiciel GPL-3.0 (œuvres séparées, agrégat). L'OFL demande que la licence accompagne les polices distribuées : le dépôt n'a pas encore de fichier de notices tierces, à prévoir avant la publication de la 0.2.2. Les écrans gardent leur structure en R1 ; la coque, les Paramètres et les autres écrans suivent en R2 à R6.
+
+## ADR-058 — Verrouillage dans une pastille globale, en un clic et sans compte à rebours
+**Statut** : Acceptée (12/12/2026) — prise en autonomie, à relire par le porteur. Le déplacement du bouton hors de la barre latérale a été demandé par le porteur (`ROADMAP.md`, étape 13bis, R2).
+**Contexte** : le bouton « Verrouiller » était en bas de la barre latérale, juste à côté de « Paramètres ». Un clic qui glissait verrouillait le coffre et fermait toutes les sessions (ADR-026). Il fallait éloigner le bouton sans rendre le verrouillage plus difficile, puisque c'est le geste de sécurité principal quand on quitte son poste.
+**Décision** :
+- **Pastille « Coffre »** (`src/features/vault/VaultPill.tsx`) en haut à droite de la barre d'onglets, visible sur tous les écrans du coffre ouvert. Elle n'affiche que l'état « Coffre ouvert » et le délai configuré, aucune donnée sensible.
+- **Un clic, sans confirmation** : le bouton appelle `vault_lock` directement, comme Ctrl+Maj+L. Une carte « Verrouiller maintenant » dans Paramètres › Sécurité offre le même geste.
+- **Délai sans décompte** : l'infobulle et la description accessible (`aria-describedby`) du bouton donnent le délai de verrouillage automatique **configuré**, pas le temps restant.
+- La barre latérale garde Paramètres seul en bas.
+**Alternatives écartées** :
+- Garder le bouton dans la barre latérale avec une confirmation : le verrouillage deviendrait plus lent, ce qui pousse à ne pas verrouiller.
+- Afficher un compte à rebours : seul le cœur connaît l'instant du verrouillage automatique, et l'interface ne signale l'activité que toutes les 15 s (`vault_touch`). Un décompte côté interface serait approximatif et pourrait rassurer à tort. Le synchroniser exigerait une nouvelle commande IPC, sans gain de sécurité.
+- Laisser le verrouillage seulement au raccourci et dans les Paramètres : geste moins visible.
+**Conséquences** : aucun changement côté Rust, IPC, CSP ni capabilities. Le risque de verrouillage accidentel diminue, et le geste reste aussi rapide qu'avant.

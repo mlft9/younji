@@ -226,13 +226,13 @@ Contenu : version portable (APP-06), mises à jour signées (APP-07 : mécanisme
 ## Étape 13bis — Refonte visuelle Aurore (R1 à R7)
 Refonte de l'interface pour la 0.2.2, selon la direction artistique « Aurore » choisie par le porteur : bleu nuit, halos cyan et violet, polices Inter, Sora et JetBrains Mono, avec un thème clair dérivé (ADR-057). Découpée en sept sous-étapes livrées et testées une à une. Aucune exigence fonctionnelle ne change : seules l'apparence et l'organisation des écrans évoluent.
 
-> R1 livrée, en attente de test par le porteur. R2 à R7 à faire.
+> R1, R2 et R3 livrées, en attente de test par le porteur. R4 à R7 à faire.
 
 | Sous-étape | Contenu | Statut |
 |---|---|---|
 | R1 | Fondations visuelles : jetons de couleur sombre et clair, polices embarquées, composants de base | 🟨 |
-| R2 | Coque de l'application : barre latérale et barre d'onglets ; le bouton « Verrouiller » passe dans une pastille « Coffre » en haut à droite de la barre d'onglets, loin de Paramètres | ⬜ |
-| R3 | Paramètres découpés en 7 onglets verticaux | ⬜ |
+| R2 | Coque de l'application : barre latérale et barre d'onglets ; le bouton « Verrouiller » passe dans une pastille « Coffre » en haut à droite de la barre d'onglets, loin de Paramètres | 🟨 |
+| R3 | Paramètres découpés en 7 onglets verticaux | 🟨 |
 | R4 | Écran Hôtes | ⬜ |
 | R5 | Terminal et SFTP, dont la police et les couleurs du terminal | ⬜ |
 | R6 | Écrans restants et dialogues | ⬜ |

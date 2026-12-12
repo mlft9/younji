@@ -23,7 +23,6 @@
   },
   "settings": {
     "title": "Paramètres",
-    "appearance": "Apparence",
     "language": {
       "label": "Langue",
       "description": "Par défaut, Younji suit la langue du système.",
@@ -58,7 +57,9 @@
       "current": "Mot de passe actuel",
       "new": "Nouveau mot de passe",
       "changePasswordSubmit": "Changer le mot de passe",
-      "passwordChanged": "Mot de passe maître changé. L'ancien ne fonctionne plus. Le déverrouillage par le système, s'il était activé, doit être réactivé."
+      "passwordChanged": "Mot de passe maître changé. L'ancien ne fonctionne plus. Le déverrouillage par le système, s'il était activé, doit être réactivé.",
+      "lockNow": "Verrouiller maintenant",
+      "lockNowDescription": "Verrouille le coffre et ferme toutes les sessions ouvertes. Aussi accessible par la pastille « Coffre » en haut à droite, ou {{shortcut}}."
     },
     "systemUnlock": {
       "title": {
@@ -88,6 +89,16 @@
       "layoutAuto": "Automatique (langue du système)",
       "clipboard": "Partager le presse-papiers (texte)",
       "clipboardDescription": "Le texte copié sur le serveur arrive dans le presse-papiers local, et le texte copié localement est proposé au serveur quand vous revenez dans l'onglet. Désactivé par défaut : une fois activé, un serveur peut remplacer votre presse-papiers sans action de votre part. N'activez ce partage que pour des serveurs de confiance."
+    },
+    "tabs": {
+      "label": "Catégories de paramètres",
+      "general": "Général",
+      "terminal": "Terminal",
+      "rdp": "Bureau distant",
+      "security": "Sécurité",
+      "backup": "Sauvegarde",
+      "shortcuts": "Raccourcis",
+      "about": "À propos"
     }
   },
   "common": {
@@ -468,6 +479,12 @@
       "score2": "Moyen : encore trop facile à deviner.",
       "score3": "Robuste.",
       "score4": "Très robuste."
+    },
+    "pill": {
+      "open": "Coffre ouvert",
+      "autoLock_one": "Verrouillage automatique après {{count}} minute sans activité",
+      "autoLock_other": "Verrouillage automatique après {{count}} minutes sans activité",
+      "lockLabel": "Verrouiller le coffre ({{shortcut}})"
     }
   },
   "hosts": {
