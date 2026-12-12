@@ -146,6 +146,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: crates/core-import/fuzz -> target
+      # `--locked` ici fait échouer le job si fuzz/Cargo.lock n'est plus à jour (cargo-fuzz n'a
+      # pas cette option).
       - name: Format et clippy des cibles de fuzzing
         run: |
           cargo fmt --manifest-path crates/core-import/fuzz/Cargo.toml --check
@@ -188,6 +190,11 @@ jobs:
         with:
           manifest-path: crates/rdp-engine/Cargo.toml
           command: check
+      # Fuzzing de l'import : jamais embarqué, seuls les avis de sécurité sont vérifiés (ADR-053).
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          manifest-path: crates/core-import/fuzz/Cargo.toml
+          command: check advisories
 
   gitleaks:
     name: Détection de secrets (gitleaks)
