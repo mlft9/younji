@@ -431,15 +431,17 @@ impl VaultState {
         let mut failures = self.attempts.lock().await;
         self.wait_before_attempt(*failures).await;
         *failures = failures.saturating_add(1);
-        self.note_failed_attempt();
         let shared = self.shared.clone();
-        tauri::async_runtime::spawn_blocking(move || {
+        let result = tauri::async_runtime::spawn_blocking(move || {
             let guard = shared.lock()?;
             let vault = guard.as_ref().ok_or(AppError::VAULT_LOCKED)?;
             vault.export_backup(&passphrase).map_err(AppError::from)
         })
-        .await
-        .map_err(|_| AppError::INTERNAL)?
+        .await;
+        // Daté après la dérivation, comme les autres chemins : deux essais restent séparés du
+        // délai **plus** la durée d'Argon2.
+        self.note_failed_attempt();
+        result.map_err(|_| AppError::INTERNAL)?
     }
 
     /// Verrouille : le coffre déchiffré est détruit (DEK et secrets effacés). Renvoie `true`
