@@ -92,6 +92,8 @@ describe('App', () => {
   it('affiche la version renvoyée par le backend', async () => {
     const { user } = await setup();
     await user.click(screen.getByRole('button', { name: 'Paramètres' }));
+    // La version est rangée dans l'onglet « À propos » (étape 13bis, R3).
+    await user.click(screen.getByRole('tab', { name: 'À propos' }));
     expect(await screen.findByTestId('app-version')).toHaveTextContent('0.1.0 (a14aa94)');
   });
 
@@ -102,7 +104,7 @@ describe('App', () => {
     render(<App />);
     await screen.findByRole('tablist');
     await act(async () => {
-      useUi.setState({ activeSection: 'settings' });
+      useUi.setState({ activeSection: 'settings', settingsTab: 'about' });
       await Promise.resolve();
     });
     expect(screen.getByTestId('app-version')).toHaveTextContent('indisponible');

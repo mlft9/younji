@@ -79,6 +79,7 @@ describe('délai de verrouillage automatique (VLT-03)', () => {
     useVault.setState({ status: 'unlocked', snapshot: EMPTY_SNAPSHOT });
     vi.mocked(ipc.vaultSnapshot).mockResolvedValue({ ...EMPTY_SNAPSHOT, autoLockMinutes: 5 });
     render(<SettingsView />);
+    await user.click(screen.getByRole('tab', { name: 'Sécurité' }));
     const select = screen.getByLabelText('Verrouillage automatique');
     const values = [...select.querySelectorAll('option')].map((option) => option.value);
     expect(values).toEqual(['1', '5', '10', '15', '30', '60']);
