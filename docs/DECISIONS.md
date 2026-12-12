@@ -55,6 +55,7 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 | 056 | Échange de clés post-quantique pour SSH et RDP | Acceptée, validée par le porteur |
 | 058 | Verrouillage dans une pastille globale, en un clic et sans compte à rebours | Acceptée, prise en autonomie, à relire |
 | 059 | État de confiance des hôtes affiché sans nouvelle commande IPC, purement informatif | Acceptée, prise en autonomie, à relire |
+| 060 | Paramètres de sécurité publics de la session transportés par `Connected` | Acceptée, prise en autonomie, à relire |
 
 ---
 
@@ -949,3 +950,19 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 - Deviner un état par défaut (« inconnue ») quand une liste est illisible : afficherait une information potentiellement fausse.
 **Conséquences** : aucun changement côté Rust, IPC, CSP ni capabilities. Si le format des motifs change dans le cœur, `trust.ts` doit suivre ; un écart ne fausserait qu'un badge, jamais la vérification. Les tests d'équivalence servent de garde-fou.
 **Risque résiduel (Faible, à relire par le porteur)** : `known_host_list` renvoie la liste d'hôtes nettoyée pour l'affichage (ASCII visible seulement). Un `known_hosts` importé et piégé avec un nom non ASCII (`srvé.lab`) pourrait donc faire afficher « vérifiée » sur la carte `srv.lab`, alors que le cœur présentera une demande TOFU. Il faut pour cela que l'utilisateur ait importé un fichier piégé, malgré l'avertissement de l'import, et la demande TOFU reste affichée. La correction complète est une commande en lecture seule qui renvoie l'état calculé par le cœur pour chaque hôte du carnet, sans argument. Elle touche Rust, capabilities et liste blanche d'isolation, et n'est pas vérifiable dans l'environnement de cette sous-étape : elle est proposée en suivi.
+
+## ADR-060 — Paramètres de sécurité publics de la session transportés par `Connected`
+**Statut** : Acceptée (12/12/2026) — prise en autonomie, à relire par le porteur.
+**Contexte** : la sous-étape R5 de la refonte (`ROADMAP.md`, étape 13bis) affiche sous chaque terminal SSH la clé d'hôte vérifiée, l'échange de clés et le chiffrement **négociés avec ce serveur**. Le bandeau de l'écran Hôtes ne montre que la préférence de Younji (ADR-059) : savoir qu'une session est retombée sur un échange classique, faute de ML-KEM ou de sntrup côté serveur, demande la valeur réelle. Le cœur ne l'exposait pas.
+**Décision** :
+- **Relevé dans le gestionnaire russh** (`crates/core-ssh/src/session.rs`) : `check_server_key` retient la clé d'hôte une fois acceptée (déjà connue, ou acceptée par l'utilisateur et enregistrée) ; `kex_done` retient les noms de l'échange de clés (`names.kex`) et du chiffrement client vers serveur (`names.client_cipher`). Les deux écrivent dans un `SessionSecurity` partagé avec la tâche de session.
+- **Le secret partagé n'est jamais lu** : `kex_done` reçoit le secret partagé de l'échange de clés, mais le paramètre est ignoré (`_shared_secret`) et seuls les noms sont copiés.
+- **Données publiques uniquement** : clé d'hôte et noms d'algorithmes circulent en clair pendant la poignée de main SSH. Aucune donnée d'authentification n'est exposée, ce qui respecte la règle « aucun secret vers l'interface ».
+- **Pas de nouvelle commande IPC** : l'événement existant `Connected` gagne un champ `security` (`SessionSecurityDto` : `hostKey`, `kex`, `cipher`). Aucune capability modifiée.
+- **Seul l'échange de clés initial est affiché** : `security` est envoyé une fois, à l'ouverture du shell. Un renouvellement de clés reprend les mêmes listes d'algorithmes forts du client (ADR-019, ADR-056) et n'est pas répercuté dans l'interface.
+- **« Classique, non post-quantique »** en couleur d'avertissement, à titre informatif : la connexion reste autorisée, comme le prévoit `SECURITE.md` §4.1.
+**Alternatives écartées** :
+- Commande IPC dédiée pour lire les paramètres d'une session : élargit la surface IPC pour une donnée qui existe déjà au moment de `Connected`.
+- Émettre un événement à chaque renouvellement de clés : complexité supplémentaire sans gain, puisque les algorithmes possibles restent ceux de la liste explicite du client.
+- Afficher la préférence de Younji comme dans le bandeau des Hôtes : ne dit rien de la session réelle.
+**Conséquences** : changement de l'enum `SessionEvent` (`Connected { security }`) dans `core-ssh` et du DTO IPC ; tests `connected_event_reports_public_security_parameters` (serveur local, clé acceptée et déjà connue) et `connected_event_serializes_public_security_parameters` (JSON). Tant que la poignée de main n'a pas abouti, `security` reste vide et l'interface n'affiche la barre qu'à l'état connecté. Si russh change la signature de `kex_done`, le relevé doit être revu, avec la même règle : ne jamais lire le secret partagé.

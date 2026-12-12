@@ -118,13 +118,16 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 │   │   │                         collage, liens, file de saisie, suivi OSC 7 ; panneaux : arbre de
 │   │   │                         disposition (layout.ts), découpe et navigation (split.ts), affichage
 │   │   │                         récursif et séparateurs (SplitView), onglet découpé (SessionPanel),
-│   │   │                         panneau et son en-tête (TerminalPane), barre d'outils (PaneToolbar)
+│   │   │                         panneau et son en-tête (TerminalPane), barre d'outils (PaneToolbar),
+│   │   │                         barre d'état de sécurité d'une session SSH (SessionStatusBar,
+│   │   │                         security.ts : échange de clés post-quantique ou classique)
 │   │   ├── broadcast/            Diffusion de la saisie : dialogue de choix des cibles (BroadcastDialog),
 │   │   │                         bandeau rouge global avec arrêt (BroadcastBanner)
 │   │   ├── snippets/             Bibliothèque (SnippetsView, SnippetForm), choix rapide (SnippetPicker),
 │   │   │                         envoi avec variables, aperçu et cibles (SnippetRunDialog), variables
 │   │   │                         et validation (variables.ts, mêmes règles que le cœur), recherche
-│   │   ├── sftp/                 Panneau latéral (SftpSidePanel), onglet double panneau (SftpTabPanel),
+│   │   ├── sftp/                 Panneau latéral (SftpSidePanel), onglet en cartes Local, Distant et
+│   │   │                         file de transferts (SftpTabPanel),
 │   │   │                         listes distante et locale (RemoteBrowser, LocalBrowser), file de
 │   │   │                         transferts (TransferList), dialogues de conflit et de chmod,
 │   │   │                         ouverture du client (useSftpClient), OSC 7 et intégration au prompt
@@ -149,7 +152,8 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 │   │   ├── sessions.ts           Onglets et panneaux : terminal (SSH ou local), SFTP ou RDP (kind, local, parentTabId, rdp), onglet d'un
 │   │   │                         panneau secondaire (paneOf), disposition par onglet (layouts), panneau
 │   │   │                         actif par onglet (focusedPane), état, cible sans secret, clé d'hôte en
-│   │   │                         attente, dossier OSC 7, panneau SFTP ouvert
+│   │   │                         attente, dossier OSC 7, panneau SFTP ouvert, paramètres de sécurité
+│   │   │                         publics de la session (security)
 │   │   ├── broadcast.ts          Cibles de la diffusion (jamais persistées), dialogue d'activation
 │   │   ├── snippetRun.ts         Dialogues d'envoi de snippet ouverts (choix, envoi)
 │   │   ├── sftp.ts               Transferts et éditions affichés, alimentés par les événements du cœur
@@ -254,7 +258,8 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 │   │   │   │                     OpenSSH), stockage abstrait (trait KnownHostsStorage, FileStorage) ;
 │   │   │   │                     is_valid_public_key (validation d'une clé importée)
 │   │   │   ├── session.rs        Tâche de session (SessionHandle) : connexion, TOFU, authentification en
-│   │   │   │                     plusieurs méthodes, PTY, E/S, contrôle de flux, ouverture SFTP
+│   │   │   │                     plusieurs méthodes, PTY, E/S, contrôle de flux, ouverture SFTP,
+│   │   │   │                     paramètres de sécurité publics (SessionSecurity, ADR-060)
 │   │   │   │                     (open_sftp) ; ou déploiement de clé (spawn_deploy) sur le même chemin
 │   │   │   ├── sftp/             SFTP (SFTP-01 à 05), sans Tauri :
 │   │   │   │   ├── mod.rs        Trait RemoteFs (accès distant), types d'éléments et d'attributs
@@ -654,7 +659,7 @@ Aucune commande n'accepte de politique de conflit : tout transfert démarre en �
 | `authPrompt` | `round`, `name`, `instructions`, `prompts[{ text, echo }]` | Le serveur pose des questions (keyboard-interactive) : attendre `ssh_auth_answer` avec le même `round` (2 min). Texte nettoyé et borné par le cœur, affiché en texte brut |
 | `securityKeyTouch` | aucun | L'agent OpenSSH attend que l'utilisateur touche sa clé FIDO2 (60 s au plus) ; suivi de `authenticating` (ADR-043) |
 | `keyDeployed` | `added` (`true` : ajoutée ; `false` : déjà présente) | Déploiement réussi (`key_deploy`) ; `disconnected` (`ssh.session_ended`) suit aussitôt |
-| `connected` | aucun | Shell ouvert |
+| `connected` | `security { hostKey { algorithm, fingerprint } \| null, kex, cipher }` | Shell ouvert. `security` : clé d'hôte acceptée, échange de clés et chiffrement (client vers serveur) négociés lors de l'échange initial. Données publiques, aucun secret ; affichées par `SessionStatusBar` (ADR-060) |
 | `disconnected` | `code` (`ssh.*`) | Fin de session, toujours le dernier événement |
 
 **Événements SFTP** (`SftpEventDto`, JSON sur le `onEvent` de `sftp_open` pour les transferts, de `sftp_edit` pour les éditions, champ `type`). Ils ne contiennent aucun chemin local, seulement des noms.
@@ -781,7 +786,7 @@ sequenceDiagram
     C-->>UI: SessionId
     S->>SRV: TCP + échange de clés
     SRV-->>S: clé d'hôte (signature vérifiée par russh)
-    S->>V: check(hôte, port, clé) via KnownHostsStorage
+    S->>V: check(hôte, port, clé) via KnownHostsStorage (check_server_key)
     alt clé enregistrée pour cet hôte
         S-->>UI: authenticating
     else hôte jamais vu
@@ -795,9 +800,10 @@ sequenceDiagram
     else clé marquée @revoked
         S-->>UI: disconnected ssh.host_key_revoked
     end
+    Note over S: kex_done : noms de l'échange de clés et du chiffrement retenus (secret partagé jamais lu)
     S->>SRV: authentification (voir le schéma suivant)
     S->>SRV: PTY xterm-256color + shell
-    S-->>UI: connected
+    S-->>UI: connected(security : clé d'hôte acceptée, kex, cipher)
     loop session
         SRV-->>S: données
         S-->>UI: onOutput (octets bruts, par lots)
@@ -807,6 +813,8 @@ sequenceDiagram
 ```
 
 Délais (`config.rs`) : connexion TCP 15 s, poignée de main 20 s, décision sur la clé d'hôte 120 s, chaque échange réseau de l'authentification et l'ouverture du shell 30 s, temps réseau cumulé de l'authentification 60 s (hors saisie), réponse aux questions du serveur 2 min par demande, keepalive toutes les 15 s, connexion déclarée perdue après 3 keepalives sans réponse. Les bannières du serveur sont affichées comme texte brut, nettoyées de toute séquence de contrôle (8 Kio par bannière, 64 Kio par session).
+
+**Paramètres de sécurité de la session** (étape 13bis R5, ADR-060) : le gestionnaire russh retient la clé d'hôte une fois acceptée (`check_server_key`) et les seuls noms d'algorithmes négociés (`kex_done`) dans un `SessionSecurity` partagé avec la tâche de session. Ils partent une fois, avec `connected`, et l'interface les garde dans l'onglet (`SessionTab.security`) pour la barre d'état `SessionStatusBar`, affichée sous un terminal SSH connecté (jamais pour un terminal local). Un renouvellement de clés ultérieur n'est pas répercuté.
 
 ### Authentification en plusieurs méthodes et 2FA (ADR-031)
 

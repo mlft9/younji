@@ -226,7 +226,7 @@ Contenu : version portable (APP-06), mises à jour signées (APP-07 : mécanisme
 ## Étape 13bis — Refonte visuelle Aurore (R1 à R7)
 Refonte de l'interface pour la 0.2.2, selon la direction artistique « Aurore » choisie par le porteur : bleu nuit, halos cyan et violet, polices Inter, Sora et JetBrains Mono, avec un thème clair dérivé (ADR-057). Découpée en sept sous-étapes livrées et testées une à une. Aucune exigence fonctionnelle ne change : seules l'apparence et l'organisation des écrans évoluent.
 
-> R1 à R4 livrées, en attente de test par le porteur. R5 à R7 à faire.
+> R1 à R5 livrées, en attente de test par le porteur. R6 et R7 à faire. R5 livre la barre d'état de sécurité sous le terminal SSH et l'onglet SFTP en cartes ; la police et les couleurs du terminal ne changent pas encore, et la taille du terminal n'est pas affichée dans la barre d'état (reportée).
 
 | Sous-étape | Contenu | Statut |
 |---|---|---|
@@ -234,7 +234,7 @@ Refonte de l'interface pour la 0.2.2, selon la direction artistique « Aurore »
 | R2 | Coque de l'application : barre latérale et barre d'onglets ; le bouton « Verrouiller » passe dans une pastille « Coffre » en haut à droite de la barre d'onglets, loin de Paramètres | 🟨 |
 | R3 | Paramètres découpés en 7 onglets verticaux | 🟨 |
 | R4 | Écran Hôtes : cartes avec état de l'empreinte, bandeau de sécurité, groupes en pastilles | 🟨 |
-| R5 | Terminal et SFTP, dont la police et les couleurs du terminal | ⬜ |
+| R5 | Terminal et SFTP, dont la police et les couleurs du terminal | 🟨 |
 | R6 | Écrans restants et dialogues | ⬜ |
 | R7 | Icône de l'application et site de présentation | ⬜ |
 
