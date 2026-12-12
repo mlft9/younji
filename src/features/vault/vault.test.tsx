@@ -18,6 +18,7 @@ vi.mock('@/lib/ipc', async (importOriginal) => {
     vaultCreate: vi.fn(),
     vaultUnlock: vi.fn(),
     vaultUnlockSystem: vi.fn(),
+    vaultUnlockWait: vi.fn().mockResolvedValue(0),
     vaultSystemUnlockStatus: vi.fn().mockResolvedValue({ method: null, enabled: false }),
     vaultStatus: vi.fn(),
     vaultSnapshot: vi.fn(),
@@ -168,6 +169,47 @@ describe('déverrouillage', () => {
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(/n'est plus valable/);
     expect(screen.queryByRole('button', { name: /trousseau/ })).not.toBeInTheDocument();
+  });
+
+  it('affiche l’attente imposée par le cœur et bloque les deux boutons', async () => {
+    const user = userEvent.setup();
+    vi.mocked(ipc.vaultSystemUnlockStatus).mockResolvedValueOnce({
+      method: 'windowsHello',
+      enabled: true,
+    });
+    vi.mocked(ipc.vaultUnlock).mockRejectedValueOnce({
+      code: 'vault.wrong_password_or_corrupted',
+    });
+    render(<UnlockForm reason={null} onUnlocked={vi.fn()} />);
+    const hello = await screen.findByRole('button', { name: 'Déverrouiller avec Windows Hello' });
+    vi.mocked(ipc.vaultUnlockWait).mockResolvedValueOnce(4000);
+    await user.type(passwordField(), 'mauvais');
+    await user.click(screen.getByRole('button', { name: 'Déverrouiller' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'nouvel essai possible dans 4 secondes',
+    );
+    expect(hello).toBeDisabled();
+    await user.type(passwordField(), STRONG);
+    expect(screen.getByRole('button', { name: 'Déverrouiller' })).toBeDisabled();
+  });
+
+  it('libère les boutons à la fin du compte à rebours', async () => {
+    vi.mocked(ipc.vaultUnlockWait).mockResolvedValueOnce(300);
+    vi.mocked(ipc.vaultSystemUnlockStatus).mockResolvedValueOnce({
+      method: 'secretService',
+      enabled: true,
+    });
+    render(<UnlockForm reason={null} onUnlocked={vi.fn()} />);
+    expect(await screen.findByRole('status')).toHaveTextContent('1 seconde');
+    const button = await screen.findByRole('button', { name: /trousseau/ });
+    expect(button).toBeDisabled();
+    await waitFor(
+      () => {
+        expect(button).toBeEnabled();
+      },
+      { timeout: 2000 },
+    );
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('explique un verrouillage automatique', () => {

@@ -27,6 +27,7 @@
     'vault_status',
     'vault_create',
     'vault_unlock',
+    'vault_unlock_wait',
     'vault_lock',
     'vault_change_password',
     'vault_touch',

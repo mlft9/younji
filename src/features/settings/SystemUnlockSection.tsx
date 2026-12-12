@@ -121,6 +121,11 @@ export function SystemUnlockSection() {
         </div>
       ) : (
         <form onSubmit={(event) => void enable(event)} noValidate className="flex flex-col gap-2">
+          {method === 'windowsHello' && (
+            <p className="text-xs text-muted-foreground">
+              {t('settings.systemUnlock.twoGestures')}
+            </p>
+          )}
           <label htmlFor={`${id}-password`} className="text-sm font-medium">
             {t('settings.systemUnlock.password')}
           </label>

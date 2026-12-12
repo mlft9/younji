@@ -211,6 +211,7 @@ describe('capabilities', () => {
       'allow-vault-status',
       'allow-vault-create',
       'allow-vault-unlock',
+      'allow-vault-unlock-wait',
       'allow-vault-lock',
       'allow-vault-change-password',
       'allow-vault-touch',

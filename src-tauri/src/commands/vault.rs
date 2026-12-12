@@ -51,6 +51,15 @@ pub async fn vault_unlock(
     state.unlock(password).await
 }
 
+/// Attente restante, en millisecondes, avant la prochaine tentative de déverrouillage (délai
+/// progressif après plusieurs échecs). Sert au compte à rebours de l'écran de déverrouillage ;
+/// le délai lui-même reste imposé par le cœur à chaque tentative.
+#[tauri::command]
+pub async fn vault_unlock_wait(state: State<'_, VaultState>) -> Result<u64, AppError> {
+    let wait = state.unlock_wait().await;
+    Ok(u64::try_from(wait.as_millis()).unwrap_or(u64::MAX))
+}
+
 /// Verrouille le coffre (et ferme les sessions).
 #[tauri::command]
 pub fn vault_lock(app: AppHandle) {
