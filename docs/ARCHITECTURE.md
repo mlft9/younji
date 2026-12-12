@@ -76,9 +76,9 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 .
 ├── src/                          Interface React
 │   ├── components/
-│   │   ├── layout/               AppShell (avec bandeau de diffusion), Sidebar (avec bouton « Verrouiller »),
-│   │   │                         TabBar (onglets de terminal et SFTP, nombre de panneaux, pastille de
-│   │   │                         diffusion)
+│   │   ├── layout/               AppShell (avec bandeau de diffusion), Sidebar (repliée en icônes pendant
+│   │   │                         une session), TabBar (onglets de terminal et SFTP, nombre de panneaux,
+│   │   │                         pastille de diffusion, pastille « Coffre »)
 │   │   ├── ui/                   Composants de base aux couleurs Aurore : button (variantes destructive
 │   │   │                         et success), input, modal, native-select ; badge, switch, tabs
 │   │   │                         (motif WAI-ARIA, clavier) et card, ajoutés pour la refonte (ADR-057)
@@ -89,7 +89,7 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 │   │   ├── vault/                Porte du coffre (VaultGate), création avec indicateur de robustesse,
 │   │   │                         déverrouillage (UnlockForm, avec le bouton « Déverrouiller avec Windows
 │   │   │                         Hello / le trousseau du système » si l'option est active), verrouillage
-│   │   │                         (lock.ts), lien avec le minuteur du cœur (useVaultSession), estimation
+│   │   │                         (lock.ts, pastille VaultPill de la barre d'onglets), lien avec le minuteur du cœur (useVaultSession), estimation
 │   │   │                         zxcvbn-ts chargée à la demande (strength.ts)
 │   │   ├── hosts/                Carnet d'hôtes : liste par groupe, recherche (filter.ts), formulaire
 │   │   │                         (HostForm, protocole SSH ou RDP), ouverture d'une session depuis le
@@ -135,8 +135,8 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 │   │   │                         empreinte affichée comme mstsc (fingerprint.ts)
 │   │   ├── shortcuts/            Raccourcis clavier (Ctrl+Maj), blocage du rechargement
 │   │   │                         hors terminal
-│   │   └── settings/             Paramètres (apparence, police, sécurité, RDP, sauvegarde, mises à
-│   │                             jour, raccourcis), changement du mot de passe maître, déverrouillage
+│   │   └── settings/             Paramètres en 7 onglets verticaux (Général, Terminal, Bureau distant,
+│   │                             Sécurité, Sauvegarde, Raccourcis, À propos), changement du mot de passe maître, déverrouillage
 │   │                             par le système (SystemUnlockSection : activation par le mot de passe,
 │   │                             désactivation), UpdateSection (vérification sur clic, notes en texte
 │   │                             brut, progression)
@@ -153,7 +153,8 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 │   │   ├── sftp.ts               Transferts et éditions affichés, alimentés par les événements du cœur
 │   │   ├── settings.ts           Préférences (langue, thème, police, clavier et presse-papiers RDP),
 │   │   │                         persistées par le cœur (voir §4)
-│   │   └── ui.ts                 Section active de la barre latérale (non persistée)
+│   │   └── ui.ts                 Section active de la barre latérale et onglet ouvert des Paramètres
+│   │                             (settingsTab), non persistés
 │   ├── lib/
 │   │   ├── ipc.ts                Seul point d'appel au backend (fonctions typées)
 │   │   ├── sessionAddress.ts     Adresse affichée d'une session (utilisateur@hôte:port)
@@ -714,7 +715,7 @@ stateDiagram-v2
 - **Toute l'application est derrière le déverrouillage** (ADR-028) : `VaultGate` n'affiche le carnet, les terminaux et la connexion rapide qu'à l'état `unlocked`. `ssh_connect` et `ssh_connect_host` refusent de se connecter sur un coffre verrouillé (`vault.locked`), puisque les clés d'hôte connues sont dans le coffre (ADR-027). `term_profiles` et `term_open` le refusent aussi (ADR-039), comme `rdp_launch` (ADR-040) et `rdp_native_open` (ADR-044) ; un terminal local, un client RDP ou une session RDP intégrée enregistrés pendant un verrouillage sont refermés aussitôt.
 - **Création** : refusée si un coffre existe déjà (`vault.already_exists`) ou si seule la copie `.bak` existe (`vault.backup_only`) ; dans ce cas `vault_status` renvoie `missing` et l'utilisateur restaure la copie en la renommant. Un ancien fichier `known_hosts` en clair (étape 1) est repris dans le coffre, puis supprimé.
 - **Déverrouillage** : tentatives sérialisées dans `VaultState` ; après 3 échecs consécutifs, chaque tentative attend 1 s, 2 s, 4 s… jusqu'à 30 s. La vérification du mot de passe actuel dans `vault_change_password` partage ce compteur, comme chaque export de sauvegarde (`VaultState::export_backup`, qui compte une tentative à chaque appel, ADR-041).
-- **Verrouillage** (`lock_everything`, ADR-026) : le coffre est verrouillé d'abord (DEK et secrets effacés de la mémoire), puis toutes les sessions sont fermées, avec leurs clients SFTP, transferts et éditions, ainsi que tous les terminaux locaux (processus tués), les clients RDP lancés par Younji (identifiants et fichiers temporaires supprimés) et les sessions RDP intégrées (moteurs arrêtés) ; les dossiers locaux choisis et les aperçus d'import (`ImportState`) sont oubliés. Une session enregistrée pendant ce temps revérifie l'état du coffre et se referme aussitôt. Déclencheurs : `vault_lock` (bouton de la barre latérale, Ctrl+Maj+L), minuteur d'inactivité, rechargement de la page (`PageLoadEvent::Started`), installation d'une mise à jour (`app_update_install`).
+- **Verrouillage** (`lock_everything`, ADR-026) : le coffre est verrouillé d'abord (DEK et secrets effacés de la mémoire), puis toutes les sessions sont fermées, avec leurs clients SFTP, transferts et éditions, ainsi que tous les terminaux locaux (processus tués), les clients RDP lancés par Younji (identifiants et fichiers temporaires supprimés) et les sessions RDP intégrées (moteurs arrêtés) ; les dossiers locaux choisis et les aperçus d'import (`ImportState`) sont oubliés. Une session enregistrée pendant ce temps revérifie l'état du coffre et se referme aussitôt. Déclencheurs : `vault_lock` (pastille « Coffre » de la barre d'onglets, carte « Verrouiller maintenant » de Paramètres › Sécurité, Ctrl+Maj+L), minuteur d'inactivité, rechargement de la page (`PageLoadEvent::Started`), installation d'une mise à jour (`app_update_install`).
 - **Minuteur d'inactivité** (`lib.rs`, `vault_state.rs`) : tâche tokio qui vérifie toutes les 5 s. L'interface signale l'activité au clavier, à la souris ou à la molette par `vault_touch`, au plus toutes les 15 s. Le délai (dans le coffre, 15 min par défaut) est comparé à deux horloges, monotone et murale : la mise en veille compte, et une horloge murale qui recule n'empêche pas le verrouillage.
 - **Changement de mot de passe** : nouveau sel, nouvelle DEK, rechiffrement complet ; le `.bak` est ensuite recopié depuis le nouveau fichier, ou supprimé si la copie échoue (`SECURITE.md` §3.6). Le déverrouillage par le système est désactivé (fichier `.sys` et secret système supprimés).
 - **Déverrouillage par le système** (VLT-05, ADR-042) : `VaultState` reçoit le protecteur de la plateforme (`core_sysunlock::platform()`). Activation : mot de passe vérifié (compteur partagé), puis geste du système (`enroll`) **sans** tenir le verrou du coffre, puis écriture du fichier `.sys` (`enable`) ; si le coffre a été verrouillé entre-temps, le secret tout juste créé est supprimé. Déverrouillage : lecture du `.sys`, réponse du système au défi, HKDF, ouverture de la DEK ; une activation périmée, altérée ou dont le secret a disparu est supprimée (`vault.system_unlock_invalid`). Le verrou `system_op` sérialise activation, désactivation, déverrouillage par le système et changement de mot de passe (ordre : `system_op` puis `attempts`).
@@ -1044,7 +1045,9 @@ sequenceDiagram
 
 ## 6. Interface
 - **Porte du coffre** (`features/vault/`) : au premier lancement, création du coffre (mot de passe et confirmation, indicateur de robustesse en direct, avertissement « aucune récupération possible ») ; ensuite, écran de déverrouillage, avec la cause du dernier verrouillage et, si l'option est activée, un bouton « Déverrouiller avec Windows Hello » ou « … avec le trousseau du système » (`vault_unlock_system`, jamais déclenché automatiquement). Rien d'autre n'est affiché tant que le coffre est verrouillé.
-- Mise en page type Termius : barre latérale (Hôtes, Terminal local, Clés, Snippets, SFTP, Paramètres, et bouton « Verrouiller ») et zone d'onglets. Le premier onglet (accueil) affiche la section choisie.
+- Mise en page type Termius : barre latérale (Hôtes, Terminal local, Clés, Snippets, SFTP, et Paramètres seul en bas) et zone d'onglets. Le premier onglet (accueil) affiche la section choisie. Pendant une session, la barre latérale se replie en icônes (64 px), chacune avec son nom accessible et une infobulle (étape 13bis, R2).
+- **Pastille « Coffre »** (`features/vault/VaultPill.tsx`, ADR-058) : en haut à droite de la barre d'onglets, « Coffre ouvert » et un bouton « Verrouiller » qui appelle `vault_lock` en un clic, sans confirmation. L'infobulle et la description accessible du bouton donnent le délai de verrouillage automatique configuré ; aucun compte à rebours n'est affiché.
+- **Paramètres** (`features/settings/`, étape 13bis, R3) : 7 onglets verticaux (composant `tabs`, navigation au clavier) : Général (langue, thème), Terminal (taille de police), Bureau distant (clavier, presse-papiers), Sécurité (verrouillage automatique, déverrouillage par le système, mot de passe maître, « Verrouiller maintenant »), Sauvegarde, Raccourcis, À propos (version, mises à jour, notes de version). L'onglet ouvert est gardé en mémoire (`useUi.settingsTab`) jusqu'à la fermeture de l'application.
 - **Carnet d'hôtes** (`features/hosts/`, HST-01, HST-02) : hôtes classés par groupe (un seul niveau), filtre « tous / sans groupe / groupe », recherche instantanée sur le nom, l'adresse, l'utilisateur et les étiquettes (insensible à la casse et aux accents) ; création, modification, suppression (avec confirmation) ; double-clic pour se connecter (`openHost.ts`). Depuis l'étape 8 (RDP-01, RDP-02), le formulaire propose le protocole SSH ou RDP : en RDP, le port par défaut passe à 3389 et apparaissent le domaine et la résolution (plein écran, ou largeur × hauteur). Un hôte RDP porte une icône d'écran et un badge « RDP ». Depuis l'étape 12, le double-clic ou « Ouvrir dans un onglet » ouvre un onglet RDP intégré (`openRdpTab`) ; le bouton « Ouvrir avec le client du système » appelle `rdp_launch` et affiche un message d'état (client lancé, identifiant Windows de l'utilisateur utilisé, ou erreur traduite). Le dialogue de déploiement de clé ne propose que les hôtes SSH.
 - **Clés** (`features/keys/`, KEY-01 à KEY-03, HST-03, HKY-04) : clés générées dans le coffre (`KeyGenerateDialog`, Ed25519 par défaut) ou importées (boîte de dialogue du système) ; renommage, copie et export `.pub` de la clé publique, déploiement sur un hôte du carnet (`KeyDeployDialog`, qui reprend les dialogues de clé d'hôte et de questions du serveur), suppression ; identités (utilisateur, mot de passe et/ou clé du coffre ou clé FIDO2 choisie dans l'agent OpenSSH par `ssh_agent_sk_keys`, avec son empreinte ; les deux clés sont exclusives), clés d'hôte connues (liste, suppression après un avertissement qui rappelle de vérifier l'empreinte). Depuis l'étape 9 (IMP-02), `KnownHostsList` propose « Importer known_hosts » et « Autre fichier… » : `KnownHostsImportDialog` affiche les ajouts, les doublons et les lignes refusées avec leur raison (conflit, `@cert-authority`, motif, ligne invalide), puis applique l'aperçu par son identifiant.
 - **Certificats RDP acceptés** (`features/keys/RdpCertificatesList`, RDP-04) : section de Clés qui liste `hôte:port` et empreinte, avec suppression après un avertissement qui rappelle de vérifier le certificat présenté à la prochaine connexion.
