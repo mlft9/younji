@@ -7,4 +7,7 @@ allow-expect-in-tests = true
 disallowed-methods = [
     { path = "ironrdp_tls::upgrade", reason = "utiliser crate::tls::upgrade (signatures vérifiées)" },
     { path = "ironrdp_tls::upgrade_with_certificate_validation", reason = "utiliser crate::tls::upgrade" },
+    { path = "ironrdp_tls::upgrade_with_certificate_validation_callback", reason = "utiliser crate::tls::upgrade (TOFU décidé par Younji)" },
+    { path = "ironrdp_tls::upgrade_with_certificate_validation_callback_for_endpoint", reason = "utiliser crate::tls::upgrade (TOFU décidé par Younji)" },
+    { path = "ironrdp_tls::rustls_client_config", reason = "active SSLKEYLOGFILE ; utiliser crate::tls::client_config" },
 ]
