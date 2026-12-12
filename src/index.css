@@ -102,6 +102,9 @@
     --success: #34d399;
     --warning: #fbbf24;
     --destructive: #f87171;
+    --destructive-foreground: #1a0708;
+    --card: #121936;
+    --card-foreground: #e9ecfb;
     --app-backdrop: #0a0e1f;
   }
 }
