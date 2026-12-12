@@ -10,7 +10,9 @@
 //!   qui tranche ensuite, par empreinte (TOFU) ;
 //! - les signatures TLS 1.2 et 1.3 du handshake **sont vérifiées** avec la clé publique du
 //!   certificat présenté : le serveur prouve qu'il détient la clé privée correspondante ;
-//! - algorithmes de signature de la pile ring de rustls (aucun SHA-1) ;
+//! - échange de clés hybride post-quantique `X25519MLKEM768` proposé en premier (TLS 1.3,
+//!   ADR-056), puis X25519 et ECDHE classiques si le serveur ne le gère pas ;
+//! - algorithmes de signature de la pile aws-lc-rs de rustls (aucun SHA-1) ;
 //! - pas de journal des clés de session, pas de reprise de session.
 
 use std::io;
@@ -21,7 +23,8 @@ use tokio_rustls::rustls::client::danger::{
     HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier,
 };
 use tokio_rustls::rustls::crypto::{
-    CryptoProvider, WebPkiSupportedAlgorithms, ring, verify_tls12_signature, verify_tls13_signature,
+    CryptoProvider, SupportedKxGroup, WebPkiSupportedAlgorithms, aws_lc_rs, verify_tls12_signature,
+    verify_tls13_signature,
 };
 use tokio_rustls::rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use tokio_rustls::rustls::{
@@ -73,14 +76,25 @@ impl ServerCertVerifier for TofuVerifier {
     }
 }
 
-/// Pile cryptographique ring (sans aws-lc-rs, qui exige cmake et nasm sous Windows, ADR-044).
+/// Groupes d'échange de clés, du plus préféré au moins préféré (ADR-056).
 ///
-/// rustls 0.23.48 la marque obsolète faute d'échange de clés post-quantique ; ce n'est pas une
-/// faiblesse ici : les serveurs RDP Windows ne proposent pas ces groupes hybrides, l'échange
-/// se fait donc en X25519 / ECDHE classique dans tous les cas.
-#[allow(deprecated)]
+/// Liste explicite plutôt que les défauts de rustls, qui évoluent d'une version à l'autre.
+/// L'hybride `X25519MLKEM768` (TLS 1.3 seulement) reste au moins aussi sûr que X25519 seul ;
+/// ML-KEM n'est jamais proposé sans X25519. Un serveur qui ne le gère pas (TLS 1.2, Windows
+/// sans le correctif ou sans activation) négocie X25519 ou ECDHE NIST, comme avant.
+const KX_GROUPS: &[&dyn SupportedKxGroup] = &[
+    aws_lc_rs::kx_group::X25519MLKEM768,
+    aws_lc_rs::kx_group::X25519,
+    aws_lc_rs::kx_group::SECP256R1,
+    aws_lc_rs::kx_group::SECP384R1,
+];
+
+/// Pile cryptographique aws-lc-rs, avec la liste explicite de groupes d'échange de clés.
 fn provider() -> Arc<CryptoProvider> {
-    Arc::new(ring::default_provider())
+    Arc::new(CryptoProvider {
+        kx_groups: KX_GROUPS.to_vec(),
+        ..aws_lc_rs::default_provider()
+    })
 }
 
 /// Configuration TLS du client RDP.
@@ -183,6 +197,64 @@ mod tests {
                     .is_err()
             );
         }
+    }
+
+    /// Groupe négocié face à un serveur TLS 1.3 qui n'accepte que `server_groups`.
+    async fn negotiated_group(
+        server_groups: &[&'static dyn SupportedKxGroup],
+    ) -> Option<tokio_rustls::rustls::NamedGroup> {
+        let key = rcgen::KeyPair::generate().unwrap();
+        let server_provider = CryptoProvider {
+            kx_groups: server_groups.to_vec(),
+            ..aws_lc_rs::default_provider()
+        };
+        let server = ServerConfig::builder_with_provider(Arc::new(server_provider))
+            .with_protocol_versions(TLS13)
+            .unwrap()
+            .with_no_client_auth()
+            .with_cert_resolver(Arc::new(Fixed(certified(&key, &key))));
+        let (client_io, server_io) = tokio::io::duplex(64 * 1024);
+        let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(server));
+        let server_task = tokio::spawn(async move { acceptor.accept(server_io).await.map(|_| ()) });
+        let client = upgrade(client_io, "rdp.test").await.unwrap();
+        let _ = server_task.await;
+        client
+            .get_ref()
+            .1
+            .negotiated_key_exchange_group()
+            .map(|g| g.name())
+    }
+
+    #[tokio::test]
+    async fn negotiates_x25519mlkem768_when_the_server_supports_it() {
+        use tokio_rustls::rustls::NamedGroup;
+        let all = aws_lc_rs::ALL_KX_GROUPS;
+        assert_eq!(
+            negotiated_group(all).await,
+            Some(NamedGroup::X25519MLKEM768)
+        );
+        // Serveur classique (Windows sans ML-KEM activé) : repli sur X25519, sans échec.
+        assert_eq!(
+            negotiated_group(&[aws_lc_rs::kx_group::X25519]).await,
+            Some(NamedGroup::X25519)
+        );
+    }
+
+    #[test]
+    fn prefers_post_quantum_hybrid_key_exchange() {
+        use tokio_rustls::rustls::NamedGroup;
+        let groups: Vec<NamedGroup> = provider().kx_groups.iter().map(|g| g.name()).collect();
+        assert_eq!(
+            groups,
+            [
+                NamedGroup::X25519MLKEM768,
+                NamedGroup::X25519,
+                NamedGroup::secp256r1,
+                NamedGroup::secp384r1,
+            ]
+        );
+        // Jamais de ML-KEM seul, sans composante classique.
+        assert!(!groups.contains(&NamedGroup::MLKEM768));
     }
 
     #[test]

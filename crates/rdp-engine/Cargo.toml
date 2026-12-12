@@ -36,10 +36,16 @@ ironrdp-pdu = "0.11.0"
 ironrdp-session = "0.13.0"
 ironrdp-svc = "0.10.0"
 ironrdp-tokio = "0.12.0"
-# rustls avec ring : pas d'aws-lc-rs, qui exige cmake et nasm sous Windows.
-ironrdp-tls = { version = "0.3.0", default-features = false, features = ["rustls-ring"] }
+# Seule `extract_tls_server_public_key` est utilisée : aucune pile cryptographique imposée.
+ironrdp-tls = { version = "0.3.0", default-features = false, features = ["rustls-no-provider"] }
 # TLS propre au moteur (src/tls.rs) : vérifie les signatures du handshake, sans journal des clés.
-tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+# Pile aws-lc-rs (ISC / Apache-2.0) pour l'échange de clés hybride X25519MLKEM768 (ADR-056) ;
+# la pile ring de rustls n'a pas d'algorithme post-quantique et est obsolète depuis rustls 0.23.48.
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws-lc-rs", "tls12"] }
+# Non utilisée directement : active les objets NASM précompilés d'aws-lc-sys (fournis dans la
+# crate publiée, vérifiés par Cargo.lock), utilisés seulement sous Windows x86_64 quand NASM
+# n'est pas installé. Aucun outil supplémentaire à installer sur le poste ni en CI (ADR-056).
+aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
 
 [dev-dependencies]
 # Certificats de test générés à l'exécution (aucune clé privée dans le dépôt).
