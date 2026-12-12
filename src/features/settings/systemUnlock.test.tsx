@@ -52,6 +52,25 @@ describe('déverrouillage par le système (VLT-05)', () => {
     expect(screen.getByText('Activé sur cet ordinateur.')).toBeInTheDocument();
   });
 
+  it('prévient que Windows Hello demandera le geste deux fois', async () => {
+    vi.mocked(ipc.vaultSystemUnlockStatus).mockResolvedValue({
+      method: 'windowsHello',
+      enabled: false,
+    });
+    render(<SystemUnlockSection />);
+    expect(await screen.findByText(/deux fois de suite/)).toBeInTheDocument();
+  });
+
+  it('ne parle pas de double geste pour le trousseau', async () => {
+    vi.mocked(ipc.vaultSystemUnlockStatus).mockResolvedValue({
+      method: 'secretService',
+      enabled: false,
+    });
+    render(<SystemUnlockSection />);
+    await screen.findByRole('button', { name: 'Activer le trousseau du système' });
+    expect(screen.queryByText(/deux fois/)).not.toBeInTheDocument();
+  });
+
   it('désactive et efface la clé protégée', async () => {
     const user = userEvent.setup();
     vi.mocked(ipc.vaultSystemUnlockStatus)

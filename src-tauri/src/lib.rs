@@ -171,6 +171,7 @@ pub fn run() {
             commands::vault::vault_status,
             commands::vault::vault_create,
             commands::vault::vault_unlock,
+            commands::vault::vault_unlock_wait,
             commands::vault::vault_lock,
             commands::vault::vault_change_password,
             commands::vault::vault_touch,

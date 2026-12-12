@@ -70,6 +70,7 @@
         "secretService": "Ouvrez le coffre d'un clic tant que votre session est ouverte. Un secret rangé dans le trousseau du système (GNOME Keyring, KWallet) protège la clé du coffre. Attention : tout programme de votre session peut lire ce trousseau."
       },
       "fallback": "Le mot de passe maître reste toujours utilisable. Changer de mot de passe maître désactive cette option.",
+      "twoGestures": "Windows vous demandera votre PIN (ou votre geste) deux fois de suite : Younji vérifie que Windows Hello donne toujours la même signature avant d'activer l'option.",
       "password": "Mot de passe maître (confirmation)",
       "enable": {
         "windowsHello": "Activer Windows Hello",
@@ -447,6 +448,8 @@
       "password": "Mot de passe maître",
       "submit": "Déverrouiller",
       "unlocking": "Déverrouillage…",
+      "wait_one": "Trop d'essais : nouvel essai possible dans {{count}} seconde.",
+      "wait_other": "Trop d'essais : nouvel essai possible dans {{count}} secondes.",
       "reason": {
         "idle": "Le coffre a été verrouillé après une période d'inactivité. Les sessions ouvertes ont été fermées.",
         "reload": "Le coffre a été verrouillé au rechargement de l'interface.",

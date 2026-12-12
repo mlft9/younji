@@ -64,6 +64,7 @@ Entiers en little-endian. La longueur annoncée est vérifiée **avant toute all
 - Aucune récupération possible si on l'oublie. Il faut le dire clairement à la création, et proposer l'export chiffré (étape 9) comme sauvegarde.
 - Délai progressif après plusieurs échecs dans l'interface. C'est surtout du confort : la vraie protection contre M1 reste Argon2id.
   - **Mise en œuvre (étape 2)** : imposé **par le cœur** (`src-tauri/src/vault_state.rs`), pas par l'interface. Les tentatives sont traitées une à une ; après 3 échecs consécutifs, chaque tentative attend 1 s, 2 s, 4 s… jusqu'à 30 s. La vérification du mot de passe actuel lors d'un changement partage ce compteur, pour qu'elle ne serve pas d'oracle sans ralentissement.
+  - **Compte à rebours (après la v0.2.1)** : le délai court **à partir du dernier échec** (horloge monotone) ; une tentative attend seulement ce qui en reste. Comme les tentatives restent traitées une à une, deux essais sont toujours séparés d'au moins le délai : le ralentissement est inchangé. Sans instant connu, le délai entier s'applique. La commande `vault_unlock_wait` renvoie l'attente restante (aucune donnée sensible : l'interface voit déjà ses échecs) pour que l'écran de déverrouillage affiche un compte à rebours et grise ses boutons, y compris celui du déverrouillage par le système, auquel le délai s'applique aussi.
 
 ### 3.5 Cycle de vie en mémoire
 - DEK et secrets déchiffrés dans `SecretBox` / `SecretString`, effacés (`zeroize`) au verrouillage et à la fermeture.

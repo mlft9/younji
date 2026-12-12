@@ -125,6 +125,9 @@ pub struct VaultState {
     shared: Arc<Shared>,
     /// Sérialise les tentatives de déverrouillage et compte les échecs consécutifs.
     attempts: tokio::sync::Mutex<u32>,
+    /// Instant (horloge monotone) de la dernière tentative comptée comme un échec : le délai
+    /// progressif court à partir de là, ce qui permet à l'interface d'afficher l'attente.
+    last_failure: Mutex<Option<Instant>>,
     last_activity: Mutex<Activity>,
     watcher: Mutex<Option<Channel<VaultEventDto>>>,
     /// Protection de la clé par le système (VLT-05) : Windows Hello ou Secret Service.
@@ -164,6 +167,7 @@ impl VaultState {
                 vault: Mutex::new(None),
             }),
             attempts: tokio::sync::Mutex::new(0),
+            last_failure: Mutex::new(None),
             last_activity: Mutex::new(Activity::now()),
             watcher: Mutex::new(None),
             protector: core_sysunlock::platform().map(Arc::from),
@@ -182,6 +186,43 @@ impl VaultState {
         self.protector
             .clone()
             .ok_or_else(|| SysUnlockError::Unavailable.into())
+    }
+
+    /// Attente encore due avant la prochaine tentative, pour `failures` échecs consécutifs : le
+    /// délai progressif moins le temps déjà écoulé depuis le dernier échec. Sans instant connu
+    /// (ou mutex empoisonné), le délai entier s'applique : on ne raccourcit jamais par défaut.
+    fn remaining_delay(&self, failures: u32) -> Duration {
+        let delay = unlock_delay(failures);
+        if delay.is_zero() {
+            return delay;
+        }
+        let last = self.last_failure.lock().ok().and_then(|last| *last);
+        last.map_or(delay, |instant| delay.saturating_sub(instant.elapsed()))
+    }
+
+    /// Attend la fin du délai progressif avant une tentative. Les tentatives restant traitées
+    /// une à une (verrou `attempts`), deux essais sont toujours séparés d'au moins ce délai :
+    /// le ralentissement est le même qu'en attendant le délai entier à chaque appel.
+    async fn wait_before_attempt(&self, failures: u32) {
+        let delay = self.remaining_delay(failures);
+        if !delay.is_zero() {
+            tokio::time::sleep(delay).await;
+        }
+    }
+
+    /// Note l'instant d'une tentative comptée comme un échec.
+    fn note_failed_attempt(&self) {
+        if let Ok(mut last) = self.last_failure.lock() {
+            *last = Some(Instant::now());
+        }
+    }
+
+    /// Attente restante avant la prochaine tentative de déverrouillage, affichée par l'écran de
+    /// déverrouillage (compte à rebours). Aucune donnée sensible : l'interface voit déjà ses
+    /// propres échecs. Attend la fin d'une tentative en cours.
+    pub async fn unlock_wait(&self) -> Duration {
+        let failures = *self.attempts.lock().await;
+        self.remaining_delay(failures)
     }
 
     /// État du déverrouillage par le système (disponible coffre verrouillé : l'écran de
@@ -206,10 +247,8 @@ impl VaultState {
     /// ouverte.
     pub async fn unlock_system(&self) -> Result<(), AppError> {
         let _op = self.system_op.lock().await;
-        let delay = unlock_delay(*self.attempts.lock().await);
-        if !delay.is_zero() {
-            tokio::time::sleep(delay).await;
-        }
+        let failures = *self.attempts.lock().await;
+        self.wait_before_attempt(failures).await;
         if self.is_unlocked() {
             return Ok(());
         }
@@ -239,10 +278,7 @@ impl VaultState {
         let _op = self.system_op.lock().await;
         {
             let mut failures = self.attempts.lock().await;
-            let delay = unlock_delay(*failures);
-            if !delay.is_zero() {
-                tokio::time::sleep(delay).await;
-            }
+            self.wait_before_attempt(*failures).await;
             let shared = self.shared.clone();
             let result = tauri::async_runtime::spawn_blocking(move || {
                 let guard = shared.lock()?;
@@ -255,6 +291,7 @@ impl VaultState {
                 Ok(()) => *failures = 0,
                 Err(error) if error == AppError::from(VaultError::WrongPasswordOrCorrupted) => {
                     *failures = failures.saturating_add(1);
+                    self.note_failed_attempt();
                     tracing::info!(failures = *failures, "mot de passe refusé (activation)");
                     return Err(error);
                 }
@@ -365,10 +402,7 @@ impl VaultState {
         if self.is_unlocked() {
             return Ok(());
         }
-        let delay = unlock_delay(*failures);
-        if !delay.is_zero() {
-            tokio::time::sleep(delay).await;
-        }
+        self.wait_before_attempt(*failures).await;
         let path = self.path.clone();
         let result = tauri::async_runtime::spawn_blocking(move || Vault::unlock(path, &password))
             .await
@@ -382,6 +416,7 @@ impl VaultState {
             }
             Err(error) => {
                 *failures = failures.saturating_add(1);
+                self.note_failed_attempt();
                 tracing::info!(failures = *failures, "échec du déverrouillage");
                 Err(error.into())
             }
@@ -394,19 +429,19 @@ impl VaultState {
     /// §3.4), remis à zéro par le prochain déverrouillage réussi.
     pub async fn export_backup(&self, passphrase: SecretString) -> Result<Vec<u8>, AppError> {
         let mut failures = self.attempts.lock().await;
-        let delay = unlock_delay(*failures);
-        if !delay.is_zero() {
-            tokio::time::sleep(delay).await;
-        }
+        self.wait_before_attempt(*failures).await;
         *failures = failures.saturating_add(1);
         let shared = self.shared.clone();
-        tauri::async_runtime::spawn_blocking(move || {
+        let result = tauri::async_runtime::spawn_blocking(move || {
             let guard = shared.lock()?;
             let vault = guard.as_ref().ok_or(AppError::VAULT_LOCKED)?;
             vault.export_backup(&passphrase).map_err(AppError::from)
         })
-        .await
-        .map_err(|_| AppError::INTERNAL)?
+        .await;
+        // Daté après la dérivation, comme les autres chemins : deux essais restent séparés du
+        // délai **plus** la durée d'Argon2.
+        self.note_failed_attempt();
+        result.map_err(|_| AppError::INTERNAL)?
     }
 
     /// Verrouille : le coffre déchiffré est détruit (DEK et secrets effacés). Renvoie `true`
@@ -469,10 +504,7 @@ impl VaultState {
         // changement, un coffre lu avec l'ancien mot de passe.
         let _op = self.system_op.lock().await;
         let mut failures = self.attempts.lock().await;
-        let delay = unlock_delay(*failures);
-        if !delay.is_zero() {
-            tokio::time::sleep(delay).await;
-        }
+        self.wait_before_attempt(*failures).await;
         let shared = self.shared.clone();
         let result = tauri::async_runtime::spawn_blocking(move || {
             let mut guard = shared.lock()?;
@@ -486,6 +518,7 @@ impl VaultState {
         match result {
             Err(error) if error == AppError::from(VaultError::WrongPasswordOrCorrupted) => {
                 *failures = failures.saturating_add(1);
+                self.note_failed_attempt();
                 tracing::info!(failures = *failures, "mot de passe actuel refusé");
                 Err(error)
             }
@@ -627,6 +660,37 @@ impl core_rdp::native::CertificateStore for VaultRdpCertificates {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remaining_delay_counts_from_the_last_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = VaultState::new(dir.path().join("vault.younji"), dir.path().join("kh"));
+        // Sous le seuil : aucune attente.
+        assert_eq!(state.remaining_delay(2), Duration::ZERO);
+        // Aucun échec daté : le délai entier, jamais moins.
+        assert_eq!(state.remaining_delay(5), Duration::from_secs(4));
+        // Échec à l'instant : presque tout le délai reste.
+        state.note_failed_attempt();
+        let fresh = state.remaining_delay(5);
+        assert!(fresh <= Duration::from_secs(4) && fresh > Duration::from_secs(3));
+        // Échec daté d'il y a 10 s : le délai de 4 s est écoulé, celui de 30 s ne l'est pas.
+        *state.last_failure.lock().unwrap() =
+            Some(Instant::now().checked_sub(Duration::from_secs(10)).unwrap());
+        assert_eq!(state.remaining_delay(5), Duration::ZERO);
+        let long = state.remaining_delay(8);
+        assert!(long <= Duration::from_secs(20) && long > Duration::from_secs(19));
+    }
+
+    #[tokio::test]
+    async fn unlock_wait_reflects_failed_attempts() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = VaultState::new(dir.path().join("vault.younji"), dir.path().join("kh"));
+        assert_eq!(state.unlock_wait().await, Duration::ZERO);
+        *state.attempts.lock().await = 3;
+        state.note_failed_attempt();
+        let wait = state.unlock_wait().await;
+        assert!(wait > Duration::ZERO && wait <= Duration::from_secs(1));
+    }
 
     #[test]
     fn delay_grows_after_three_failures_and_is_capped() {

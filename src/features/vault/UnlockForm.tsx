@@ -5,7 +5,13 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ErrorMessage } from '@/features/connect/ErrorMessage';
-import { toAppError, vaultSystemUnlockStatus, vaultUnlock, vaultUnlockSystem } from '@/lib/ipc';
+import {
+  toAppError,
+  vaultSystemUnlockStatus,
+  vaultUnlock,
+  vaultUnlockSystem,
+  vaultUnlockWait,
+} from '@/lib/ipc';
 import type { LockReason, SystemUnlockMethod } from '@/lib/types';
 
 interface UnlockFormProps {
@@ -17,7 +23,9 @@ interface UnlockFormProps {
 /**
  * Déverrouillage du coffre. Un échec affiche toujours le même message, sans indiquer si le
  * mot de passe est faux ou le fichier abîmé. Le délai après plusieurs échecs est imposé par
- * le cœur : ici, on se contente d'afficher l'attente.
+ * le cœur, avant chaque tentative (mot de passe comme Windows Hello) : ici, on se contente
+ * d'afficher un compte à rebours et de bloquer les boutons, pour qu'un clic ne reste pas
+ * silencieusement en attente.
  *
  * Si le déverrouillage par le système est activé (VLT-05), un bouton le propose. Il n'est
  * jamais déclenché automatiquement : le geste Windows Hello ou l'accès au trousseau suit
@@ -30,6 +38,59 @@ export function UnlockForm({ reason, onUnlocked }: UnlockFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [systemMethod, setSystemMethod] = useState<SystemUnlockMethod | null>(null);
+  /** Fin de l'attente imposée par le cœur (horodatage local), ou `null` sans attente. */
+  const [waitUntil, setWaitUntil] = useState<number | null>(null);
+  const [waitSeconds, setWaitSeconds] = useState(0);
+  const waiting = waitSeconds > 0;
+
+  function applyWait(ms: number) {
+    if (ms > 0) {
+      setWaitUntil(Date.now() + ms);
+      setWaitSeconds(Math.ceil(ms / 1000));
+    } else {
+      setWaitUntil(null);
+      setWaitSeconds(0);
+    }
+  }
+
+  /** Demande au cœur l'attente restante. Un échec de lecture n'affiche rien : le délai reste imposé. */
+  async function refreshWait() {
+    try {
+      applyWait(await vaultUnlockWait());
+    } catch {
+      // Hors de Tauri ou commande indisponible : pas de compte à rebours.
+    }
+  }
+
+  useEffect(() => {
+    if (waitUntil === null) return;
+    const timer = setInterval(() => {
+      const left = Math.max(0, Math.ceil((waitUntil - Date.now()) / 1000));
+      setWaitSeconds(left);
+      if (left === 0) setWaitUntil(null);
+    }, 250);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [waitUntil]);
+
+  // Attente déjà en cours à l'affichage (verrouillage pendant un délai, par exemple).
+  useEffect(() => {
+    let cancelled = false;
+    vaultUnlockWait()
+      .then((ms) => {
+        if (!cancelled && ms > 0) {
+          setWaitUntil(Date.now() + ms);
+          setWaitSeconds(Math.ceil(ms / 1000));
+        }
+      })
+      .catch(() => {
+        // Hors de Tauri ou commande indisponible : pas de compte à rebours.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -61,6 +122,7 @@ export function UnlockForm({ reason, onUnlocked }: UnlockFormProps) {
     } finally {
       setBusy(false);
     }
+    await refreshWait();
   }
 
   async function submit(event: SyntheticEvent) {
@@ -75,6 +137,7 @@ export function UnlockForm({ reason, onUnlocked }: UnlockFormProps) {
       onUnlocked();
     } catch (failure) {
       setError(toAppError(failure).code);
+      await refreshWait();
     } finally {
       setBusy(false);
     }
@@ -95,6 +158,11 @@ export function UnlockForm({ reason, onUnlocked }: UnlockFormProps) {
         <p className="text-sm text-muted-foreground">{t(`vault.unlock.reason.${reason}`)}</p>
       )}
       {error && <ErrorMessage code={error} />}
+      {waiting && (
+        <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
+          {t('vault.unlock.wait', { count: waitSeconds })}
+        </p>
+      )}
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`${id}-password`} className="text-sm font-medium">
           {t('vault.unlock.password')}
@@ -112,7 +180,7 @@ export function UnlockForm({ reason, onUnlocked }: UnlockFormProps) {
           autoFocus
         />
       </div>
-      <Button type="submit" className="self-end" disabled={busy || password === ''}>
+      <Button type="submit" className="self-end" disabled={busy || waiting || password === ''}>
         {busy ? (
           <LoaderCircle aria-hidden="true" className="animate-spin" />
         ) : (
@@ -124,7 +192,7 @@ export function UnlockForm({ reason, onUnlocked }: UnlockFormProps) {
         <Button
           type="button"
           variant="outline"
-          disabled={busy}
+          disabled={busy || waiting}
           onClick={() => void unlockWithSystem()}
         >
           <Fingerprint aria-hidden="true" />

@@ -70,6 +70,7 @@
         "secretService": "Open the vault with one click while your session is open. A secret stored in the system keyring (GNOME Keyring, KWallet) protects the vault key. Warning: any program in your session can read this keyring."
       },
       "fallback": "The master password always keeps working. Changing the master password turns this option off.",
+      "twoGestures": "Windows will ask for your PIN (or gesture) twice in a row: Younji checks that Windows Hello always gives the same signature before turning the option on.",
       "password": "Master password (confirmation)",
       "enable": {
         "windowsHello": "Turn on Windows Hello",
@@ -447,6 +448,8 @@
       "password": "Master password",
       "submit": "Unlock",
       "unlocking": "Unlocking…",
+      "wait_one": "Too many attempts: try again in {{count}} second.",
+      "wait_other": "Too many attempts: try again in {{count}} seconds.",
       "reason": {
         "idle": "The vault was locked after a period of inactivity. Open sessions were closed.",
         "reload": "The vault was locked when the interface reloaded.",

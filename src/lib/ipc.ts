@@ -378,6 +378,11 @@ export function vaultSystemUnlockStatus(): Promise<SystemUnlockStatus> {
   return call<SystemUnlockStatus>('vault_system_unlock_status');
 }
 
+/** Attente restante (ms) avant la prochaine tentative de déverrouillage, pour le compte à rebours. */
+export function vaultUnlockWait(): Promise<number> {
+  return call<number>('vault_unlock_wait');
+}
+
 /** Déverrouille le coffre par le système (geste demandé par le système, jamais automatique). */
 export function vaultUnlockSystem(): Promise<void> {
   return call<undefined>('vault_unlock_system');
