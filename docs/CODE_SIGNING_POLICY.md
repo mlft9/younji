@@ -1,13 +1,15 @@
 # Code signing policy
 
-> **Status: Windows code signing is not active yet.** Younji has applied to the
-> [SignPath Foundation](https://signpath.org/) open source program. Until the application is
-> accepted and the signing pipeline is in place, the Windows installers published in the
-> [releases](https://github.com/mlft9/younji/releases) are **not** signed by SignPath, and this
-> page describes the policy that will apply from the first signed release.
-
-Once active: free code signing provided by [SignPath.io](https://about.signpath.io/), certificate
-by [SignPath Foundation](https://signpath.org/).
+> **Status: the Windows installers are not code signed.** The installers published in the
+> [releases](https://github.com/mlft9/younji/releases) carry no Microsoft Authenticode signature,
+> so Windows SmartScreen may warn before running them. Check each download with
+> `SHA256SUMS.txt` and the provenance attestation, as described in the
+> [README](../README.md#verify-what-you-download).
+>
+> A first application to the [SignPath Foundation](https://signpath.org/) open source program was
+> declined because the project does not have enough public visibility yet. A new application is
+> planned once the project is better known. This page describes the policy that will apply from
+> the first signed release.
 
 ## What gets signed
 

@@ -213,7 +213,7 @@ Contenu : crate `core-rdp`, rendu dans un onglet (canvas, envoi de régions modi
 
 > En cours. Mises à jour signées : clés et secrets en place (ADR-047), workflow de publication signée `release.yml` livré (ADR-048), en attente d'un premier tag de test par le porteur.
 
-Contenu : version portable (APP-06), mises à jour signées (APP-07 : mécanisme livré à l'étape 12, ADR-045 ; clés, secrets et workflow de publication signée faits, ADR-047 et ADR-048), README illustré (captures, GIF), `ARCHITECTURE.md` finalisé, demande de signature à la SignPath Foundation, vérification que le nom « Younji » n'est pas une marque déposée dans le domaine logiciel (INPI, EUIPO) avant la publication.
+Contenu : version portable (APP-06), mises à jour signées (APP-07 : mécanisme livré à l'étape 12, ADR-045 ; clés, secrets et workflow de publication signée faits, ADR-047 et ADR-048), README illustré (captures, GIF), `ARCHITECTURE.md` finalisé, demande de signature à la SignPath Foundation (première demande refusée en décembre 2026 faute de visibilité, à refaire plus tard), vérification que le nom « Younji » n'est pas une marque déposée dans le domaine logiciel (INPI, EUIPO) avant la publication.
 
 **Critères d'acceptation**
 - [ ] La version portable fonctionne depuis une clé USB, sans rien écrire dans le profil utilisateur.

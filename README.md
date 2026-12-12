@@ -67,12 +67,12 @@ Download the latest version from the [Releases](https://github.com/mlft9/younji/
 | Debian, Ubuntu | `Younji_<version>_amd64.deb` | `sudo apt install ./Younji_<version>_amd64.deb` |
 | Other Linux | `Younji_<version>_amd64.AppImage` | `chmod +x`, then run the file |
 
-> **Windows SmartScreen**: the installers do not carry a Microsoft code signature yet (application pending, see below). Windows may show "Windows protected your PC": click *More info*, then *Run anyway*, after verifying the file as described below.
+> **Windows SmartScreen**: the installers do not carry a Microsoft code signature (see below). Windows may show "Windows protected your PC": click *More info*, then *Run anyway*, after verifying the file as described below.
 
 ### Windows code signing
-Younji has applied to the free open source code signing program of the [SignPath Foundation](https://signpath.org/). **Signing is not active yet**: the installers published so far are not signed by SignPath. Once the application is accepted, the Windows installers will be signed from the public code of this repository, by GitHub CI, and each release will state:
+**The Windows installers are not code signed.** To check that a file really comes from this project, use `SHA256SUMS.txt` and the provenance attestation described below.
 
-> Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+A first application to the free open source code signing program of the [SignPath Foundation](https://signpath.org/) was declined because the project is still too young and not visible enough. A new application is planned once the project is better known; the installers would then be signed from the public code of this repository, by GitHub CI.
 
 The signing rules (what is signed, roles, privacy) are described in the [code signing policy](docs/CODE_SIGNING_POLICY.md).
 
