@@ -26,7 +26,7 @@ describe('mises à jour', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Younji est à jour.');
   });
 
-  it('affiche les notes en texte brut et installe avec progression', async () => {
+  it('affiche les notes sans interpréter de HTML et installe avec progression', async () => {
     const user = userEvent.setup();
     vi.mocked(ipc.appUpdateCheck).mockResolvedValue({
       version: '0.2.0',

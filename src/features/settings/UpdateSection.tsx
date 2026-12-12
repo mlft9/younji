@@ -7,6 +7,8 @@ import { ErrorMessage } from '@/features/connect/ErrorMessage';
 import { appUpdateCheck, appUpdateInstall, toAppError } from '@/lib/ipc';
 import type { UpdateInfo } from '@/lib/types';
 
+import { ReleaseNotes } from './ReleaseNotes';
+
 type State =
   | { kind: 'idle' }
   | { kind: 'checking' }
@@ -93,10 +95,8 @@ export function UpdateSection() {
             })}
           </p>
           {state.update.notes && (
-            // Texte brut venant du serveur de mises à jour : jamais interprété comme du HTML.
-            <p className="max-h-40 overflow-auto text-xs whitespace-pre-wrap text-muted-foreground">
-              {state.update.notes}
-            </p>
+            // Markdown venant du serveur de mises à jour : rendu sans jamais interpréter de HTML.
+            <ReleaseNotes notes={state.update.notes} />
           )}
           <p className="text-xs text-muted-foreground">{t('update.installWarning')}</p>
           <div className="flex items-center gap-2">
