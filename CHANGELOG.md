@@ -5,6 +5,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+### Modifié
+- Paramètres > Mises à jour : les notes de version sont affichées formatées (titres, listes, `code`, gras, liens) au lieu du Markdown brut. Le rendu est fait par un petit analyseur sans dépendance qui produit des éléments React : aucun HTML venant du serveur n'est interprété, seuls les liens `https` sont cliquables et ils passent par la confirmation native du cœur (ADR-051). Visible à partir de la mise à jour qui suit la version qui contient ce changement.
+
 ## [0.2.1] - 2026-12-12
 
 ### Corrigé
