@@ -847,3 +847,17 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 - OSS-Fuzz / ClusterFuzzLite : séances longues et continues, mais intégration plus lourde pour un projet personnel ; possible plus tard.
 - Fuzzer `parse_ssh_config` avec un fichier temporaire : `Include` absolu lirait de vrais fichiers du poste, exécution non déterministe.
 **Conséquences** : environ 4 minutes de CI en plus (en parallèle des autres jobs). Premier constat : une configuration piégée de ~400 Ko (10 000 alias et 40 000 options, sous la limite de 1 Mio) prend environ 9 s à analyser (coût quadratique alias × lignes dans `resolve`). L'analyse tourne hors du fil de l'interface (`spawn_blocking`) : simple lenteur de l'aperçu d'import, sans blocage de l'application. Correctif à part.
+
+## ADR-054 — Import de `~/.ssh/config` sans coût quadratique
+**Statut** : Acceptée (12/12/2026) — validée par le porteur (correctif du constat d'ADR-053).
+**Contexte** : le fuzzing (ADR-053) a montré qu'un `~/.ssh/config` piégé d'environ 400 Ko, sous la limite de 1 Mio, prenait environ 9 s à analyser : pour chaque alias, `resolve` reparcourait toutes les lignes du fichier et recomparait chaque motif `Host` en recréant ses caractères. Avec 10 000 alias et 50 000 lignes, cela fait des centaines de millions d'opérations. Un fichier importé (copié d'un collègue, d'un dépôt) suffit à geler l'aperçu de l'import.
+**Décision** :
+- Chaque bloc (`Host`, `Match`, options d'avant le premier `Host`) est **résumé une seule fois** : première valeur de chaque option, fichiers de clé, avertissements. Comme la première valeur gagne, fusionner les résumés des blocs qui correspondent, dans l'ordre du fichier, donne exactement le même résultat que relire les lignes.
+- Les blocs dont tous les motifs sont des noms exacts sont trouvés par **table de hachage** (égalité sans casse ASCII, comme la comparaison d'origine). Seuls les blocs à jokers ou à négation sont comparés motif par motif, avec des motifs préparés une fois.
+- Ces comparaisons ont un **budget global** (200 millions de pas, comptés en longueur du motif × longueur de l'alias, borne du pire cas) : de l'ordre d'une seconde au pire, et très au-dessus d'une vraie configuration (2 000 alias × 100 blocs à jokers ≈ 40 millions). Une fois le budget épuisé, les alias restants sont signalés `limit_reached`, raison qui existe déjà et qui est traduite.
+- Doublons : ensemble haché au lieu d'une recherche linéaire.
+**Vérification** : comparaison différentielle de l'ancienne et de la nouvelle implémentation sur 24 000 entrées (corpus du fuzzing et configurations aléatoires) : 0 différence. Le fichier piégé passe de 9 s à environ 20 ms. Trois tests unitaires couvrent l'ordre des blocs, le cas des 10 000 alias et l'épuisement du budget.
+**Alternatives écartées** :
+- Abaisser `MAX_HOSTS` ou `MAX_LINES` : cela gêne les grosses configurations légitimes sans supprimer le coût quadratique.
+- Une limite de temps : le résultat dépendrait de la machine et ne serait pas reproductible ; un budget compté en opérations est déterministe.
+**Conséquences** : un fichier conçu pour épuiser le budget n'importe qu'une partie de ses alias, et le rapport le signale. Aucun changement pour une configuration réelle.
