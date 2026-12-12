@@ -8,7 +8,7 @@
 [![Release](https://img.shields.io/github/v/release/mlft9/younji?include_prereleases&label=version)](https://github.com/mlft9/younji/releases)
 [![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
 
-[Télécharger](https://github.com/mlft9/younji/releases) · [Fonctionnalités](#fonctionnalités) · [Sécurité](#sécurité) · [Contribuer](CONTRIBUTING.md)
+[Site](https://younji.maximelefort.fr/) · [Télécharger](https://github.com/mlft9/younji/releases) · [Fonctionnalités](#fonctionnalités) · [Sécurité](#sécurité) · [Contribuer](CONTRIBUTING.md)
 
 [English](README.md) · **Français**
 
@@ -95,8 +95,8 @@ Dans **Paramètres › Mises à jour**, Younji vérifie à la demande s'il exist
 Younji manipule des accès à des serveurs : la sécurité fait partie de la conception, pas de la finition.
 
 - **Coffre chiffré** : mot de passe maître dérivé par **Argon2id** (64 Mio, 3 passes), données chiffrées en **XChaCha20-Poly1305**. Sans le mot de passe maître, le fichier est illisible ; s'il est oublié, il n'existe aucune porte dérobée pour le récupérer.
-- **Secrets cloisonnés** : un mot de passe ou une clé est saisi une seule fois puis reste dans le cœur Rust de l'application. L'interface ne les revoit jamais, ils n'apparaissent ni dans les journaux, ni dans les messages d'erreur, ni dans la liste des processus, et sont effacés de la mémoire au verrouillage.
-- **Pas d'homme du milieu** : la clé de chaque serveur SSH et le certificat de chaque serveur RDP sont mémorisés à la première connexion. S'ils changent ensuite, la connexion est **refusée**, sans option pour « ignorer ».
+- **Secrets cloisonnés** : un mot de passe ou une clé est saisi une seule fois puis reste dans le cœur Rust de l'application. L'interface ne les revoit jamais, ils n'apparaissent ni dans les journaux, ni dans les messages d'erreur, ni dans la liste des processus, et sont effacés de la mémoire du cœur au verrouillage. Quelques copies faites par des bibliothèques ou par l'interface ne peuvent pas être effacées : ces limites sont listées dans [SECURITE.md](docs/SECURITE.md) §6.
+- **Pas d'homme du milieu** : la clé de chaque serveur SSH et le certificat de chaque serveur RDP sont mémorisés à la première connexion. S'ils changent ensuite, la connexion est **refusée**, sans option pour « ignorer ». C'est le cas en SSH, en RDP dans un onglet (IronRDP) et avec FreeRDP sous Linux ; avec le client système de Windows (mstsc), la vérification du certificat est laissée à mstsc, qui affiche seulement un avertissement que l'utilisateur peut accepter.
 - **Serveur malveillant** : noms de fichiers SFTP validés, séquences d'échappement dangereuses filtrées, questions d'authentification du serveur clairement signalées comme telles.
 - **Application durcie** : politique de sécurité du contenu stricte, permissions minimales, aucun contenu distant chargé, prototype JavaScript gelé contre une dépendance compromise.
 - **Chaîne d'approvisionnement** : dépendances auditées à chaque modification (`cargo deny`, `npm audit`), détection de secrets en CI, installeurs signés dans un environnement isolé avec approbation manuelle.
