@@ -11,7 +11,19 @@ publish.workspace = true
 [dependencies]
 # Générateur du système pour la génération de clés (KEY-01) ; `sys_rng` expose `SysRng`.
 getrandom = { version = "0.4.3", features = ["sys_rng"] }
-russh = { version = "0.65.2", default-features = false, features = ["ring", "rsa"] }
+# 0.66 : algorithmes découpés en fonctionnalités, activées une par une (ADR-019, ADR-056).
+russh = { version = "0.66.1", default-features = false, features = [
+    "ring",
+    "key-rsa",
+    "key-ecdsa",
+    "key-encryption",
+    "cipher-aes-ctr",
+    "cipher-aes-gcm",
+    "kex-mlkem",
+    "kex-sntrup",
+    "kex-ecdh",
+    "kex-dh",
+] }
 # Protocole SFTP v3 (SFTP-01 à 05) ; Apache-2.0. Travaille sur un flux (canal russh).
 russh-sftp = { version = "3.0.1", default-features = false }
 secrecy = { version = "0.10.3", features = ["serde"] }

@@ -23,7 +23,7 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 | 016 | Dépôt public dès l'étape 0 | Acceptée |
 | 017 | Nouveau nom : Younji | Acceptée |
 | 018 | CSP : balises `<style>` en ligne autorisées pour xterm.js | Acceptée |
-| 019 | russh 0.65.2, moteur `ring`, algorithmes explicites | Acceptée |
+| 019 | russh 0.65.2, moteur `ring`, algorithmes explicites | Acceptée (russh 0.66.1 et sntrup761 : ADR-056) |
 | 020 | Clé privée choisie par la boîte de dialogue du système, désignée par identifiant | Acceptée |
 | 021 | Reconnexion sans secret mémorisé (provisoire jusqu'à l'étape 2) | Remplacée par ADR-030 pour les hôtes du carnet ; reste valable pour la connexion rapide |
 | 022 | Liens du terminal : http(s), Ctrl+clic, revalidation côté Rust | Acceptée |
@@ -48,10 +48,11 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 | 041 | Import OpenSSH et sauvegarde chiffrée | Acceptée, prise en autonomie, à relire |
 | 042 | Liaison de la DEK au déverrouillage par le système | Acceptée, prise en autonomie, à relire |
 | 043 | FIDO2 (AUTH-04) par l'agent OpenSSH, plan B du cahier des charges | Acceptée, prise en autonomie, à relire |
-| 044 | RDP intégré : moteur IronRDP dans un processus séparé | Acceptée, prise en autonomie, à relire |
+| 044 | RDP intégré : moteur IronRDP dans un processus séparé | Acceptée, prise en autonomie, à relire (pile TLS remplacée : ADR-056) |
 | 045 | Mises à jour intégrées, vérifiées à la demande et signées | Acceptée, prise en autonomie, à relire |
 | 046 | Presse-papiers RDP désactivé par défaut | Acceptée, prise en autonomie, à relire |
 | 051 | Confirmation des liens externes par le cœur (fenêtre native) | Acceptée, prise en autonomie, à relire |
+| 056 | Échange de clés post-quantique pour SSH et RDP | Acceptée, validée par le porteur |
 
 ---
 
@@ -871,3 +872,26 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 - `skip` : une machine sans WebView2 obtiendrait une application qui ne démarre pas.
 - `fixedRuntime` : WebView2 ne serait plus mis à jour par Windows ; moins sûr (documentation Tauri).
 **Conséquences** : environ 1,8 Mo de plus par installeur Windows. Si le runtime manque, le bootstrapper intégré télécharge toujours WebView2 depuis Microsoft : le comportement réseau ne change pas, seul l'installeur Younji ne télécharge plus rien lui-même. Ce changement **réduit** les traits suspects sans garantir l'absence de détection : le levier principal reste la signature Authenticode (`SECURITE.md`, signature du code Windows).
+
+## ADR-056 — Échange de clés post-quantique pour SSH et RDP
+**Statut** : Acceptée (12/12/2026) — validée par le porteur. Complète ADR-019 (algorithmes SSH) ; remplace, pour le moteur RDP seulement, le choix de la pile `ring` d'ADR-044.
+**Contexte** : la menace « enregistrer maintenant, déchiffrer plus tard » (*harvest now, decrypt later*) vise les sessions chiffrées d'aujourd'hui : un attaquant les capture et attend un ordinateur quantique capable de casser l'échange de clés (X25519, ECDH, DH). Elle ne concerne que l'**échange de clés** ; les signatures (clés d'hôte, certificats, mises à jour) ne comptent qu'au moment de la vérification. Audit du 12/12/2026 :
+- SSH : `mlkem768x25519-sha256` déjà en tête (ADR-019), mais russh 0.65 n'implémente pas `sntrup761x25519-sha512`, l'hybride par défaut d'OpenSSH 9.0 à 9.8 (Debian 12, Ubuntu 24.04) : face à ces serveurs, la session retombait sur curve25519.
+- RDP intégré : la pile `ring` de rustls ne propose que X25519, P-256 et P-384, et rustls 0.23.48 la marque obsolète pour cette raison. Windows (Schannel) gère désormais `X25519MLKEM768` en TLS 1.3 (Windows 11 24H2/25H2, Windows Server 2025 depuis juillet 2026, à activer) ; OpenSSL le propose par défaut depuis la 3.5 (xrdp).
+- Coffre et sauvegardes : XChaCha20-Poly1305 (clé de 256 bits) et Argon2id m = 64 Mio, t = 3, p = 4 (seconde recommandation de la RFC 9106). L'algorithme de Grover ramène au pire à environ 128 bits : rien à changer.
+**Décision** :
+- **SSH** : russh **0.66.1** (délai de 7 jours écoulé), fonctionnalités activées une par une (la 0.66 découpe les algorithmes : `kex-mlkem`, `kex-sntrup`, `kex-ecdh`, `kex-dh`, `cipher-aes-ctr`, `cipher-aes-gcm`, `key-rsa`, `key-ecdsa`, `key-encryption`, sans `hash-sha1`). Ordre : `mlkem768x25519-sha256`, `sntrup761x25519-sha512`, `sntrup761x25519-sha512@openssh.com`, puis les échanges classiques d'ADR-019. Test : les trois hybrides passent avant tout échange classique.
+- **RDP intégré** : rustls passe sur la pile **aws-lc-rs**, avec une **liste explicite** de groupes : `X25519MLKEM768`, X25519, P-256, P-384. ML-KEM n'est jamais proposé seul. Tests : ordre de la liste, négociation de l'hybride face à un serveur qui le gère, repli sur X25519 face à un serveur classique. `ironrdp-tls` passe en `rustls-no-provider` (seule l'extraction de clé publique est utilisée). La fonctionnalité `prebuilt-nasm` d'aws-lc-rs évite d'installer NASM sous Windows.
+- **Pas activé** : les clés d'hôte hybrides ML-DSA de russh 0.66 (`key-mldsa`) : brouillons non proposés par OpenSSH, et l'authentification n'est pas exposée à la menace ; `mlkem768nistp256` / `mlkem1024nistp384` (`kex-mlkem-nistp`) : pas d'intérêt face à OpenSSH, qui ne les propose pas.
+**Alternatives écartées** :
+- Garder `ring` pour le moteur RDP : aucun échange post-quantique possible, pile marquée obsolète par rustls.
+- `rustls-rustcrypto` : expérimental et non audité.
+- Assembler soi-même X25519 + ML-KEM dans un `SupportedKxGroup` : crypto « maison », interdite par la règle 7 d'`AGENTS.md`.
+- `prefer-post-quantum` de rustls au lieu d'une liste explicite : dépendrait des défauts de rustls, qui évoluent d'une version à l'autre.
+- Installer NASM sur le poste et en CI plutôt que les objets précompilés : outil de plus à télécharger et à tenir à jour. Les objets précompilés sont dans la crate publiée par AWS, avec le code C qu'on compile déjà, et leur empreinte est figée par `Cargo.lock` : même niveau de confiance.
+**Conséquences** :
+- Les sessions SSH vers OpenSSH 8.5 et plus, et les sessions RDP vers un serveur TLS 1.3 qui propose `X25519MLKEM768`, résistent à un déchiffrement quantique futur. Le mode hybride garantit une sécurité au moins égale à X25519 seul, même si ML-KEM ou sntrup761 étaient un jour cassés.
+- `sntrup-kem` est en `0.1.0-rc.0` (RustCrypto/KEMs), épinglée par russh. Le mode hybride limite le risque ; à suivre jusqu'à la version finale.
+- Le moteur RDP compile désormais du code C (AWS-LC) : compilateur C requis (MSVC sous Windows, déjà présent pour Rust ; `cc` sous Linux). Le reste de l'application (SSH compris) reste sans aws-lc-rs.
+- Côté Windows, l'hybride n'est négocié que si le serveur l'a activé (`Enable-TlsEccCurve`, `ENVIRONNEMENT_DE_TEST.md` §4) et en TLS 1.3 ; sinon X25519 classique, comme avant. Les clients RDP externes (mstsc, xfreerdp3) dépendent de la pile TLS du système.
+- La signature des mises à jour (minisign, Ed25519) reste classique, faute d'alternative dans Tauri : à réexaminer dès qu'une signature post-quantique y sera disponible (`SECURITE.md` §7).

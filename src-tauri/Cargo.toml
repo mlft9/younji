@@ -42,7 +42,19 @@ zeroize = "1.9"
 
 [dev-dependencies]
 rand = "0.10"
-russh = { version = "0.65.2", default-features = false, features = ["ring", "rsa"] }
+# 0.66 : algorithmes découpés en fonctionnalités, activées une par une (ADR-019, ADR-056).
+russh = { version = "0.66.1", default-features = false, features = [
+    "ring",
+    "key-rsa",
+    "key-ecdsa",
+    "key-encryption",
+    "cipher-aes-ctr",
+    "cipher-aes-gcm",
+    "kex-mlkem",
+    "kex-sntrup",
+    "kex-ecdh",
+    "kex-dh",
+] }
 tokio = { version = "1.54", features = ["macros", "rt-multi-thread"] }
 
 [lints]

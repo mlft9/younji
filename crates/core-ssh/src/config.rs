@@ -12,9 +12,13 @@ use std::time::Duration;
 use russh::keys::{Algorithm, EcdsaCurve, HashAlg};
 use russh::{Preferred, cipher, client, compression, kex, mac};
 
-/// Échanges de clés, du plus préféré au moins préféré. Hybride post-quantique en tête.
+/// Échanges de clés, du plus préféré au moins préféré. Hybrides post-quantiques en tête
+/// (ADR-056) : ML-KEM (OpenSSH 9.9 et plus), puis sntrup761 (OpenSSH 8.5 à 9.8, par défaut
+/// depuis la 9.0). Les deux restent au moins aussi sûrs que X25519 seul.
 const KEX: &[kex::Name] = &[
     kex::MLKEM768X25519_SHA256,
+    kex::SNTRUP761X25519_SHA512,
+    kex::SNTRUP761X25519_SHA512_OPENSSH,
     kex::CURVE25519,
     kex::CURVE25519_PRE_RFC_8731,
     kex::ECDH_SHA2_NISTP256,
@@ -167,7 +171,16 @@ mod tests {
     #[test]
     fn prefers_post_quantum_hybrid_kex_and_strict_kex() {
         let preferred = preferred();
-        assert_eq!(preferred.kex[0].as_ref(), "mlkem768x25519-sha256");
+        // Les trois hybrides post-quantiques passent avant tout échange classique (ADR-056).
+        let names: Vec<&str> = preferred.kex.iter().map(|k| k.as_ref()).collect();
+        assert_eq!(
+            names[..3],
+            [
+                "mlkem768x25519-sha256",
+                "sntrup761x25519-sha512",
+                "sntrup761x25519-sha512@openssh.com",
+            ]
+        );
         assert!(
             preferred
                 .kex

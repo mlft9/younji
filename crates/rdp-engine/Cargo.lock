@@ -2074,7 +2074,6 @@ dependencies = [
  "aws-lc-rs",
  "log",
  "once_cell",
- "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
@@ -3151,6 +3150,7 @@ dependencies = [
 name = "younji-rdp"
 version = "0.1.0"
 dependencies = [
+ "aws-lc-rs",
  "ironrdp-cliprdr",
  "ironrdp-connector",
  "ironrdp-core",
