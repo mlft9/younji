@@ -8,7 +8,7 @@
 [![Release](https://img.shields.io/github/v/release/mlft9/younji?include_prereleases&label=version)](https://github.com/mlft9/younji/releases)
 [![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-[Download](https://github.com/mlft9/younji/releases) · [Features](#features) · [Security](#security) · [Contributing](CONTRIBUTING.md)
+[Website](https://younji.fr/en/) · [Download](https://github.com/mlft9/younji/releases) · [Features](#features) · [Security](#security) · [Contributing](CONTRIBUTING.md)
 
 **English** · [Français](README.fr.md)
 
@@ -97,8 +97,8 @@ In **Settings › Updates**, Younji checks on demand whether a new version exist
 Younji handles access to servers: security is part of the design, not a finishing touch.
 
 - **Encrypted vault**: the master password is derived with **Argon2id** (64 MiB, 3 passes) and data is encrypted with **XChaCha20-Poly1305**. Without the master password the file is unreadable; if it is forgotten, there is no backdoor to recover it.
-- **Isolated secrets**: a password or key is entered once, then stays in the application's Rust core. The interface never sees it again; secrets never appear in logs, error messages or the process list, and are wiped from memory when the vault locks.
-- **No man in the middle**: the key of each SSH server and the certificate of each RDP server are remembered on first connection. If they change later, the connection is **refused**, with no "ignore" option.
+- **Isolated secrets**: a password or key is entered once, then stays in the application's Rust core. The interface never sees it again; secrets never appear in logs, error messages or the process list, and are wiped from the core's memory when the vault locks. A few copies made by libraries or by the interface cannot be wiped: these limits are listed in [SECURITE.md](docs/SECURITE.md) §6.
+- **No man in the middle**: the key of each SSH server and the certificate of each RDP server are remembered on first connection. If they change later, the connection is **refused**, with no "ignore" option. This holds for SSH, for RDP inside a tab (IronRDP) and for FreeRDP on Linux; with the Windows system client (mstsc), the certificate check is left to mstsc, which only shows a warning that the user can accept.
 - **Malicious servers**: SFTP file names are validated, dangerous escape sequences are filtered, and authentication prompts sent by the server are clearly labelled as such.
 - **Hardened application**: strict content security policy, minimal permissions, no remote content loaded, JavaScript prototypes frozen against a compromised dependency.
 - **Supply chain**: dependencies audited on every change (`cargo deny`, `npm audit`), secret scanning in CI, installers signed in an isolated environment with manual approval.
