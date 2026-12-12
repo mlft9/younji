@@ -468,6 +468,12 @@
       "score2": "Fair: still too easy to guess.",
       "score3": "Strong.",
       "score4": "Very strong."
+    },
+    "pill": {
+      "open": "Vault unlocked",
+      "autoLock_one": "Locks automatically after {{count}} minute of inactivity",
+      "autoLock_other": "Locks automatically after {{count}} minutes of inactivity",
+      "lockLabel": "Lock the vault ({{shortcut}})"
     }
   },
   "hosts": {

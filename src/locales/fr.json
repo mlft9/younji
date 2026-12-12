@@ -468,6 +468,12 @@
       "score2": "Moyen : encore trop facile à deviner.",
       "score3": "Robuste.",
       "score4": "Très robuste."
+    },
+    "pill": {
+      "open": "Coffre ouvert",
+      "autoLock_one": "Verrouillage automatique après {{count}} minute sans activité",
+      "autoLock_other": "Verrouillage automatique après {{count}} minutes sans activité",
+      "lockLabel": "Verrouiller le coffre ({{shortcut}})"
     }
   },
   "hosts": {
