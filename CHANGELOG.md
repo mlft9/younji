@@ -5,6 +5,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+### Corrigé
+- Interface : défiler au pavé tactile jusqu'en haut (ou en bas) d'un panneau, par exemple Paramètres, ne fait plus glisser toute la fenêtre avec une bande vide (effet élastique de WebView2 sous Windows). Le document ne défile plus du tout : seuls les panneaux internes défilent.
+
 ### Ajouté
 - Site de présentation (`site/`, FR et EN) publié sur GitHub Pages à l'adresse `younji.fr` par le workflow `pages.yml`. Site 100 % statique : aucun script, aucune ressource externe, CSP stricte, ni cookie ni traceur. Le workflow est en lecture seule, seul le job de déploiement (sur `main`) reçoit les droits Pages, et ses actions sont épinglées par SHA. Garde-fou : `tests/security/site.test.ts`. L'application ne dépend pas de ce site.
 
