@@ -55,7 +55,9 @@ const MAX_BANNER_TOTAL: usize = 64 * 1024;
 
 /// Paramètres de sécurité d'une session (étape 13bis, R5). Ce sont des données **publiques** :
 /// la clé d'hôte et les algorithmes sont échangés en clair pendant la poignée de main SSH.
-/// Le secret partagé de l'échange de clés n'est jamais lu ni conservé ici.
+/// Le secret partagé de l'échange de clés n'est jamais lu ni conservé ici. Les valeurs sont
+/// celles de l'échange initial, envoyées une fois avec `Connected` (un renouvellement de clés
+/// reprend les mêmes listes d'algorithmes forts du client).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SessionSecurity {
     /// Clé d'hôte vérifiée (TOFU) pour cette connexion.
