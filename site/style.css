@@ -482,4 +482,21 @@ th {
   .menu-panel a:last-child {
     border-bottom: 0;
   }
+
+  .hero {
+    padding-top: 2.5rem;
+  }
+
+  .hero h1 {
+    font-size: 1.9rem;
+  }
+
+  .hero .lead {
+    font-size: 1.05rem;
+  }
+
+  .actions .button {
+    flex: 1 1 10rem;
+    text-align: center;
+  }
 }
