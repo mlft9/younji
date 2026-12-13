@@ -1,17 +1,4 @@
-import {
-  ExternalLink,
-  Folder,
-  FileInput,
-  FolderPlus,
-  Monitor,
-  Pencil,
-  Play,
-  Plus,
-  Search,
-  Server,
-  SquareTerminal,
-  Trash2,
-} from 'lucide-react';
+import { FileInput, FolderPlus, Pencil, Plus, Search, SquareTerminal, Trash2 } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -35,8 +22,11 @@ import { useSessions } from '@/stores/sessions';
 import { useVault } from '@/stores/vault';
 
 import { effectiveUsername, filterHosts, type GroupFilter } from './filter';
+import { HostCard } from './HostCard';
 import { HostForm } from './HostForm';
 import { openHost } from './openHost';
+import { SecurityBanner } from './SecurityBanner';
+import { confirmedCount, hostTrust, useTrustLists } from './trust';
 
 type Dialog =
   | { kind: 'host'; host: HostEntry | null }
@@ -72,6 +62,15 @@ export function HostsView() {
       setError(toAppError(failure).code);
     }
   }
+
+  /** Sessions SSH et RDP connectées (panneaux compris), sans terminaux locaux ni onglets SFTP. */
+  const openSessions = useSessions(
+    (s) =>
+      s.tabs.filter(
+        (tab) => tab.status === 'connected' && tab.local === null && tab.kind !== 'sftp',
+      ).length,
+  );
+  const trustLists = useTrustLists(snapshot, openSessions);
 
   const visible = filterHosts(snapshot.hosts, filter, query);
   const selectedGroup =
@@ -129,7 +128,7 @@ export function HostsView() {
     }
   }
 
-  const groupButton = (target: GroupFilter, label: string, count: number) => (
+  const groupChip = (target: GroupFilter, label: string, count: number) => (
     <li>
       <button
         type="button"
@@ -138,87 +137,27 @@ export function HostsView() {
           setFilter(target);
         }}
         className={cn(
-          'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none',
+          'flex items-center gap-2 rounded-full border px-3 py-1 text-sm whitespace-nowrap outline-none transition-colors',
           'hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
-          sameFilter(filter, target) && 'bg-accent font-medium',
+          sameFilter(filter, target)
+            ? 'border-primary/60 bg-accent font-medium text-accent-foreground'
+            : 'bg-card text-muted-foreground',
         )}
       >
-        <Folder aria-hidden="true" className="size-4 shrink-0 opacity-70" />
-        <span className="flex-1 truncate">{label}</span>
-        <span className="text-xs text-muted-foreground">{count}</span>
+        <span className="max-w-48 truncate">{label}</span>
+        <span className="text-xs opacity-70">{count}</span>
       </button>
     </li>
   );
 
   return (
-    <div className="flex h-full min-h-0">
-      <nav
-        aria-label={t('hosts.groups')}
-        className="flex w-52 shrink-0 flex-col gap-2 border-r p-3"
+    <div className="flex h-full min-h-0 flex-col">
+      <section
+        aria-labelledby="hosts-title"
+        className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-4 overflow-auto p-6"
       >
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold text-muted-foreground uppercase">
-            {t('hosts.groups')}
-          </h2>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-7"
-            aria-label={t('hosts.newGroup')}
-            title={t('hosts.newGroup')}
-            onClick={() => {
-              setDialog({ kind: 'group', group: null });
-            }}
-          >
-            <FolderPlus aria-hidden="true" />
-          </Button>
-        </div>
-        <ul className="flex flex-col gap-0.5 overflow-auto">
-          {groupButton({ kind: 'all' }, t('hosts.allHosts'), snapshot.hosts.length)}
-          {groupButton(
-            { kind: 'ungrouped' },
-            t('hosts.ungrouped'),
-            snapshot.hosts.filter((h) => h.groupId === null).length,
-          )}
-          {groups.map((group) => (
-            <Fragment key={group.id}>
-              {groupButton(
-                { kind: 'group', id: group.id },
-                group.name,
-                snapshot.hosts.filter((h) => h.groupId === group.id).length,
-              )}
-            </Fragment>
-          ))}
-        </ul>
-        {selectedGroup && (
-          <div className="mt-auto flex gap-1">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setDialog({ kind: 'group', group: selectedGroup });
-              }}
-            >
-              <Pencil aria-hidden="true" />
-              {t('common.rename')}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setDialog({ kind: 'deleteGroup', group: selectedGroup });
-              }}
-            >
-              <Trash2 aria-hidden="true" />
-              {t('common.delete')}
-            </Button>
-          </div>
-        )}
-      </nav>
-
-      <section aria-labelledby="hosts-title" className="flex min-w-0 flex-1 flex-col gap-4 p-6">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 id="hosts-title" className="text-xl font-semibold">
+          <h1 id="hosts-title" className="font-display text-2xl font-semibold">
             {t('nav.hosts')}
           </h1>
           <div className="relative ml-auto w-64">
@@ -247,13 +186,6 @@ export function HostsView() {
             <SquareTerminal aria-hidden="true" />
             {t('hosts.quickConnect')}
           </Button>
-          <Button variant="outline" onClick={() => void previewImport('default')}>
-            <FileInput aria-hidden="true" />
-            {t('import.fromConfig')}
-          </Button>
-          <Button variant="ghost" onClick={() => void previewImport('pick')}>
-            {t('import.fromOtherFile')}
-          </Button>
           <Button
             onClick={() => {
               setDialog({ kind: 'host', host: null });
@@ -262,6 +194,66 @@ export function HostsView() {
             <Plus aria-hidden="true" />
             {t('hosts.newHost')}
           </Button>
+        </div>
+
+        <SecurityBanner confirmed={confirmedCount(trustLists)} openSessions={openSessions} />
+
+        <div className="flex flex-wrap items-center gap-2">
+          <nav aria-label={t('hosts.groups')} className="min-w-0">
+            <ul className="flex flex-wrap items-center gap-1.5">
+              {groupChip({ kind: 'all' }, t('hosts.allHosts'), snapshot.hosts.length)}
+              {groupChip(
+                { kind: 'ungrouped' },
+                t('hosts.ungrouped'),
+                snapshot.hosts.filter((h) => h.groupId === null).length,
+              )}
+              {groups.map((group) => (
+                <Fragment key={group.id}>
+                  {groupChip(
+                    { kind: 'group', id: group.id },
+                    group.name,
+                    snapshot.hosts.filter((h) => h.groupId === group.id).length,
+                  )}
+                </Fragment>
+              ))}
+            </ul>
+          </nav>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-8"
+            aria-label={t('hosts.newGroup')}
+            title={t('hosts.newGroup')}
+            onClick={() => {
+              setDialog({ kind: 'group', group: null });
+            }}
+          >
+            <FolderPlus aria-hidden="true" />
+          </Button>
+          {selectedGroup && (
+            <>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setDialog({ kind: 'group', group: selectedGroup });
+                }}
+              >
+                <Pencil aria-hidden="true" />
+                {t('common.rename')}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setDialog({ kind: 'deleteGroup', group: selectedGroup });
+                }}
+              >
+                <Trash2 aria-hidden="true" />
+                {t('common.delete')}
+              </Button>
+            </>
+          )}
         </div>
 
         {error && <ErrorMessage code={error} />}
@@ -276,117 +268,55 @@ export function HostsView() {
             {snapshot.hosts.length === 0 ? t('hosts.empty') : t('hosts.noMatch')}
           </p>
         ) : (
-          <ul aria-label={t('hosts.list')} className="flex flex-col gap-1 overflow-auto">
+          <ul
+            aria-label={t('hosts.list')}
+            className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3"
+          >
             {visible.map((host) => {
               const identity = snapshot.identities.find((i) => i.id === host.identityId);
-              const user = effectiveUsername(host.username, identity?.username);
               return (
-                <li
+                <HostCard
                   key={host.id}
-                  className="group flex items-center gap-2 rounded-md border px-3 py-2 hover:bg-accent/50"
-                >
-                  <button
-                    type="button"
-                    className="flex min-w-0 flex-1 items-center gap-3 rounded text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                    title={t('hosts.doubleClickHint')}
-                    onDoubleClick={() => {
-                      connect(host);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault();
-                        connect(host);
-                      }
-                    }}
-                  >
-                    {host.protocol.kind === 'rdp' ? (
-                      <Monitor aria-hidden="true" className="size-4 shrink-0 opacity-70" />
-                    ) : (
-                      <Server aria-hidden="true" className="size-4 shrink-0 opacity-70" />
-                    )}
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-sm font-medium">{host.name}</span>
-                      <span className="truncate font-mono text-xs text-muted-foreground">
-                        {user ? `${user}@` : ''}
-                        {host.address}
-                        {host.port === (host.protocol.kind === 'rdp' ? 3389 : 22)
-                          ? ''
-                          : `:${String(host.port)}`}
-                        {host.protocol.kind === 'rdp' && (
-                          <span className="ml-2 rounded bg-muted px-1 font-sans">
-                            {t('hosts.rdpBadge')}
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                    {host.tags.length > 0 && (
-                      <span className="ml-auto flex shrink-0 gap-1">
-                        {host.tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </span>
-                    )}
-                  </button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-8"
-                    aria-label={t('hosts.connectTo', { name: host.name })}
-                    title={t(host.protocol.kind === 'rdp' ? 'hosts.openRdp' : 'hosts.connect')}
-                    onClick={() => {
-                      connect(host);
-                    }}
-                  >
-                    <Play aria-hidden="true" />
-                  </Button>
-                  {host.protocol.kind === 'rdp' && (
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="size-8"
-                      aria-label={t('hosts.openRdpSystemFor', { name: host.name })}
-                      title={t('hosts.openRdpSystem')}
-                      onClick={() => {
-                        void launchRdp(host);
-                      }}
-                    >
-                      <ExternalLink aria-hidden="true" />
-                    </Button>
-                  )}
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-8"
-                    aria-label={t('hosts.editHost', { name: host.name })}
-                    title={t('common.edit')}
-                    onClick={() => {
-                      setDialog({ kind: 'host', host });
-                    }}
-                  >
-                    <Pencil aria-hidden="true" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-8"
-                    aria-label={t('hosts.deleteHost', { name: host.name })}
-                    title={t('common.delete')}
-                    onClick={() => {
-                      setDialog({ kind: 'deleteHost', host });
-                    }}
-                  >
-                    <Trash2 aria-hidden="true" />
-                  </Button>
-                </li>
+                  host={host}
+                  user={effectiveUsername(host.username, identity?.username)}
+                  trust={hostTrust(host, trustLists)}
+                  onConnect={() => {
+                    connect(host);
+                  }}
+                  onLaunchSystem={() => void launchRdp(host)}
+                  onEdit={() => {
+                    setDialog({ kind: 'host', host });
+                  }}
+                  onDelete={() => {
+                    setDialog({ kind: 'deleteHost', host });
+                  }}
+                />
               );
             })}
           </ul>
         )}
+
+        <p className="mt-auto flex flex-wrap items-center gap-1 pt-2 text-xs text-muted-foreground">
+          <FileInput aria-hidden="true" className="size-3.5" />
+          <span>{t('import.lineLabel')}</span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-6 px-1.5 text-xs text-primary"
+            onClick={() => void previewImport('default')}
+          >
+            {t('import.fromConfig')}
+          </Button>
+          <span aria-hidden="true">·</span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-6 px-1.5 text-xs text-primary"
+            onClick={() => void previewImport('pick')}
+          >
+            {t('import.fromOtherFile')}
+          </Button>
+        </p>
       </section>
 
       {dialog?.kind === 'host' && (

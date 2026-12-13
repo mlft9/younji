@@ -18,7 +18,7 @@ export function SftpSectionView() {
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('nav.sftp')}</h1>
+      <h1 className="font-display text-2xl font-semibold">{t('nav.sftp')}</h1>
       <p className="text-sm text-muted-foreground">{t('sftp.sectionIntro')}</p>
       {tabs.length === 0 ? (
         <p className="rounded-md border p-4 text-sm text-muted-foreground">{t('sftp.noSession')}</p>

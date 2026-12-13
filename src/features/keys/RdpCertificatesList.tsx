@@ -54,7 +54,7 @@ export function RdpCertificatesList() {
   return (
     <section aria-labelledby="rdp-certificates-title" className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <h2 id="rdp-certificates-title" className="text-base font-semibold">
+        <h2 id="rdp-certificates-title" className="font-display text-base font-semibold">
           {t('rdp.certificates.title')}
         </h2>
         <Button
@@ -78,7 +78,7 @@ export function RdpCertificatesList() {
           {entries.map((entry) => (
             <li
               key={entry.endpoint}
-              className="flex items-center gap-3 rounded-md border px-3 py-2"
+              className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5"
             >
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate font-mono text-sm">{entry.endpoint}</span>

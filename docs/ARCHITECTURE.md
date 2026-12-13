@@ -82,6 +82,7 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 │   │   ├── ui/                   Composants de base aux couleurs Aurore : button (variantes destructive
 │   │   │                         et success), input, modal, native-select ; badge, switch, tabs
 │   │   │                         (motif WAI-ARIA, clavier) et card, ajoutés pour la refonte (ADR-057)
+│   │   ├── BrandMark.tsx         Logo Younji en grand (écrans de création et de déverrouillage du coffre)
 │   │   ├── ConfirmDialog.tsx     Confirmation générique (bouton rouge pour une action destructrice)
 │   │   ├── SessionChecklist.tsx  Sessions à cocher, avec nom et adresse (diffusion, envoi de snippet)
 │   │   └── NameDialog.tsx        Saisie d'un nom (groupe, clé), longueur bornée comme dans le cœur
@@ -91,7 +92,9 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 │   │   │                         Hello / le trousseau du système » si l'option est active), verrouillage
 │   │   │                         (lock.ts, pastille VaultPill de la barre d'onglets), lien avec le minuteur du cœur (useVaultSession), estimation
 │   │   │                         zxcvbn-ts chargée à la demande (strength.ts)
-│   │   ├── hosts/                Carnet d'hôtes : liste par groupe, recherche (filter.ts), formulaire
+│   │   ├── hosts/                Carnet d'hôtes : cartes (HostCard), groupes en pastilles, recherche et
+│   │   │                         initiales (filter.ts), bandeau de sécurité (SecurityBanner), état de
+│   │   │                         l'empreinte recalculé à partir des listes du cœur (trust.ts), formulaire
 │   │   │                         (HostForm, protocole SSH ou RDP), ouverture d'une session depuis le
 │   │   │                         carnet (openHost.ts) ; hôte RDP ouvert dans un onglet (openRdpTab) ou,
 │   │   │                         en second choix, dans le client du système (rdp_launch),
@@ -116,13 +119,16 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 │   │   │                         collage, liens, file de saisie, suivi OSC 7 ; panneaux : arbre de
 │   │   │                         disposition (layout.ts), découpe et navigation (split.ts), affichage
 │   │   │                         récursif et séparateurs (SplitView), onglet découpé (SessionPanel),
-│   │   │                         panneau et son en-tête (TerminalPane), barre d'outils (PaneToolbar)
+│   │   │                         panneau et son en-tête (TerminalPane), barre d'outils (PaneToolbar),
+│   │   │                         barre d'état de sécurité d'une session SSH (SessionStatusBar,
+│   │   │                         security.ts : échange de clés post-quantique ou classique)
 │   │   ├── broadcast/            Diffusion de la saisie : dialogue de choix des cibles (BroadcastDialog),
 │   │   │                         bandeau rouge global avec arrêt (BroadcastBanner)
 │   │   ├── snippets/             Bibliothèque (SnippetsView, SnippetForm), choix rapide (SnippetPicker),
 │   │   │                         envoi avec variables, aperçu et cibles (SnippetRunDialog), variables
 │   │   │                         et validation (variables.ts, mêmes règles que le cœur), recherche
-│   │   ├── sftp/                 Panneau latéral (SftpSidePanel), onglet double panneau (SftpTabPanel),
+│   │   ├── sftp/                 Panneau latéral (SftpSidePanel), onglet en cartes Local, Distant et
+│   │   │                         file de transferts (SftpTabPanel),
 │   │   │                         listes distante et locale (RemoteBrowser, LocalBrowser), file de
 │   │   │                         transferts (TransferList), dialogues de conflit et de chmod,
 │   │   │                         ouverture du client (useSftpClient), OSC 7 et intégration au prompt
@@ -147,7 +153,8 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 │   │   ├── sessions.ts           Onglets et panneaux : terminal (SSH ou local), SFTP ou RDP (kind, local, parentTabId, rdp), onglet d'un
 │   │   │                         panneau secondaire (paneOf), disposition par onglet (layouts), panneau
 │   │   │                         actif par onglet (focusedPane), état, cible sans secret, clé d'hôte en
-│   │   │                         attente, dossier OSC 7, panneau SFTP ouvert
+│   │   │                         attente, dossier OSC 7, panneau SFTP ouvert, paramètres de sécurité
+│   │   │                         publics de la session (security)
 │   │   ├── broadcast.ts          Cibles de la diffusion (jamais persistées), dialogue d'activation
 │   │   ├── snippetRun.ts         Dialogues d'envoi de snippet ouverts (choix, envoi)
 │   │   ├── sftp.ts               Transferts et éditions affichés, alimentés par les événements du cœur
@@ -252,7 +259,8 @@ Tous les éléments du schéma sont en place. Les mises à jour ne contactent Gi
 │   │   │   │                     OpenSSH), stockage abstrait (trait KnownHostsStorage, FileStorage) ;
 │   │   │   │                     is_valid_public_key (validation d'une clé importée)
 │   │   │   ├── session.rs        Tâche de session (SessionHandle) : connexion, TOFU, authentification en
-│   │   │   │                     plusieurs méthodes, PTY, E/S, contrôle de flux, ouverture SFTP
+│   │   │   │                     plusieurs méthodes, PTY, E/S, contrôle de flux, ouverture SFTP,
+│   │   │   │                     paramètres de sécurité publics (SessionSecurity, ADR-060)
 │   │   │   │                     (open_sftp) ; ou déploiement de clé (spawn_deploy) sur le même chemin
 │   │   │   ├── sftp/             SFTP (SFTP-01 à 05), sans Tauri :
 │   │   │   │   ├── mod.rs        Trait RemoteFs (accès distant), types d'éléments et d'attributs
@@ -652,7 +660,7 @@ Aucune commande n'accepte de politique de conflit : tout transfert démarre en �
 | `authPrompt` | `round`, `name`, `instructions`, `prompts[{ text, echo }]` | Le serveur pose des questions (keyboard-interactive) : attendre `ssh_auth_answer` avec le même `round` (2 min). Texte nettoyé et borné par le cœur, affiché en texte brut |
 | `securityKeyTouch` | aucun | L'agent OpenSSH attend que l'utilisateur touche sa clé FIDO2 (60 s au plus) ; suivi de `authenticating` (ADR-043) |
 | `keyDeployed` | `added` (`true` : ajoutée ; `false` : déjà présente) | Déploiement réussi (`key_deploy`) ; `disconnected` (`ssh.session_ended`) suit aussitôt |
-| `connected` | aucun | Shell ouvert |
+| `connected` | `security { hostKey { algorithm, fingerprint } \| null, kex, cipher }` | Shell ouvert. `security` : clé d'hôte acceptée, échange de clés et chiffrement (client vers serveur) négociés lors de l'échange initial. Données publiques, aucun secret ; affichées par `SessionStatusBar` (ADR-060) |
 | `disconnected` | `code` (`ssh.*`) | Fin de session, toujours le dernier événement |
 
 **Événements SFTP** (`SftpEventDto`, JSON sur le `onEvent` de `sftp_open` pour les transferts, de `sftp_edit` pour les éditions, champ `type`). Ils ne contiennent aucun chemin local, seulement des noms.
@@ -779,7 +787,7 @@ sequenceDiagram
     C-->>UI: SessionId
     S->>SRV: TCP + échange de clés
     SRV-->>S: clé d'hôte (signature vérifiée par russh)
-    S->>V: check(hôte, port, clé) via KnownHostsStorage
+    S->>V: check(hôte, port, clé) via KnownHostsStorage (check_server_key)
     alt clé enregistrée pour cet hôte
         S-->>UI: authenticating
     else hôte jamais vu
@@ -793,9 +801,10 @@ sequenceDiagram
     else clé marquée @revoked
         S-->>UI: disconnected ssh.host_key_revoked
     end
+    Note over S: kex_done : noms de l'échange de clés et du chiffrement retenus (secret partagé jamais lu)
     S->>SRV: authentification (voir le schéma suivant)
     S->>SRV: PTY xterm-256color + shell
-    S-->>UI: connected
+    S-->>UI: connected(security : clé d'hôte acceptée, kex, cipher)
     loop session
         SRV-->>S: données
         S-->>UI: onOutput (octets bruts, par lots)
@@ -805,6 +814,8 @@ sequenceDiagram
 ```
 
 Délais (`config.rs`) : connexion TCP 15 s, poignée de main 20 s, décision sur la clé d'hôte 120 s, chaque échange réseau de l'authentification et l'ouverture du shell 30 s, temps réseau cumulé de l'authentification 60 s (hors saisie), réponse aux questions du serveur 2 min par demande, keepalive toutes les 15 s, connexion déclarée perdue après 3 keepalives sans réponse. Les bannières du serveur sont affichées comme texte brut, nettoyées de toute séquence de contrôle (8 Kio par bannière, 64 Kio par session).
+
+**Paramètres de sécurité de la session** (étape 13bis R5, ADR-060) : le gestionnaire russh retient la clé d'hôte une fois acceptée (`check_server_key`) et les seuls noms d'algorithmes négociés (`kex_done`) dans un `SessionSecurity` partagé avec la tâche de session. Ils partent une fois, avec `connected`, et l'interface les garde dans l'onglet (`SessionTab.security`) pour la barre d'état `SessionStatusBar`, affichée sous un terminal SSH connecté (jamais pour un terminal local). Un renouvellement de clés ultérieur n'est pas répercuté.
 
 ### Authentification en plusieurs méthodes et 2FA (ADR-031)
 
@@ -1048,7 +1059,7 @@ sequenceDiagram
 - Mise en page type Termius : barre latérale (Hôtes, Terminal local, Clés, Snippets, SFTP, et Paramètres seul en bas) et zone d'onglets. Le premier onglet (accueil) affiche la section choisie. Pendant une session, la barre latérale se replie en icônes (64 px), chacune avec son nom accessible et une infobulle (étape 13bis, R2).
 - **Pastille « Coffre »** (`features/vault/VaultPill.tsx`, ADR-058) : en haut à droite de la barre d'onglets, « Coffre ouvert » et un bouton « Verrouiller » qui appelle `vault_lock` en un clic, sans confirmation. L'infobulle et la description accessible du bouton donnent le délai de verrouillage automatique configuré ; aucun compte à rebours n'est affiché.
 - **Paramètres** (`features/settings/`, étape 13bis, R3) : 7 onglets verticaux (composant `tabs`, navigation au clavier) : Général (langue, thème), Terminal (taille de police), Bureau distant (clavier, presse-papiers), Sécurité (verrouillage automatique, déverrouillage par le système, mot de passe maître, « Verrouiller maintenant »), Sauvegarde, Raccourcis, À propos (version, mises à jour, notes de version). L'onglet ouvert est gardé en mémoire (`useUi.settingsTab`) jusqu'à la fermeture de l'application.
-- **Carnet d'hôtes** (`features/hosts/`, HST-01, HST-02) : hôtes classés par groupe (un seul niveau), filtre « tous / sans groupe / groupe », recherche instantanée sur le nom, l'adresse, l'utilisateur et les étiquettes (insensible à la casse et aux accents) ; création, modification, suppression (avec confirmation) ; double-clic pour se connecter (`openHost.ts`). Depuis l'étape 8 (RDP-01, RDP-02), le formulaire propose le protocole SSH ou RDP : en RDP, le port par défaut passe à 3389 et apparaissent le domaine et la résolution (plein écran, ou largeur × hauteur). Un hôte RDP porte une icône d'écran et un badge « RDP ». Depuis l'étape 12, le double-clic ou « Ouvrir dans un onglet » ouvre un onglet RDP intégré (`openRdpTab`) ; le bouton « Ouvrir avec le client du système » appelle `rdp_launch` et affiche un message d'état (client lancé, identifiant Windows de l'utilisateur utilisé, ou erreur traduite). Le dialogue de déploiement de clé ne propose que les hôtes SSH.
+- **Carnet d'hôtes** (`features/hosts/`, HST-01, HST-02) : hôtes classés par groupe (un seul niveau), filtre « tous / sans groupe / groupe », recherche instantanée sur le nom, l'adresse, l'utilisateur et les étiquettes (insensible à la casse et aux accents) ; création, modification, suppression (avec confirmation) ; double-clic pour se connecter (`openHost.ts`). Depuis l'étape 8 (RDP-01, RDP-02), le formulaire propose le protocole SSH ou RDP : en RDP, le port par défaut passe à 3389 et apparaissent le domaine et la résolution (plein écran, ou largeur × hauteur). Un hôte RDP porte une icône d'écran et un badge « RDP ». Depuis l'étape 12, le double-clic ou « Ouvrir dans un onglet » ouvre un onglet RDP intégré (`openRdpTab`) ; le bouton « Ouvrir avec le client du système » appelle `rdp_launch` et affiche un message d'état (client lancé, identifiant Windows de l'utilisateur utilisé, ou erreur traduite). Le dialogue de déploiement de clé ne propose que les hôtes SSH. Depuis l'étape 13bis (R4), les hôtes s'affichent en grille de cartes (`HostCard` : initiales ou icône d'écran, `utilisateur@hôte:port`, étiquettes, bouton Connecter / Ouvrir) et les groupes en pastilles au-dessus de la grille ; les imports passent dans une ligne en bas de l'écran. Chaque carte porte l'état de l'empreinte (`trust.ts`, ADR-059) : en SSH « vérifiée », « inconnue » ou « révoquée », en RDP « épinglé » ou « inconnu ». Cet état est recalculé côté interface à partir de `known_host_list` et `rdp_certificate_list` (motifs identiques à `host_pattern` et `rdp_endpoint` du cœur), rechargé quand le coffre change ou qu'une session s'ouvre, et absent si une liste est illisible. Il est purement informatif : la vérification reste dans le cœur à chaque connexion. Le bandeau `SecurityBanner` affiche le nombre de clés d'hôte confirmées, le chiffrement du coffre, l'échange de clés post-quantique proposé en premier et le nombre de sessions ouvertes.
 - **Clés** (`features/keys/`, KEY-01 à KEY-03, HST-03, HKY-04) : clés générées dans le coffre (`KeyGenerateDialog`, Ed25519 par défaut) ou importées (boîte de dialogue du système) ; renommage, copie et export `.pub` de la clé publique, déploiement sur un hôte du carnet (`KeyDeployDialog`, qui reprend les dialogues de clé d'hôte et de questions du serveur), suppression ; identités (utilisateur, mot de passe et/ou clé du coffre ou clé FIDO2 choisie dans l'agent OpenSSH par `ssh_agent_sk_keys`, avec son empreinte ; les deux clés sont exclusives), clés d'hôte connues (liste, suppression après un avertissement qui rappelle de vérifier l'empreinte). Depuis l'étape 9 (IMP-02), `KnownHostsList` propose « Importer known_hosts » et « Autre fichier… » : `KnownHostsImportDialog` affiche les ajouts, les doublons et les lignes refusées avec leur raison (conflit, `@cert-authority`, motif, ligne invalide), puis applique l'aperçu par son identifiant.
 - **Certificats RDP acceptés** (`features/keys/RdpCertificatesList`, RDP-04) : section de Clés qui liste `hôte:port` et empreinte, avec suppression après un avertissement qui rappelle de vérifier le certificat présenté à la prochaine connexion.
 - **RDP intégré** (`features/rdp/`, RDP-03, RDP-04, ADR-044) : onglet `kind: 'rdp'` (`RdpTabPanel`) avec un `<canvas>` à la taille de l'onglet ; un contrôleur `RdpSession` par onglet, hors de React, ouvre la session, dessine les régions reçues (`putImageData`) après les avoir revérifiées, acquitte les octets et envoie les entrées par lots. Clavier : `KeyboardEvent.code` traduit en scancode (`keyboard.ts`), jamais le caractère produit, pour que la disposition du serveur s'applique (AZERTY correct) ; disposition annoncée selon le paramètre (automatique d'après `navigator.languages`, ou choisie). Perte du focus : `releaseAll`. Bouton « Ctrl+Alt+Suppr ». Le redimensionnement de l'onglet demande une nouvelle taille de bureau (`rdp_native_resize`, taille paire bornée). Certificat inconnu : `RdpCertificateDialog` (empreinte au format mstsc, focus sur « Refuser ») ; certificat modifié : `RdpCertificateChangedAlert`, sans bouton pour continuer, avec un lien vers la gestion des certificats. En fin de session, l'onglet affiche l'erreur traduite et « Se reconnecter ». L'interface ne lit ni n'écrit jamais le presse-papiers : elle appelle seulement `rdp_native_clipboard_sync` quand l'onglet reçoit le focus.
@@ -1069,7 +1080,7 @@ sequenceDiagram
 - **Paramètres** (APP-05, VLT-03, VLT-04) : langue (système, français, anglais), thème (système, clair, sombre) et taille de police du terminal (8 à 32), appliqués à chaud et enregistrés dans `settings.json` ; délai de verrouillage automatique (1, 5, 10, 15, 30 ou 60 min, enregistré dans le coffre) ; changement du mot de passe maître ; section **Déverrouillage par le système** (`SystemUnlockSection`, VLT-05), affichée seulement si la plateforme a un mécanisme : activation avec le mot de passe maître, désactivation, rappel que le mot de passe reste utilisable (et, sous Linux, que tout programme de la session peut lire le trousseau) ; section **Sauvegarde** (`features/backup/BackupSection`, VLT-06) : export avec phrase de passe, confirmation et indicateur de robustesse (mêmes règles que le mot de passe maître), import en « Fusionner » (par défaut) ou « Remplacer » (confirmation qui mentionne les clés d'hôte), bilan des éléments ajoutés ; champs vidés dès l'envoi ; section **RDP** : disposition du clavier (automatique ou l'une des 14 dispositions) et partage du presse-papiers (désactivé par défaut, avec l'avertissement d'ADR-046) ; section **Mises à jour** (`UpdateSection`, APP-07) : « Rechercher une mise à jour » sur clic seulement, version et notes en texte brut, avertissement (sessions fermées, coffre verrouillé), « Installer et redémarrer » avec progression, message dédié si les mises à jour ne sont pas configurées ; raccourcis clavier ; nom et version via `app_info`.
 - **Langue** : en mode « système », détectée depuis `navigator.languages` (première langue prise en charge), repli sur l'anglais. Fixée avant le premier rendu pour éviter un affichage dans la mauvaise langue.
 - **Thème** : en mode « système », suit `prefers-color-scheme` à chaud ; classe `light` / `dark` sur `<html>`.
-- **Identité visuelle** (ADR-057) : les couleurs sont des jetons CSS dans `src/index.css` (noms de shadcn/ui, plus `--success`, `--warning`, `--brand-gradient`, `--app-backdrop`), avec une palette sombre et une palette claire dérivée  ; les composants s'appuient sur ces jetons plutôt que sur des couleurs en dur. Les polices Inter, Sora et JetBrains Mono sont importées dans `main.tsx` depuis les paquets `@fontsource-variable` et servies en fichiers `woff2` locaux, jamais en `data:` (`assetsInlineLimit` dans `vite.config.ts`), pour respecter `font-src 'self'`. Garde-fous : `tests/ui/aurora-tokens.test.ts` (contraste, polices sans URL distante).
+- **Identité visuelle** (ADR-057) : les couleurs sont des jetons CSS dans `src/index.css` (noms de shadcn/ui, plus `--success`, `--warning`, `--brand-gradient`, `--app-backdrop`), avec une palette sombre et une palette claire dérivée ; les composants s'appuient sur ces jetons plutôt que sur des couleurs en dur. Depuis R6, les messages de succès, les avertissements, les points d'état des onglets et la jauge de robustesse utilisent `success`, `warning` et `destructive` ; seule l'alerte de diffusion (SSH-08 : bordure, bandeau, pastille) garde un rouge vif `red-600`, volontairement distinct du rouge `destructive`. L'icône de l'application a pour source `src-tauri/icons/app-icon.svg`, déclinée dans toutes les tailles par `npx tauri icon` ; le site (`site/style.css`) reprend les jetons Aurore et ne fait que nommer les polices, sans les embarquer. Les polices Inter, Sora et JetBrains Mono sont importées dans `main.tsx` depuis les paquets `@fontsource-variable` et servies en fichiers `woff2` locaux, jamais en `data:` (`assetsInlineLimit` dans `vite.config.ts`), pour respecter `font-src 'self'`. Garde-fous : `tests/ui/aurora-tokens.test.ts` (contraste, polices sans URL distante).
 - Stores zustand : `useSettings`, `useUi`, `useSessions` (onglets et panneaux), `useBroadcast` (cibles de la diffusion), `useSnippetRun` (dialogues d'envoi de snippet), `useSftp` (transferts et éditions affichés) et `useVault` (état du coffre et contenu affichable, sans secret, vidé dès le verrouillage).
 
 ## 7. Outillage et CI/CD

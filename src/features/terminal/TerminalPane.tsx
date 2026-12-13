@@ -20,6 +20,7 @@ import {
 import { useUi } from '@/stores/ui';
 
 import { PaneToolbar } from './PaneToolbar';
+import { SessionStatusBar } from './SessionStatusBar';
 import { closePane, terminalSession } from './TerminalSession';
 import { TerminalView } from './TerminalView';
 
@@ -101,7 +102,7 @@ export function TerminalPane({ tab, active, focused, split }: TerminalPaneProps)
 
           {tab.status === 'form' && (fromBook || local) && (
             <div className="absolute inset-0 z-20 flex items-start justify-center overflow-auto bg-background/95 p-8">
-              <div className="flex w-full max-w-md flex-col gap-4 rounded-lg border bg-background p-6 shadow-sm">
+              <div className="flex w-full max-w-md flex-col gap-4 surface-glass rounded-2xl border bg-card p-6">
                 <h2 className="text-lg font-semibold">
                   {local
                     ? t('local.failedTitle', { name: local.name })
@@ -170,7 +171,7 @@ export function TerminalPane({ tab, active, focused, split }: TerminalPaneProps)
           {tab.status === 'securityKey' && (
             <div
               role="status"
-              className="absolute top-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border border-amber-500 bg-background px-4 py-2 text-sm shadow-md"
+              className="absolute top-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border border-warning bg-background px-4 py-2 text-sm shadow-md"
             >
               <KeyRound aria-hidden="true" className="size-4 animate-pulse" />
               {t('session.securityKeyTouch')}
@@ -242,6 +243,9 @@ export function TerminalPane({ tab, active, focused, split }: TerminalPaneProps)
             </div>
           )}
         </div>
+        {tab.status === 'connected' && !local && tab.security && (
+          <SessionStatusBar security={tab.security} />
+        )}
       </div>
       {tab.sftpPanelOpen && <SftpSidePanel tab={tab} />}
     </div>

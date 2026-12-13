@@ -11,7 +11,8 @@ use std::sync::Arc;
 use core_ssh::auth::{decode_stored_key, load_private_key};
 use core_ssh::{
     AuthPrompt, AuthorizedKeyLine, ConnectParams, Credentials, DeployParams, KeyInfo,
-    PromptAnswers, SessionEvent, SessionHandle, SessionSink, Target, TermSize, Timeouts,
+    PromptAnswers, SessionEvent, SessionHandle, SessionSecurity, SessionSink, Target, TermSize,
+    Timeouts,
 };
 use core_vault::{EntryId, VaultData, VaultError};
 use secrecy::SecretString;
@@ -76,6 +77,26 @@ impl From<KeyInfo> for KeyInfoDto {
     }
 }
 
+/// Paramètres de sécurité d'une session, pour la barre d'état (étape 13bis, R5). Données
+/// publiques uniquement : clé d'hôte et noms d'algorithmes négociés en clair.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionSecurityDto {
+    host_key: Option<KeyInfoDto>,
+    kex: String,
+    cipher: String,
+}
+
+impl From<SessionSecurity> for SessionSecurityDto {
+    fn from(security: SessionSecurity) -> Self {
+        Self {
+            host_key: security.host_key.map(Into::into),
+            kex: security.kex,
+            cipher: security.cipher,
+        }
+    }
+}
+
 /// Question du serveur (texte déjà nettoyé et borné par `core-ssh`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -116,8 +137,8 @@ pub enum SessionEventDto {
     SecurityKeyTouch,
     /// Clé déployée (`added` : ajoutée ; sinon déjà présente).
     KeyDeployed { added: bool },
-    /// Session prête.
-    Connected,
+    /// Session prête, avec ses paramètres de sécurité.
+    Connected { security: SessionSecurityDto },
     /// Session terminée (dernier événement).
     Disconnected { code: &'static str },
 }
@@ -154,7 +175,9 @@ impl SessionEventDto {
             },
             SessionEvent::SecurityKeyTouch => Self::SecurityKeyTouch,
             SessionEvent::KeyDeployed { added } => Self::KeyDeployed { added },
-            SessionEvent::Connected => Self::Connected,
+            SessionEvent::Connected { security } => Self::Connected {
+                security: security.into(),
+            },
             SessionEvent::Disconnected { reason } => Self::Disconnected {
                 code: reason.code(),
             },
@@ -591,6 +614,34 @@ mod tests {
     use core_ssh::SshError;
 
     use super::*;
+
+    #[test]
+    fn connected_event_serializes_public_security_parameters() {
+        let event = SessionEventDto::from_event(
+            SessionEvent::Connected {
+                security: SessionSecurity {
+                    host_key: Some(KeyInfo {
+                        algorithm: "ssh-ed25519".into(),
+                        fingerprint: "SHA256:abc".into(),
+                    }),
+                    kex: "mlkem768x25519-sha256".into(),
+                    cipher: "chacha20-poly1305@openssh.com".into(),
+                },
+            },
+            "srv",
+        );
+        assert_eq!(
+            serde_json::to_value(event).unwrap(),
+            serde_json::json!({
+                "type": "connected",
+                "security": {
+                    "hostKey": { "algorithm": "ssh-ed25519", "fingerprint": "SHA256:abc" },
+                    "kex": "mlkem768x25519-sha256",
+                    "cipher": "chacha20-poly1305@openssh.com"
+                }
+            })
+        );
+    }
 
     #[test]
     fn connect_request_parses_password_and_key_variants() {

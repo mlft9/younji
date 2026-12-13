@@ -6,7 +6,7 @@ import type { HostKeyInfo } from '@/lib/types';
 export function Fingerprint({ label, hostKey }: { label: string; hostKey: HostKeyInfo }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col gap-1 rounded-md border bg-muted/50 px-3 py-2">
+    <div className="flex flex-col gap-1 rounded-xl border bg-secondary/60 px-3 py-2.5">
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <span className="font-mono text-xs">{hostKey.algorithm}</span>
       <span className="font-mono text-sm break-all select-all">

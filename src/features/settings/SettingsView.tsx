@@ -155,7 +155,7 @@ export function SettingsView() {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-8">
-      <h1 className="text-2xl font-semibold">{t('settings.title')}</h1>
+      <h1 className="font-display text-2xl font-semibold">{t('settings.title')}</h1>
       <Tabs
         items={tabs}
         value={tab}

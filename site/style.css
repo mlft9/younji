@@ -1,35 +1,43 @@
 /* Site de présentation de Younji : CSS seul, sans police ni ressource externe (CSP « 'self' »). */
 
 :root {
-  --bg: #ffffff;
-  --bg-alt: #f1f5f9;
-  --fg: #0f172a;
-  --muted: #475569;
-  --border: #e2e8f0;
-  --accent: #0369a1;
-  --accent-strong: #0c4a6e;
+  /* Jetons de l'identité Aurore (étape 13bis, R7), alignés sur src/index.css : thème clair dérivé. */
+  --bg: #f5f6fb;
+  --bg-alt: #eceefa;
+  --fg: #141a3a;
+  --muted: #4a5280;
+  --border: #d9ddf0;
+  --accent: #3b4fd8;
+  --accent-strong: #2a3aa8;
   --accent-fg: #ffffff;
-  --code-bg: #0f172a;
-  --code-fg: #e2e8f0;
-  --warn-bg: #fffbeb;
-  --warn-border: #f59e0b;
+  --code-bg: #0a0e1f;
+  --code-fg: #e9ecfb;
+  --warn-bg: #fff6e6;
+  --warn-border: #7c3a00;
+  --brand-gradient: linear-gradient(135deg, #3b4fd8, #7c4ddb);
+  --font-sans: 'Inter', 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Sora', 'Sora Variable', 'Inter', system-ui, sans-serif;
+  --font-mono:
+    'JetBrains Mono', 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0b1120;
-    --bg-alt: #111a2e;
-    --fg: #e2e8f0;
-    --muted: #94a3b8;
-    --border: #1e293b;
-    --accent: #38bdf8;
-    --accent-strong: #7dd3fc;
-    --accent-fg: #0f172a;
-    --code-bg: #020617;
-    --code-fg: #e2e8f0;
-    --warn-bg: #1f1a0e;
-    --warn-border: #b45309;
+    /* Thème sombre Aurore : nuit bleutée, accents cyan et violet. */
+    --bg: #0a0e1f;
+    --bg-alt: #121936;
+    --fg: #e9ecfb;
+    --muted: #a3abd6;
+    --border: #232c57;
+    --accent: #5ec8fa;
+    --accent-strong: #a78bfa;
+    --accent-fg: #0a0e1f;
+    --code-bg: #060914;
+    --code-fg: #e9ecfb;
+    --warn-bg: #241a08;
+    --warn-border: #fbbf24;
+    --brand-gradient: linear-gradient(135deg, #5ec8fa, #a78bfa);
   }
 }
 
@@ -87,7 +95,7 @@ img {
 
 code,
 pre {
-  font-family: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.9em;
 }
 
@@ -183,6 +191,18 @@ pre {
 .hero {
   padding: 4rem 0 2.5rem;
   text-align: center;
+  /* Halo Aurore, en CSS pur (aucune image externe). */
+  background:
+    radial-gradient(
+      60% 80% at 20% 0%,
+      color-mix(in srgb, var(--accent) 22%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      50% 70% at 85% 10%,
+      color-mix(in srgb, var(--accent-strong) 18%, transparent),
+      transparent 70%
+    );
 }
 
 .hero h1 {
@@ -208,20 +228,20 @@ pre {
 .button {
   display: inline-block;
   padding: 0.7rem 1.4rem;
-  border-radius: 8px;
+  border-radius: 10px;
   font-weight: 600;
   text-decoration: none;
   border: 1px solid var(--accent);
 }
 
 .button.primary {
-  background: var(--accent);
+  background: var(--brand-gradient);
+  border-color: transparent;
   color: var(--accent-fg);
 }
 
 .button.primary:hover {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
+  filter: brightness(1.1);
   color: var(--accent-fg);
 }
 

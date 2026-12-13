@@ -108,7 +108,7 @@ export function ChangePasswordForm({ onChanged }: { onChanged?: () => void } = {
       </h3>
       {error && <ErrorMessage code={error} />}
       {done && (
-        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+        <p role="status" className="text-sm text-success">
           {t('settings.security.passwordChanged')}
         </p>
       )}

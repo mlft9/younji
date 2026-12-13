@@ -53,6 +53,21 @@ const MAX_BANNER_LEN: usize = 8 * 1024;
 /// boucle pendant l'authentification est ignoré.
 const MAX_BANNER_TOTAL: usize = 64 * 1024;
 
+/// Paramètres de sécurité d'une session (étape 13bis, R5). Ce sont des données **publiques** :
+/// la clé d'hôte et les algorithmes sont échangés en clair pendant la poignée de main SSH.
+/// Le secret partagé de l'échange de clés n'est jamais lu ni conservé ici. Les valeurs sont
+/// celles de l'échange initial, envoyées une fois avec `Connected` (un renouvellement de clés
+/// reprend les mêmes listes d'algorithmes forts du client).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SessionSecurity {
+    /// Clé d'hôte vérifiée (TOFU) pour cette connexion.
+    pub host_key: Option<KeyInfo>,
+    /// Échange de clés négocié, par exemple `mlkem768x25519-sha256`.
+    pub kex: String,
+    /// Chiffrement négocié (client vers serveur), par exemple `chacha20-poly1305@openssh.com`.
+    pub cipher: String,
+}
+
 /// Événement d'état d'une session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SessionEvent {
@@ -88,7 +103,10 @@ pub enum SessionEvent {
         added: bool,
     },
     /// Shell ouvert, la session est utilisable.
-    Connected,
+    Connected {
+        /// Paramètres de sécurité de la connexion, affichés dans la barre d'état.
+        security: SessionSecurity,
+    },
     /// Session terminée. Dernier événement émis.
     Disconnected {
         /// Cause, sous forme de code stable.
@@ -267,6 +285,7 @@ impl SessionHandle {
             flow: flow.clone(),
             cancel: cancel.clone(),
             sink,
+            security: Arc::default(),
         };
         tokio::spawn(task.run(common, purpose));
         Self {
@@ -452,6 +471,8 @@ struct SessionTask {
     flow: Arc<Flow>,
     cancel: CancellationToken,
     sink: Arc<dyn SessionSink>,
+    /// Paramètres de sécurité relevés par le gestionnaire pendant la poignée de main.
+    security: Arc<Mutex<SessionSecurity>>,
 }
 
 impl SessionTask {
@@ -479,7 +500,8 @@ impl SessionTask {
         match purpose {
             Purpose::Shell(size) => match timeout(limit, open_shell(&handle, size)).await {
                 Ok(Ok((writer, reader))) => {
-                    self.sink.event(SessionEvent::Connected);
+                    let security = self.security.lock().map(|s| s.clone()).unwrap_or_default();
+                    self.sink.event(SessionEvent::Connected { security });
                     let reason = self.io_loop(&handle, writer, reader).await;
                     // Fin du terminal : la connexion est fermée, canaux SFTP compris.
                     let _ = handle.disconnect(Disconnect::ByApplication, "", "").await;
@@ -529,6 +551,7 @@ impl SessionTask {
             decision_timeout: timeouts.host_key_decision,
             verdict: verdict.clone(),
             refusal_logged: false,
+            security: self.security.clone(),
         };
         let config = client_config(&timeouts);
         let handshake = client::connect_stream(config, stream, handler);
@@ -942,6 +965,8 @@ struct ClientHandler {
     /// Refus d'un canal ouvert par le serveur déjà signalé dans les journaux : une ligne par
     /// connexion, pour qu'un serveur malveillant ne puisse pas les remplir.
     refusal_logged: bool,
+    /// Clé d'hôte acceptée et algorithmes négociés, pour la barre d'état.
+    security: Arc<Mutex<SessionSecurity>>,
 }
 
 impl ClientHandler {
@@ -956,6 +981,13 @@ impl ClientHandler {
         reply
             .reject(russh::ChannelOpenFailure::AdministrativelyProhibited)
             .await;
+    }
+
+    /// Retient la clé d'hôte acceptée (connue ou acceptée par l'utilisateur).
+    fn remember_host_key(&self, key: &PublicKey) {
+        if let Ok(mut security) = self.security.lock() {
+            security.host_key = Some(KeyInfo::of(key));
+        }
     }
 
     fn refuse(&self, reason: SshError) -> Result<bool, russh::Error> {
@@ -993,6 +1025,7 @@ impl ClientHandler {
         match self.known_hosts.add(&self.host, self.port, key) {
             Ok(()) => {
                 tracing::info!("nouvelle clé d'hôte enregistrée");
+                self.remember_host_key(key);
                 Ok(true)
             }
             Err(error) => self.refuse(error),
@@ -1012,7 +1045,10 @@ impl client::Handler for ClientHandler {
             return self.refuse(SshError::HostKeyRejected);
         };
         match self.known_hosts.check(&self.host, self.port, key) {
-            Ok(HostKeyStatus::Trusted) => Ok(true),
+            Ok(HostKeyStatus::Trusted) => {
+                self.remember_host_key(key);
+                Ok(true)
+            }
             Ok(HostKeyStatus::Unknown) => self.ask_user(key).await,
             Ok(HostKeyStatus::Changed { known }) => {
                 tracing::warn!("clé d'hôte modifiée : connexion refusée");
@@ -1028,6 +1064,21 @@ impl client::Handler for ClientHandler {
             }
             Err(error) => self.refuse(error),
         }
+    }
+
+    /// Fin d'un échange de clés (y compris un renouvellement) : seuls les **noms** des
+    /// algorithmes négociés sont retenus. Le secret partagé n'est ni lu, ni copié.
+    async fn kex_done(
+        &mut self,
+        _shared_secret: Option<&[u8]>,
+        names: &russh::Names,
+        _session: &mut client::Session,
+    ) -> Result<(), Self::Error> {
+        if let Ok(mut security) = self.security.lock() {
+            security.kex = names.kex.as_ref().to_owned();
+            security.cipher = names.client_cipher.as_ref().to_owned();
+        }
+        Ok(())
     }
 
     // Canaux ouverts à l'initiative du serveur : tous refusés (SECURITE.md §4.1).

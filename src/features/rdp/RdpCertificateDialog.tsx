@@ -35,7 +35,7 @@ export function RdpCertificateDialog({ certificate, onDecision }: RdpCertificate
       </h2>
       <div id={`${id}-description`} className="flex flex-col gap-3 text-sm">
         <p>{t('rdp.certificate.unknownIntro', { host: certificate.endpoint })}</p>
-        <div className="flex flex-col gap-1 rounded-md border bg-muted/50 px-3 py-2">
+        <div className="flex flex-col gap-1 rounded-xl border bg-secondary/60 px-3 py-2.5">
           <span className="text-xs font-medium text-muted-foreground">
             {t('rdp.certificate.presented')}
           </span>

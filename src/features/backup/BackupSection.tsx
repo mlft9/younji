@@ -150,7 +150,7 @@ export function BackupSection() {
         </h3>
         {exportError && <ErrorMessage code={exportError} />}
         {exported && (
-          <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+          <p role="status" className="text-sm text-success">
             {t('backup.exported')}
           </p>
         )}
@@ -190,7 +190,7 @@ export function BackupSection() {
         </h3>
         {importError && <ErrorMessage code={importError} />}
         {result && (
-          <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+          <p role="status" className="text-sm text-success">
             {t('backup.imported', { ...result })}
           </p>
         )}

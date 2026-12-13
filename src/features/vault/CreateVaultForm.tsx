@@ -58,19 +58,19 @@ export function CreateVaultForm({ onCreated }: { onCreated: () => void }) {
       onSubmit={(event) => void submit(event)}
       noValidate
       aria-labelledby={`${id}-title`}
-      className="flex w-full max-w-md flex-col gap-4 rounded-lg border bg-background p-6 shadow-sm"
+      className="flex w-full max-w-md flex-col gap-4 surface-glass rounded-2xl border bg-card p-6"
     >
-      <h1 id={`${id}-title`} className="flex items-center gap-2 text-lg font-semibold">
-        <ShieldCheck aria-hidden="true" className="size-5" />
+      <h1 id={`${id}-title`} className="flex items-center gap-2 font-display text-lg font-semibold">
+        <ShieldCheck aria-hidden="true" className="size-5 text-primary" />
         {t('vault.create.title')}
       </h1>
       <p className="text-sm text-muted-foreground">{t('vault.create.intro')}</p>
 
       <p
-        className="flex items-start gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm"
+        className="flex items-start gap-2 rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-sm"
         id={`${id}-warning`}
       >
-        <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-600" />
+        <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
         <span>{t('vault.create.noRecovery')}</span>
       </p>
 

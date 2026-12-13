@@ -9,7 +9,14 @@ import {
   type SplitDirection,
   splitPane as splitLayout,
 } from '@/features/terminal/layout';
-import type { AuthPromptInfo, EntryId, HostKeyInfo, KeyFileRef, LocalProfile } from '@/lib/types';
+import type {
+  AuthPromptInfo,
+  EntryId,
+  HostKeyInfo,
+  KeyFileRef,
+  LocalProfile,
+  SessionSecurity,
+} from '@/lib/types';
 
 /** Onglet d'accueil (sections de la barre latérale), toujours présent en premier. */
 export const HOME_TAB_ID = 'home';
@@ -119,6 +126,8 @@ export interface SessionTab {
   sftpPanelOpen: boolean;
   /** Onglet RDP intégré (`kind === 'rdp'`). */
   rdp: RdpTabState | null;
+  /** Paramètres de sécurité de la session SSH connectée (barre d'état), sans aucun secret. */
+  security: SessionSecurity | null;
 }
 
 interface SessionsState {
@@ -194,6 +203,7 @@ function blankTerminal(id: string, paneOf: string | null): SessionTab {
     remoteCwd: null,
     sftpPanelOpen: false,
     rdp: null,
+    security: null,
   };
 }
 
@@ -332,6 +342,7 @@ export const useSessions = create<SessionsState>()((set, get) => ({
       remoteCwd: parent.remoteCwd,
       sftpPanelOpen: false,
       rdp: null,
+      security: null,
     };
     set((s) => {
       // Placé juste après l'onglet du terminal (et les onglets SFTP de ses panneaux).

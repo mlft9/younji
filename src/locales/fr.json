@@ -141,7 +141,15 @@
     "hostFailedTitle": "Connexion à {{host}} impossible",
     "retry": "Réessayer",
     "closePane": "Fermer le panneau",
-    "securityKeyTouch": "Touchez votre clé de sécurité pour vous connecter…"
+    "securityKeyTouch": "Touchez votre clé de sécurité pour vous connecter…",
+    "status": {
+      "label": "Sécurité de la session",
+      "hostKeyVerified": "Clé d'hôte vérifiée",
+      "kexHint": "Échange de clés négocié avec le serveur pour cette connexion.",
+      "postQuantum": "post-quantique",
+      "classic": "classique, non post-quantique",
+      "cipherHint": "Chiffrement négocié avec le serveur pour cette connexion."
+    }
   },
   "hostKey": {
     "presented": "Clé présentée par le serveur",
@@ -550,7 +558,34 @@
     "rdpExistingCredential": "{{name}} : client RDP lancé avec l'identifiant déjà enregistré dans Windows pour ce serveur (Younji ne l'a pas modifié).",
     "rdpBadge": "RDP",
     "openRdpSystem": "Ouvrir avec le client du système (fenêtre séparée)",
-    "openRdpSystemFor": "Ouvrir {{name}} avec le client du système"
+    "openRdpSystemFor": "Ouvrir {{name}} avec le client du système",
+    "banner": {
+      "label": "État de sécurité",
+      "fingerprints": "Empreintes confirmées",
+      "fingerprintsHint": "Clés d'hôte SSH acceptées et vérifiées à chaque connexion.",
+      "vault": "Coffre chiffré",
+      "vaultHint": "Coffre chiffré en XChaCha20-Poly1305, clé dérivée du mot de passe maître par Argon2id.",
+      "kex": "Échange de clés",
+      "kexHint": "Échange hybride post-quantique proposé en premier aux serveurs SSH qui le prennent en charge.",
+      "sessions": "Sessions ouvertes",
+      "sessionsHint": "Sessions SSH et RDP connectées en ce moment.",
+      "kexValue": "{{kex}} (préféré)"
+    },
+    "card": {
+      "connect": "Connecter",
+      "open": "Ouvrir"
+    },
+    "trust": {
+      "verified": "Empreinte vérifiée",
+      "unknown": "Empreinte inconnue",
+      "unknownHint": "Aucune clé enregistrée : elle vous sera présentée à la première connexion.",
+      "revoked": "Clé révoquée",
+      "pinned": "Certificat épinglé",
+      "unpinned": "Certificat inconnu",
+      "unpinnedHint": "Aucun certificat enregistré : il vous sera présenté à la première connexion.",
+      "unreadable": "Clé illisible",
+      "unreadableHint": "La clé enregistrée pour cet hôte est illisible : la connexion sera refusée. Supprimez-la dans Clés > Clés d'hôte connues."
+    }
   },
   "keys": {
     "title": "Clés privées",
@@ -745,7 +780,9 @@
       "failed": "Échec du renvoi"
     },
     "editForce": "Renvoyer quand même (écrase la version du serveur)",
-    "editStop": "Arrêter l'édition (supprime la copie locale)"
+    "editStop": "Arrêter l'édition (supprime la copie locale)",
+    "localTitle": "Local",
+    "remoteTitle": "Distant"
   },
   "panes": {
     "toolbar": "Outils du panneau",
@@ -887,7 +924,8 @@
       "invalid_value": "adresse ou utilisateur invalide",
       "duplicate": "doublon d'un hôte précédent",
       "already_in_vault": "déjà dans le carnet"
-    }
+    },
+    "lineLabel": "Importer des hôtes :"
   },
   "backup": {
     "title": "Sauvegarde chiffrée",

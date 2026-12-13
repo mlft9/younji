@@ -1,7 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Logo provisoire de Younji : un « Y » (le mât et sa hune) surmonté d'un point (le guetteur).
-       Source des icônes générées par `tauri icon`. -->
-  <rect x="64" y="64" width="896" height="896" rx="200" fill="#0f172a"/>
-  <path d="M292 380 L512 600 L732 380 M512 600 L512 820" fill="none" stroke="#e2e8f0" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="512" cy="250" r="76" fill="#38bdf8"/>
+  <!-- Logo de Younji, identité Aurore (étape 13bis, R7) : le « Y » (le mât et sa hune) surmonté
+       d'un point (le guetteur), sur fond nuit avec un halo cyan-violet. Source des icônes
+       générées par `tauri icon`. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#121936"/>
+      <stop offset="1" stop-color="#0a0e1f"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.3" cy="0.2" r="0.9">
+      <stop offset="0" stop-color="#5ec8fa" stop-opacity="0.45"/>
+      <stop offset="0.45" stop-color="#a78bfa" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#a78bfa" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5ec8fa"/>
+      <stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#halo)"/>
+  <rect x="66" y="66" width="892" height="892" rx="198" fill="none" stroke="#5ec8fa" stroke-opacity="0.25" stroke-width="4"/>
+  <path d="M292 400 L512 620 L732 400 M512 620 L512 830" fill="none" stroke="url(#mark)" stroke-width="104" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="512" cy="262" r="78" fill="#e9ecfb"/>
 </svg>

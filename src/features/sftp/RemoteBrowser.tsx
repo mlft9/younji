@@ -467,10 +467,7 @@ export function RemoteBrowser({
                 {entry.displayName}
               </span>
               {entry.suspicious && (
-                <span
-                  title={t('sftp.suspicious')}
-                  className="shrink-0 text-amber-600 dark:text-amber-400"
-                >
+                <span title={t('sftp.suspicious')} className="shrink-0 text-warning">
                   <CircleAlert aria-hidden="true" className="size-4" />
                   <span className="sr-only">{t('sftp.suspicious')}</span>
                 </span>

@@ -156,7 +156,10 @@ impl Client {
         }
         self.handle.decide_host_key(true).unwrap();
         assert_eq!(self.next_event().await, SessionEvent::Authenticating);
-        assert_eq!(self.next_event().await, SessionEvent::Connected);
+        assert!(matches!(
+            self.next_event().await,
+            SessionEvent::Connected { .. }
+        ));
     }
 
     /// Vérifie le shell : calcul, taille du terminal après redimensionnement, sortie propre.

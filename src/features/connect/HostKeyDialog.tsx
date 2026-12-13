@@ -33,8 +33,8 @@ export function HostKeyDialog({ host, port, hostKey, onDecision }: HostKeyDialog
         onDecision(false);
       }}
     >
-      <h2 id={`${id}-title`} className="flex items-center gap-2 text-lg font-semibold">
-        <ShieldQuestion aria-hidden="true" className="size-5" />
+      <h2 id={`${id}-title`} className="flex items-center gap-2 font-display text-lg font-semibold">
+        <ShieldQuestion aria-hidden="true" className="size-5 text-warning" />
         {t('hostKey.unknown.title')}
       </h2>
       <div id={`${id}-description`} className="flex flex-col gap-3 text-sm">

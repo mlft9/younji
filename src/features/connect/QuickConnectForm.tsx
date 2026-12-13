@@ -119,7 +119,7 @@ export function QuickConnectForm({ initial, errorCode, onSubmit }: QuickConnectF
       onSubmit={submit}
       noValidate
       aria-labelledby={`${id}-title`}
-      className="flex w-full max-w-md flex-col gap-4 rounded-lg border bg-background p-6 shadow-sm"
+      className="flex w-full max-w-md flex-col gap-4 surface-glass rounded-2xl border bg-card p-6"
     >
       <h2 id={`${id}-title`} className="text-lg font-semibold">
         {initial ? t('connect.reconnectTitle') : t('connect.title')}

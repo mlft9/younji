@@ -141,7 +141,15 @@
     "hostFailedTitle": "Cannot connect to {{host}}",
     "retry": "Retry",
     "closePane": "Close pane",
-    "securityKeyTouch": "Touch your security key to sign in…"
+    "securityKeyTouch": "Touch your security key to sign in…",
+    "status": {
+      "label": "Session security",
+      "hostKeyVerified": "Host key verified",
+      "kexHint": "Key exchange negotiated with the server for this connection.",
+      "postQuantum": "post-quantum",
+      "classic": "classic, not post-quantum",
+      "cipherHint": "Encryption negotiated with the server for this connection."
+    }
   },
   "hostKey": {
     "presented": "Key presented by the server",
@@ -550,7 +558,34 @@
     "rdpExistingCredential": "{{name}}: RDP client started with the credential already saved in Windows for this server (Younji did not change it).",
     "rdpBadge": "RDP",
     "openRdpSystem": "Open with the system client (separate window)",
-    "openRdpSystemFor": "Open {{name}} with the system client"
+    "openRdpSystemFor": "Open {{name}} with the system client",
+    "banner": {
+      "label": "Security status",
+      "fingerprints": "Confirmed fingerprints",
+      "fingerprintsHint": "SSH host keys you accepted, checked on every connection.",
+      "vault": "Encrypted vault",
+      "vaultHint": "Vault encrypted with XChaCha20-Poly1305, key derived from the master password with Argon2id.",
+      "kex": "Key exchange",
+      "kexHint": "Hybrid post-quantum key exchange offered first to SSH servers that support it.",
+      "sessions": "Open sessions",
+      "sessionsHint": "SSH and RDP sessions connected right now.",
+      "kexValue": "{{kex}} (preferred)"
+    },
+    "card": {
+      "connect": "Connect",
+      "open": "Open"
+    },
+    "trust": {
+      "verified": "Fingerprint verified",
+      "unknown": "Unknown fingerprint",
+      "unknownHint": "No key saved yet: it will be shown to you on the first connection.",
+      "revoked": "Revoked key",
+      "pinned": "Certificate pinned",
+      "unpinned": "Unknown certificate",
+      "unpinnedHint": "No certificate saved yet: it will be shown to you on the first connection.",
+      "unreadable": "Unreadable key",
+      "unreadableHint": "The key saved for this host cannot be read: the connection will be refused. Remove it in Keys > Known host keys."
+    }
   },
   "keys": {
     "title": "Private keys",
@@ -745,7 +780,9 @@
       "failed": "Upload failed"
     },
     "editForce": "Upload anyway (overwrites the server's version)",
-    "editStop": "Stop editing (deletes the local copy)"
+    "editStop": "Stop editing (deletes the local copy)",
+    "localTitle": "Local",
+    "remoteTitle": "Remote"
   },
   "panes": {
     "toolbar": "Pane tools",
@@ -887,7 +924,8 @@
       "invalid_value": "invalid address or user",
       "duplicate": "duplicate of a previous host",
       "already_in_vault": "already in the address book"
-    }
+    },
+    "lineLabel": "Import hosts:"
   },
   "backup": {
     "title": "Encrypted backup",
