@@ -541,4 +541,10 @@ th {
   .table-wrap code {
     word-break: break-all;
   }
+
+  /* Blocs de commandes : retour à la ligne plutôt qu'un défilement caché. */
+  pre {
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
 }
