@@ -118,5 +118,6 @@ Built with Tauri 2, Rust (russh, IronRDP, RustCrypto) and React.
 
 ## License
 Distributed under the **GPL-3.0** license: see [LICENSE](LICENSE).
+Bundled fonts (Inter, Sora, JetBrains Mono) are under the SIL Open Font License 1.1: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 *Developed with the assistance of Claude Code; the process is described in [ADR-013](docs/DECISIONS.md#adr-013--développement-assisté-par-claude-code) (in French).*

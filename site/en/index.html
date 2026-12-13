@@ -40,6 +40,19 @@
           <a href="https://github.com/mlft9/younji">GitHub</a>
           <a class="lang" href="../" hreflang="fr" lang="fr">Français</a>
         </nav>
+        <a class="nav-cta" href="#download">Download</a>
+        <a class="lang lang-mobile" href="../" hreflang="fr" lang="fr">Français</a>
+        <details class="menu">
+          <summary aria-label="Open menu"><span aria-hidden="true">☰</span></summary>
+          <nav class="menu-panel" aria-label="Main navigation">
+            <a href="#features">Features</a>
+            <a href="#screenshots">Screenshots</a>
+            <a href="#security">Security</a>
+            <a href="#download">Download</a>
+            <a href="https://github.com/mlft9/younji">GitHub</a>
+            <a class="lang" href="../" hreflang="fr" lang="fr">Français</a>
+          </nav>
+        </details>
       </div>
     </header>
 
@@ -247,24 +260,26 @@
               </thead>
               <tbody>
                 <tr>
-                  <td>Windows 10 / 11</td>
-                  <td><code>Younji_&lt;version&gt;_x64-setup.exe</code></td>
-                  <td>Recommended installer</td>
+                  <td data-label="System">Windows 10 / 11</td>
+                  <td data-label="File"><code>Younji_&lt;version&gt;_x64-setup.exe</code></td>
+                  <td data-label="Note">Recommended installer</td>
                 </tr>
                 <tr>
-                  <td>Windows 10 / 11</td>
-                  <td><code>Younji_&lt;version&gt;_x64_en-US.msi</code></td>
-                  <td>Managed deployment (GPO, Intune…)</td>
+                  <td data-label="System">Windows 10 / 11</td>
+                  <td data-label="File"><code>Younji_&lt;version&gt;_x64_en-US.msi</code></td>
+                  <td data-label="Note">Managed deployment (GPO, Intune…)</td>
                 </tr>
                 <tr>
-                  <td>Debian, Ubuntu</td>
-                  <td><code>Younji_&lt;version&gt;_amd64.deb</code></td>
-                  <td><code>sudo apt install ./Younji_&lt;version&gt;_amd64.deb</code></td>
+                  <td data-label="System">Debian, Ubuntu</td>
+                  <td data-label="File"><code>Younji_&lt;version&gt;_amd64.deb</code></td>
+                  <td data-label="Note">
+                    <code>sudo apt install ./Younji_&lt;version&gt;_amd64.deb</code>
+                  </td>
                 </tr>
                 <tr>
-                  <td>Other Linux</td>
-                  <td><code>Younji_&lt;version&gt;_amd64.AppImage</code></td>
-                  <td><code>chmod +x</code>, then run the file</td>
+                  <td data-label="System">Other Linux</td>
+                  <td data-label="File"><code>Younji_&lt;version&gt;_amd64.AppImage</code></td>
+                  <td data-label="Note"><code>chmod +x</code>, then run the file</td>
                 </tr>
               </tbody>
             </table>

@@ -400,19 +400,151 @@ th {
   gap: 1.25rem;
 }
 
-@media (max-width: 40rem) {
-  .site-nav {
-    margin-left: 0;
-    width: 100%;
-    padding-bottom: 0.6rem;
-    gap: 1rem;
+/* Navigation mobile : bouton Télécharger, langue et menu dépliant, sans JavaScript. */
+.nav-cta,
+.lang-mobile,
+.menu {
+  display: none;
+}
+
+@media (max-width: 48rem) {
+  .site-header .container {
+    flex-wrap: nowrap;
+    gap: 0.75rem;
+    min-height: 3.5rem;
   }
 
-  .site-header {
-    position: static;
+  .site-nav {
+    display: none;
+  }
+
+  .nav-cta {
+    display: inline-block;
+    margin-left: auto;
+    padding: 0.4rem 0.85rem;
+    border-radius: 999px;
+    background: var(--brand-gradient);
+    color: var(--accent-fg);
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-decoration: none;
+  }
+
+  .lang-mobile {
+    display: inline-block;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--fg);
+    text-decoration: none;
+  }
+
+  .menu {
+    display: block;
+  }
+
+  .menu summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 1.1rem;
+    color: var(--fg);
+  }
+
+  .menu summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .menu-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 0.5rem 1.25rem 1rem;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .menu-panel a {
+    padding: 0.7rem 0;
+    color: var(--fg);
+    text-decoration: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .menu-panel a:last-child {
+    border-bottom: 0;
   }
 
   .hero {
     padding-top: 2.5rem;
+  }
+
+  .hero h1 {
+    font-size: 1.9rem;
+  }
+
+  .hero .lead {
+    font-size: 1.05rem;
+  }
+
+  .actions .button {
+    flex: 1 1 10rem;
+    text-align: center;
+  }
+
+  /* Tableau des téléchargements : une carte par fichier, libellé de colonne en tête de ligne. */
+  .table-wrap table,
+  .table-wrap tbody,
+  .table-wrap tr,
+  .table-wrap td {
+    display: block;
+    width: 100%;
+  }
+
+  .table-wrap thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .table-wrap tr {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.5rem 0.9rem;
+    margin-bottom: 0.75rem;
+    background: var(--bg-alt);
+  }
+
+  .table-wrap td {
+    border: 0;
+    padding: 0.3rem 0;
+  }
+
+  .table-wrap td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .table-wrap code {
+    word-break: break-all;
+  }
+
+  /* Blocs de commandes : retour à la ligne plutôt qu'un défilement caché. */
+  pre {
+    white-space: pre-wrap;
+    word-break: break-all;
   }
 }
