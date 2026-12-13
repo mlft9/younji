@@ -499,4 +499,46 @@ th {
     flex: 1 1 10rem;
     text-align: center;
   }
+
+  /* Tableau des téléchargements : une carte par fichier, libellé de colonne en tête de ligne. */
+  .table-wrap table,
+  .table-wrap tbody,
+  .table-wrap tr,
+  .table-wrap td {
+    display: block;
+    width: 100%;
+  }
+
+  .table-wrap thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .table-wrap tr {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.5rem 0.9rem;
+    margin-bottom: 0.75rem;
+    background: var(--bg-alt);
+  }
+
+  .table-wrap td {
+    border: 0;
+    padding: 0.3rem 0;
+  }
+
+  .table-wrap td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .table-wrap code {
+    word-break: break-all;
+  }
 }
