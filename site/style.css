@@ -400,19 +400,86 @@ th {
   gap: 1.25rem;
 }
 
-@media (max-width: 40rem) {
+/* Navigation mobile : bouton Télécharger, langue et menu dépliant, sans JavaScript. */
+.nav-cta,
+.lang-mobile,
+.menu {
+  display: none;
+}
+
+@media (max-width: 48rem) {
+  .site-header .container {
+    flex-wrap: nowrap;
+    gap: 0.75rem;
+    min-height: 3.5rem;
+  }
+
   .site-nav {
-    margin-left: 0;
-    width: 100%;
-    padding-bottom: 0.6rem;
-    gap: 1rem;
+    display: none;
   }
 
-  .site-header {
-    position: static;
+  .nav-cta {
+    display: inline-block;
+    margin-left: auto;
+    padding: 0.4rem 0.85rem;
+    border-radius: 999px;
+    background: var(--brand-gradient);
+    color: var(--accent-fg);
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-decoration: none;
   }
 
-  .hero {
-    padding-top: 2.5rem;
+  .lang-mobile {
+    display: inline-block;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--fg);
+    text-decoration: none;
+  }
+
+  .menu {
+    display: block;
+  }
+
+  .menu summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 1.1rem;
+    color: var(--fg);
+  }
+
+  .menu summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .menu-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 0.5rem 1.25rem 1rem;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .menu-panel a {
+    padding: 0.7rem 0;
+    color: var(--fg);
+    text-decoration: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .menu-panel a:last-child {
+    border-bottom: 0;
   }
 }
