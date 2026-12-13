@@ -15,6 +15,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 - Interface : défiler au pavé tactile jusqu'en haut (ou en bas) d'un panneau, par exemple Paramètres, ne fait plus glisser toute la fenêtre avec une bande vide (effet élastique de WebView2 sous Windows). Le document ne défile plus du tout : seuls les panneaux internes défilent.
 
 ### Ajouté
+- **Avis de tiers** (`THIRD_PARTY_NOTICES.md`) : copyright et licence SIL OFL-1.1 des polices embarquées (Inter, Sora, JetBrains Mono), à la racine du dépôt et dans l'application. Un test vérifie que chaque police `@fontsource-variable` y figure.
 - Nouvelle identité visuelle « Aurore » (première partie de la refonte de l'interface) : bleu nuit, halos cyan et violet, actions principales en dégradé. Un thème clair dérivé reste disponible ; le réglage « système » suit toujours celui de Windows ou de Linux (ADR-057).
 - Polices Inter (interface), Sora (titres) et JetBrains Mono (empreintes, chemins), livrées avec l'application : aucune police n'est téléchargée depuis Internet, et la politique de sécurité du contenu (CSP) ne change pas.
 - Composants d'interface prêts pour la suite de la refonte : pastilles d'état, interrupteurs, onglets accessibles au clavier et cartes.
