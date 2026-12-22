@@ -4,6 +4,7 @@
 
 pub mod app;
 pub mod book;
+pub mod host_trust;
 pub mod import;
 pub mod rdp;
 pub mod settings;

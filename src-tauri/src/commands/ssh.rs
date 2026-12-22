@@ -21,8 +21,10 @@ use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::commands::host_trust::{self, HostKeyGate};
+use crate::commands::url::DialogLanguage;
 use crate::error::AppError;
-use crate::state::{KeyFileId, SessionId, SessionManager, SessionRemover};
+use crate::state::{KeyFileId, NativeTrust, SessionId, SessionManager, SessionRemover};
 use crate::vault_state::VaultState;
 
 /// Longueur maximale du nom de fichier de clé renvoyé pour l'affichage.
@@ -192,11 +194,16 @@ struct ChannelSink {
     output: Option<Channel<InvokeResponseBody>>,
     remover: SessionRemover,
     host_pattern: String,
+    /// Garde des sessions qui envoient des secrets du coffre (ADR-061).
+    trust: Option<Arc<NativeTrust>>,
 }
 
 impl SessionSink for ChannelSink {
     fn event(&self, event: SessionEvent) {
         let last = matches!(event, SessionEvent::Disconnected { .. });
+        if let (Some(trust), SessionEvent::HostKeyUnknown { key }) = (&self.trust, &event) {
+            trust.record(key.clone());
+        }
         let dto = SessionEventDto::from_event(event, &self.host_pattern);
         if self.events.send(dto).is_err() {
             tracing::debug!("événement de session non délivré (interface fermée)");
@@ -268,6 +275,7 @@ pub async fn ssh_connect(
     spawn_session(
         target,
         credentials,
+        false,
         size,
         on_event,
         on_output,
@@ -277,9 +285,13 @@ pub async fn ssh_connect(
 }
 
 /// Démarre une session et la relie aux deux `Channel` de l'interface.
+/// `stored_secrets` : les identifiants viennent du coffre (hôte du carnet). Une clé d'hôte
+/// inconnue devra alors être confirmée hors de l'interface (ADR-061).
+#[allow(clippy::too_many_arguments)] // Relie une commande IPC : paramètres reçus un par un.
 fn spawn_session(
     target: Target,
     credentials: Credentials,
+    stored_secrets: bool,
     size: TermSize,
     on_event: Channel<SessionEventDto>,
     on_output: Channel<InvokeResponseBody>,
@@ -294,12 +306,14 @@ fn spawn_session(
         known_hosts: state.known_hosts(),
         timeouts: Timeouts::default(),
     };
-    let id = state.insert_session(|_, remover| {
+    let trust = stored_secrets.then(|| Arc::new(NativeTrust::new(host_pattern.clone())));
+    let id = state.insert_session(trust.clone(), |_, remover| {
         let sink = ChannelSink {
             events: on_event,
             output: Some(on_output),
             remover,
             host_pattern,
+            trust,
         };
         SessionHandle::spawn(params, Arc::new(sink))
     })?;
@@ -418,6 +432,7 @@ pub fn ssh_connect_host(
     spawn_session(
         target,
         credentials,
+        true,
         size,
         on_event,
         on_output,
@@ -491,16 +506,23 @@ pub fn key_deploy(
     vault: State<'_, VaultState>,
 ) -> Result<SessionId, AppError> {
     let known_hosts = state.known_hosts();
-    let params = vault.read(|vault| deploy_params(vault.data(), request, known_hosts))?;
+    let host_id = request.host_id;
+    let (params, stored_secrets) = vault.read(|vault| {
+        // Identifiants du coffre, ou saisis pour ce seul déploiement ? (ADR-061)
+        let stored = host_target(vault.data(), host_id)?.1.is_some();
+        Ok((deploy_params(vault.data(), request, known_hosts)?, stored))
+    })?;
     vault.touch();
     let host_pattern =
         core_ssh::known_hosts::host_pattern(params.target.host(), params.target.port());
-    let id = state.insert_session(|_, remover| {
+    let trust = stored_secrets.then(|| Arc::new(NativeTrust::new(host_pattern.clone())));
+    let id = state.insert_session(trust.clone(), |_, remover| {
         let sink = ChannelSink {
             events: on_event,
             output: None,
             remover,
             host_pattern,
+            trust,
         };
         SessionHandle::spawn_deploy(params, Arc::new(sink))
     })?;
@@ -554,16 +576,31 @@ pub fn ssh_ack(
 }
 
 /// Décision de l'utilisateur sur une clé d'hôte inconnue.
+///
+/// Si la session envoie des secrets du coffre, un accord de l'interface ne fait qu'ouvrir une
+/// confirmation native, seule à pouvoir accepter la clé (ADR-061). `language` ne choisit que
+/// le texte de cette confirmation.
 #[tauri::command]
-pub fn ssh_host_key_decision(
+pub async fn ssh_host_key_decision(
     session_id: SessionId,
     accept: bool,
+    language: String,
+    app: AppHandle,
+    window: WebviewWindow,
     state: State<'_, SessionManager>,
+    gate: State<'_, HostKeyGate>,
 ) -> Result<(), AppError> {
-    state
-        .session(session_id)?
-        .decide_host_key(accept)
-        .map_err(Into::into)
+    let (session, trust) = state.session_with_trust(session_id)?;
+    let accept = host_trust::decide(
+        accept,
+        trust.as_deref(),
+        DialogLanguage::from_hint(&language),
+        &app,
+        &window,
+        &gate,
+    )
+    .await?;
+    session.decide_host_key(accept).map_err(Into::into)
 }
 
 /// Ferme une session.

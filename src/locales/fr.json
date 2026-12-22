@@ -276,6 +276,7 @@
       "session_ended": "Session terminée.",
       "session_closed": "Session fermée.",
       "session_not_found": "Cette session n'existe plus.",
+      "host_key_confirm_busy": "Une confirmation de clé d'hôte est déjà affichée, ou une vient d'être refusée. Réessayez dans quelques secondes.",
       "too_many_sessions": "Trop de sessions ouvertes. Fermez-en avant d'en ouvrir une nouvelle.",
       "auth_prompt_invalid": "Le serveur a envoyé une demande d'authentification anormale (trop de questions) : connexion interrompue.",
       "auth_prompt_timeout": "Pas de réponse aux questions du serveur dans le délai imparti.",

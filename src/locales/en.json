@@ -276,6 +276,7 @@
       "session_ended": "Session ended.",
       "session_closed": "Session closed.",
       "session_not_found": "This session no longer exists.",
+      "host_key_confirm_busy": "A host key confirmation is already shown, or one was just declined. Try again in a few seconds.",
       "too_many_sessions": "Too many open sessions. Close some before opening a new one.",
       "auth_prompt_invalid": "The server sent an abnormal authentication request (too many questions): connection aborted.",
       "auth_prompt_timeout": "No answer to the server's questions in time.",
