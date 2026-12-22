@@ -66,9 +66,18 @@ fn write(dir: &Path, password: &SecretString) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let path = dir.join(VAULT_FILE);
     let mut vault = if path.exists() {
+        // Garde-fou : un coffre n'est rouvert que s'il a été créé par ce banc (journal
+        // présent). Un vrai coffre ne doit jamais être modifié par erreur.
+        if !dir.join(JOURNAL_FILE).exists() {
+            return Err(format!(
+                "{VAULT_FILE} présent sans {JOURNAL_FILE} : pas un coffre du banc, refusé"
+            ));
+        }
         Vault::unlock(&path, password).map_err(vault_error)?
     } else {
-        Vault::create(&path, password, VaultData::default()).map_err(vault_error)?
+        let vault = Vault::create(&path, password, VaultData::default()).map_err(vault_error)?;
+        fs::File::create(dir.join(JOURNAL_FILE)).map_err(|e| e.to_string())?;
+        vault
     };
     let mut journal = OpenOptions::new()
         .create(true)
@@ -127,6 +136,8 @@ fn check(dir: &Path, password: &SecretString) -> Result<(), String> {
     };
     let found = counter(&vault);
     println!("lu depuis : {source} ; compteur {found} ; dernier acquitté {acknowledged}");
+    // Ligne lue par le script du lab pour vérifier que des sauvegardes ont bien eu lieu.
+    println!("ACQUITTES={acknowledged}");
     // Le coffre peut avoir une sauvegarde d'avance sur le journal (coupure entre les deux),
     // jamais de retard : une sauvegarde acquittée doit survivre à la coupure.
     if found < acknowledged {

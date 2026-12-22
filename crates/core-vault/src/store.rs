@@ -878,8 +878,9 @@ mod tests {
         let (path, _) = create(dir.path());
         let original = fs::read(&path).unwrap();
         // Magie, version, KDF et paramètres : refusés à la lecture, sans dérivation, dès qu'ils
-        // sortent des valeurs admises. Le sel, lui, n'a pas de valeur interdite : chaque octet
-        // change la KEK et l'AAD, d'où une vraie dérivation par octet (16 dérivations).
+        // sortent des valeurs admises. Un paramètre qui reste admis (mémoire un peu plus
+        // grande) et chaque octet du sel changent la KEK : vraie dérivation, puis refus
+        // (18 dérivations en tout).
         for position in 0..HEADER_LEN {
             let mut bytes = original.clone();
             bytes[position] ^= 0x80;
@@ -909,7 +910,7 @@ mod tests {
         let dek_part = HEADER_LEN..HEADER_LEN + NONCE_LEN + WRAPPED_DEK_LEN;
         let data_part = HEADER_LEN + NONCE_LEN + WRAPPED_DEK_LEN..a_bytes.len();
 
-        // En-tête de A + DEK chiffrée de B : la DEK de B est liée à l'en-tête de B (AAD).
+        // En-tête de A + DEK chiffrée de B : la KEK de A (autre sel) n'ouvre pas la DEK de B.
         let mut mixed = a_bytes.clone();
         mixed[dek_part.clone()].copy_from_slice(&b_bytes[dek_part]);
         fs::write(&a, &mixed).unwrap();
@@ -924,6 +925,23 @@ mod tests {
         fs::write(&a, &mixed).unwrap();
         assert_eq!(
             Vault::unlock(&a, &secret(PASSWORD)).err(),
+            Some(VaultError::WrongPasswordOrCorrupted)
+        );
+    }
+
+    #[test]
+    fn the_payload_is_bound_to_the_header() {
+        // Isole la liaison par l'AAD : la bonne DEK, mais un en-tête différent (sel modifié)
+        // pour ouvrir les données. Sans AAD, les données s'ouvriraient.
+        let dir = tempfile::tempdir().unwrap();
+        let (original, kek) = original_and_kek(dir.path());
+        let mut file =
+            EncryptedVault::read_from(&mut &original[..], original.len() as u64).unwrap();
+        let dek = crypto::unwrap_key(&kek, &file.dek_nonce, &file.header_bytes, &file.wrapped_dek)
+            .unwrap();
+        file.header_bytes[HEADER_LEN - 1] ^= 0x01;
+        assert_eq!(
+            Vault::open_with_dek(PathBuf::from("mémoire"), file, dek).err(),
             Some(VaultError::WrongPasswordOrCorrupted)
         );
     }
@@ -950,8 +968,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (path, mut vault) = create(dir.path());
         let before = fs::read(&path).unwrap();
-        // Coupure simulée : la copie `.bak` ne peut pas être écrite (un dossier occupe son
-        // nom). Fonctionne aussi en root, contrairement à un dossier en lecture seule.
+        // Échec simulé à la première étape de la sauvegarde : la copie `.bak` ne peut pas être
+        // écrite (un dossier occupe son nom), donc le fichier principal n'est pas touché. Une
+        // coupure plus tard est couverte par l'écriture atomique (`persist`) et par le banc
+        // du lab. Fonctionne aussi en root, contrairement à un dossier en lecture seule.
         fs::create_dir(backup_path(&path)).unwrap();
         let result = vault.update(|data| data.upsert_group(None, "Perdu").map(|_| ()));
         assert_eq!(result, Err(VaultError::Io));
