@@ -21,7 +21,7 @@ use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::commands::host_trust::{self, HostKeyGate};
+use crate::commands::host_trust::{self, HostKeyGate, ServerKind};
 use crate::commands::url::DialogLanguage;
 use crate::error::AppError;
 use crate::state::{KeyFileId, NativeTrust, SessionId, SessionManager, SessionRemover};
@@ -594,6 +594,7 @@ pub async fn ssh_host_key_decision(
     let accept = host_trust::decide(
         accept,
         trust.as_deref(),
+        ServerKind::Ssh,
         DialogLanguage::from_hint(&language),
         &app,
         &window,

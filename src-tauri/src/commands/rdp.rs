@@ -15,16 +15,20 @@ use core_rdp::native::{
     InputEvent, MouseButton, NativeEvent, NativeParams, NativeSession, NativeSink, Stage,
 };
 use core_rdp::{ActiveCredentials, RdpError, RdpProcess, RdpTarget, Resolution};
+use core_ssh::known_hosts::KeyInfo;
 use core_vault::{EntryId, HostProtocol, RdpResolution, VaultData};
 use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, InvokeResponseBody};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use zeroize::Zeroizing;
 
+use crate::commands::host_trust::{self, HostKeyGate, ServerKind};
+use crate::commands::url::DialogLanguage;
 use crate::error::AppError;
 use crate::settings::SettingsStore;
+use crate::state::NativeTrust;
 use crate::vault_state::VaultState;
 
 /// Clients RDP lancés en même temps au plus.
@@ -164,7 +168,14 @@ pub const MAX_NATIVE_SESSIONS: usize = 8;
 /// Identifiant opaque d'une session intégrée.
 pub type RdpSessionId = u64;
 
-type NativeMap = Arc<Mutex<HashMap<RdpSessionId, Arc<NativeSession>>>>;
+type NativeMap = Arc<Mutex<HashMap<RdpSessionId, NativeEntry>>>;
+
+/// Session intégrée et, si elle utilise le mot de passe du coffre, sa garde de confiance :
+/// un certificat inconnu n'est alors accepté que par une confirmation native (ADR-061).
+struct NativeEntry {
+    session: Arc<NativeSession>,
+    trust: Option<Arc<NativeTrust>>,
+}
 
 /// Sessions intégrées, fermées au verrouillage et à la fermeture de l'application.
 #[derive(Default)]
@@ -174,21 +185,31 @@ pub struct RdpSessions {
 }
 
 impl RdpSessions {
-    fn lock(&self) -> Result<MutexGuard<'_, HashMap<RdpSessionId, Arc<NativeSession>>>, AppError> {
+    fn lock(&self) -> Result<MutexGuard<'_, HashMap<RdpSessionId, NativeEntry>>, AppError> {
         self.sessions.lock().map_err(|_| AppError::INTERNAL)
     }
 
     fn session(&self, id: RdpSessionId) -> Result<Arc<NativeSession>, AppError> {
         self.lock()?
             .get(&id)
-            .cloned()
+            .map(|entry| entry.session.clone())
+            .ok_or(AppError::SESSION_NOT_FOUND)
+    }
+
+    fn session_with_trust(
+        &self,
+        id: RdpSessionId,
+    ) -> Result<(Arc<NativeSession>, Option<Arc<NativeTrust>>), AppError> {
+        self.lock()?
+            .get(&id)
+            .map(|entry| (entry.session.clone(), entry.trust.clone()))
             .ok_or(AppError::SESSION_NOT_FOUND)
     }
 
     /// Ferme toutes les sessions intégrées (les moteurs sont arrêtés).
     pub fn close_all(&self) {
         let sessions: Vec<_> = match self.sessions.lock() {
-            Ok(mut sessions) => sessions.drain().map(|(_, s)| s).collect(),
+            Ok(mut sessions) => sessions.drain().map(|(_, entry)| entry.session).collect(),
             Err(_) => return,
         };
         for session in sessions {
@@ -231,6 +252,8 @@ struct NativeChannelSink {
     clipboard: bool,
     sessions: NativeMap,
     id: RdpSessionId,
+    /// Garde si le mot de passe vient du coffre (ADR-061).
+    trust: Option<Arc<NativeTrust>>,
 }
 
 impl NativeSink for NativeChannelSink {
@@ -242,10 +265,18 @@ impl NativeSink for NativeChannelSink {
                     Stage::Authenticating => "authenticating",
                 },
             },
-            NativeEvent::CertificateUnknown { sha256 } => RdpEventDto::CertificateUnknown {
-                sha256,
-                endpoint: self.endpoint.clone(),
-            },
+            NativeEvent::CertificateUnknown { sha256 } => {
+                if let Some(trust) = &self.trust {
+                    trust.record(KeyInfo {
+                        algorithm: "SHA-256".into(),
+                        fingerprint: sha256.clone(),
+                    });
+                }
+                RdpEventDto::CertificateUnknown {
+                    sha256,
+                    endpoint: self.endpoint.clone(),
+                }
+            }
             NativeEvent::CertificateChanged {
                 expected,
                 presented,
@@ -334,6 +365,7 @@ pub async fn rdp_native_open(
     sessions: State<'_, RdpSessions>,
 ) -> Result<RdpSessionId, AppError> {
     let (target, stored) = vault.read(|vault| rdp_target(vault.data(), host_id))?;
+    let stored_secret = stored.is_some();
     let password = native_password(stored, password)?;
     vault.touch();
     let engine = engine_path()?;
@@ -352,6 +384,7 @@ pub async fn rdp_native_open(
         return Err(AppError::TOO_MANY_SESSIONS);
     }
     let id = sessions.next_id.fetch_add(1, Ordering::Relaxed) + 1;
+    let trust = stored_secret.then(|| Arc::new(NativeTrust::new(endpoint.clone())));
     let sink = NativeChannelSink {
         app: app.clone(),
         events: on_event,
@@ -360,11 +393,18 @@ pub async fn rdp_native_open(
         clipboard,
         sessions: sessions.sessions.clone(),
         id,
+        trust: trust.clone(),
     };
     // Le verrou est tenu pendant le lancement : une fin immédiate de la session (moteur
     // absent) ne peut pas retirer l'entrée avant son insertion.
     let session = NativeSession::spawn(&engine, params, store, Arc::new(sink))?;
-    map.insert(id, Arc::new(session));
+    map.insert(
+        id,
+        NativeEntry {
+            session: Arc::new(session),
+            trust,
+        },
+    );
     drop(map);
     // Un verrouillage pendant le lancement : la session est refermée aussitôt (ADR-026).
     if !vault.is_unlocked() {
@@ -378,13 +418,32 @@ pub async fn rdp_native_open(
 }
 
 /// Décision de l'utilisateur sur un certificat inconnu.
+///
+/// Si le mot de passe vient du coffre, un accord de l'interface ne fait qu'ouvrir une
+/// confirmation native, seule à pouvoir accepter le certificat (ADR-061). `language` ne
+/// choisit que le texte de cette confirmation.
 #[tauri::command]
-pub fn rdp_native_certificate_decision(
+pub async fn rdp_native_certificate_decision(
     session_id: RdpSessionId,
     accept: bool,
+    language: String,
+    app: AppHandle,
+    window: WebviewWindow,
     sessions: State<'_, RdpSessions>,
+    gate: State<'_, HostKeyGate>,
 ) -> Result<(), AppError> {
-    Ok(sessions.session(session_id)?.answer_certificate(accept)?)
+    let (session, trust) = sessions.session_with_trust(session_id)?;
+    let accept = host_trust::decide(
+        accept,
+        trust.as_deref(),
+        ServerKind::Rdp,
+        DialogLanguage::from_hint(&language),
+        &app,
+        &window,
+        &gate,
+    )
+    .await?;
+    Ok(session.answer_certificate(accept)?)
 }
 
 /// Bouton de souris tel qu'envoyé par l'interface.
@@ -529,11 +588,11 @@ pub fn rdp_native_close(
     session_id: RdpSessionId,
     sessions: State<'_, RdpSessions>,
 ) -> Result<(), AppError> {
-    let session = sessions
+    let entry = sessions
         .lock()?
         .remove(&session_id)
         .ok_or(AppError::SESSION_NOT_FOUND)?;
-    session.close();
+    entry.session.close();
     Ok(())
 }
 
