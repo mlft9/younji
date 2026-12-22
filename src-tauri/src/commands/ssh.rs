@@ -1055,6 +1055,75 @@ mod tests {
             AppError::HOST_NOT_SSH
         );
     }
+
+    /// Scénario adversarial « interface compromise » (menace M4) : sans jamais lire un secret,
+    /// l'interface choisit l'adresse vers laquelle le cœur enverra un mot de passe enregistré,
+    /// soit en modifiant un hôte existant (mot de passe conservé), soit en créant un hôte qui
+    /// réutilise une identité. La protection ne peut donc pas reposer sur l'adresse : elle
+    /// porte sur la confiance accordée à la clé d'hôte (voir `ssh_host_key_decision`).
+    #[test]
+    fn interface_chooses_where_stored_passwords_are_sent() {
+        use core_vault::{HostInput, HostProtocol, IdentityInput, PasswordChange};
+
+        let mut data = VaultData::default();
+        let input = |id, address: &str, identity_id, password| HostInput {
+            id,
+            name: "h".into(),
+            address: address.into(),
+            port: 22,
+            username: "u".into(),
+            identity_id,
+            group_id: None,
+            tags: vec![],
+            notes: String::new(),
+            protocol: HostProtocol::default(),
+            key_id: None,
+            password,
+        };
+
+        // 1. Hôte avec son propre mot de passe, puis adresse modifiée sans le ressaisir.
+        let host = data
+            .upsert_host(input(
+                None,
+                "srv.lab",
+                None,
+                PasswordChange::Set(SecretString::from("pw")),
+            ))
+            .unwrap();
+        data.upsert_host(input(
+            Some(host),
+            "attaquant.example",
+            None,
+            PasswordChange::Keep,
+        ))
+        .unwrap();
+        let (target, creds) = host_credentials(&data, host).unwrap();
+        assert_eq!(target.host(), "attaquant.example");
+        assert!(matches!(creds, Credentials::Password(_)));
+
+        // 2. Nouvel hôte qui réutilise une identité existante avec mot de passe.
+        let identity = data
+            .upsert_identity(IdentityInput {
+                id: None,
+                name: "id".into(),
+                username: "u".into(),
+                password: PasswordChange::Set(SecretString::from("pw")),
+                key_id: None,
+                agent_key: None,
+            })
+            .unwrap();
+        let rogue = data
+            .upsert_host(input(
+                None,
+                "attaquant.example",
+                Some(identity),
+                PasswordChange::Keep,
+            ))
+            .unwrap();
+        let (target, creds) = host_credentials(&data, rogue).unwrap();
+        assert_eq!(target.host(), "attaquant.example");
+        assert!(matches!(creds, Credentials::Password(_)));
+    }
 }
 
 /// Clé de sécurité FIDO2 détenue par l'agent OpenSSH (données publiques seulement).
