@@ -70,6 +70,12 @@ impl RdpClients {
         }
     }
 
+    fn forget(&self, endpoint: &str) {
+        if let Ok(mut confirmed) = self.confirmed.lock() {
+            confirmed.remove(endpoint);
+        }
+    }
+
     /// Arrête tous les clients lancés et supprime leurs traces (identifiants, fichiers). Les
     /// confirmations d'envoi du mot de passe sont oubliées.
     pub fn terminate_all(&self) {
@@ -179,11 +185,14 @@ pub async fn rdp_launch(
         if !host_trust::confirm_launch(&endpoint, language, &app, &window, &gate).await? {
             return Err(AppError::RDP_LAUNCH_DECLINED);
         }
-        // Un verrouillage pendant la confirmation l'annule (ADR-026) : rien n'est retenu.
+        // Un verrouillage pendant la confirmation l'annule (ADR-026) : rien n'est retenu. On
+        // inscrit avant de vérifier : le verrouillage prend le coffre puis vide l'ensemble,
+        // donc, dans tout ordre d'exécution, l'accord ne survit pas au verrouillage.
+        clients.confirm(endpoint.clone());
         if !vault.is_unlocked() {
+            clients.forget(&endpoint);
             return Err(AppError::VAULT_LOCKED);
         }
-        clients.confirm(endpoint.clone());
     }
     let (target, password) = vault.read(|vault| rdp_target(vault.data(), host_id))?;
     // L'hôte a pu être modifié pendant la confirmation : l'accord ne vaut que pour l'adresse
