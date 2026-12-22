@@ -10,6 +10,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 - SSH : échange de clés hybride post-quantique `sntrup761x25519-sha512` ajouté juste après `mlkem768x25519-sha256` (russh 0.66.1). Face à OpenSSH 9.0 à 9.8 (Debian 12, Ubuntu 24.04), la session était négociée en curve25519 classique ; elle est désormais protégée contre l'enregistrement pour un déchiffrement quantique futur (ADR-056).
 - RDP intégré : le moteur propose l'échange de clés hybride `X25519MLKEM768` en premier (TLS 1.3), grâce au passage de rustls sur la pile aws-lc-rs (la pile ring n'a aucun algorithme post-quantique). Repli automatique sur X25519 face à un serveur qui ne le gère pas (ADR-056).
 
+### Tests
+- **Tests adversariaux du coffre** : chaque bit modifié, chaque troncature, chaque octet d'en-tête et l'échange de parties entre deux coffres sont refusés. Une écriture impossible laisse le fichier précédent intact. Une limite connue est documentée et testée : le retour à une ancienne version intacte du coffre n'est pas détecté.
+- **Banc de coupure électrique** pour le lab Proxmox (`tests/lab/power-cut.sh` et l'exemple `power_cut` de `core-vault`) : vérifie qu'aucune sauvegarde confirmée n'est perdue après un arrêt brutal de la VM.
+
 ### Corrigé
 - **Site younji.fr sur mobile** : en-tête sur une ligne avec menu dépliant (sans JavaScript), accroche plus compacte, téléchargements en cartes au lieu d'un tableau coupé, commandes de vérification qui reviennent à la ligne. Vérifié à 375, 768 et 1280 px sans débordement horizontal.
 - Écran de déverrouillage : après plusieurs mots de passe faux, un compte à rebours indique quand un nouvel essai est possible, et les boutons « Déverrouiller » et « Windows Hello » (ou trousseau) restent grisés pendant l'attente. Auparavant, un clic sur Windows Hello attendait en silence jusqu'à 30 s avant que la fenêtre du PIN s'ouvre. Le délai progressif est inchangé : il court désormais à partir du dernier échec, ce qui garde le même écart minimal entre deux essais.

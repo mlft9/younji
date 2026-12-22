@@ -166,3 +166,13 @@ docker run -d --rm --name younji-sshd -p 127.0.0.1:2222:22 \
   --env-file "$dir/sshd.env" -v "$dir/authorized_keys:/keys/authorized_keys:ro" younji-sshd
 ```
 Puis, dans `.env.test` : `YOUNJI_TEST_SSH_HOST=127.0.0.1`, `YOUNJI_TEST_SSH_PORT=2222`, `YOUNJI_TEST_SSH_USER=testpwd`, le mot de passe de `sshd.env`, `YOUNJI_TEST_SSH_KEY_USER=testkey` et les chemins des clés. Arrête le conteneur avec `docker stop younji-sshd`.
+
+## 7. Coupure de courant pendant une sauvegarde du coffre
+
+Test adversarial (lot 2) : un coffre modifié en boucle doit rester lisible après un arrêt électrique, et aucune sauvegarde confirmée ne doit être perdue. Le test Rust ne peut pas simuler une vraie coupure : le cache disque du système d'exploitation n'est vidé que par la VM.
+
+1. Dans la VM de test (Linux, puis Windows), compiler le banc : `cargo build --release -p core-vault --example power_cut`. Ne jamais le lancer sur une machine qui a un vrai coffre.
+2. Sur l'hôte Proxmox, copier `tests/lab/power-cut.sh` et définir les variables décrites en tête du script (`YOUNJI_LAB_VMID`, `YOUNJI_LAB_SSH`, `YOUNJI_LAB_BIN`, `YOUNJI_LAB_DIR`, `YOUNJI_LAB_SHELL=powershell` pour Windows, et `YOUNJI_TEST_VAULT_PASSWORD`, un mot de passe dédié au lab).
+3. Lancer `./power-cut.sh`. À chaque tour, le script coupe la VM brutalement (`qm stop`) après 2 à 10 s d'écritures, la redémarre et vérifie le coffre. Il s'arrête au premier échec.
+
+Résultat attendu : « OK : 50 coupures sans perte ». Un échec signale soit un coffre illisible (avec sa copie `.bak`), soit une sauvegarde confirmée perdue. Le second cas est le plus probable sous Windows, où le renommage n'est pas rendu durable par un `fsync` du dossier (`SECURITE.md` §3.6). Noter le système, le type de disque virtuel et son mode de cache.

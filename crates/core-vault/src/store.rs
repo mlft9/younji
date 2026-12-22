@@ -806,4 +806,217 @@ mod tests {
         assert_eq!(mode(&backup_path(&path)), 0o600);
         assert_eq!(mode(path.parent().unwrap()), 0o700);
     }
+
+    // ------------------------------------------------------------------ tests adversariaux
+    // Coffre volontairement altéré et coupure pendant une sauvegarde (plan de tests
+    // adversariaux, lot 2). Argon2id coûte cher : la KEK est dérivée une seule fois, puis
+    // chaque variante du fichier suit exactement le chemin de `Vault::unlock` après la
+    // dérivation (lecture du format, ouverture de la DEK, des données, puis contrôle du
+    // modèle). L'en-tête, qui change la dérivation, est couvert à part.
+
+    /// Ouvre un fichier de coffre en mémoire avec une KEK déjà dérivée.
+    fn open_with_kek(bytes: &[u8], kek: &SecretKey) -> Result<Vault, VaultError> {
+        let file = EncryptedVault::read_from(&mut &bytes[..], bytes.len() as u64)?;
+        let dek = crypto::unwrap_key(kek, &file.dek_nonce, &file.header_bytes, &file.wrapped_dek)?;
+        Vault::open_with_dek(PathBuf::from("mémoire"), file, dek)
+    }
+
+    /// Fichier d'origine et sa KEK (une seule dérivation).
+    fn original_and_kek(dir: &Path) -> (Vec<u8>, SecretKey) {
+        let (path, _) = create(dir);
+        let bytes = fs::read(&path).unwrap();
+        let file = EncryptedVault::read(&path).unwrap();
+        let kek = crypto::derive_kek(&secret(PASSWORD), &file.header).unwrap();
+        assert!(open_with_kek(&bytes, &kek).is_ok(), "témoin");
+        (bytes, kek)
+    }
+
+    /// Seules erreurs admises face à un fichier altéré : génériques, sans indice.
+    fn is_generic_refusal(result: &Result<Vault, VaultError>) -> bool {
+        matches!(
+            result,
+            Err(VaultError::WrongPasswordOrCorrupted | VaultError::InvalidFile)
+        )
+    }
+
+    #[test]
+    fn every_flipped_bit_after_the_header_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let (original, kek) = original_and_kek(dir.path());
+        for position in HEADER_LEN..original.len() {
+            for bit in 0..8 {
+                let mut bytes = original.clone();
+                bytes[position] ^= 1 << bit;
+                assert!(
+                    is_generic_refusal(&open_with_kek(&bytes, &kek)),
+                    "octet {position}, bit {bit}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_truncation_and_any_appended_byte_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let (original, kek) = original_and_kek(dir.path());
+        for len in 0..original.len() {
+            assert!(
+                is_generic_refusal(&open_with_kek(&original[..len], &kek)),
+                "longueur {len}"
+            );
+        }
+        for extra in [0x00, 0xFF] {
+            let mut bytes = original.clone();
+            bytes.push(extra);
+            assert!(is_generic_refusal(&open_with_kek(&bytes, &kek)));
+        }
+    }
+
+    #[test]
+    fn every_header_byte_is_checked_before_or_by_the_derivation() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, _) = create(dir.path());
+        let original = fs::read(&path).unwrap();
+        // Magie, version, KDF et paramètres : refusés à la lecture, sans dérivation, dès qu'ils
+        // sortent des valeurs admises. Un paramètre qui reste admis (mémoire un peu plus
+        // grande) et chaque octet du sel changent la KEK : vraie dérivation, puis refus
+        // (18 dérivations en tout).
+        for position in 0..HEADER_LEN {
+            let mut bytes = original.clone();
+            bytes[position] ^= 0x80;
+            fs::write(&path, &bytes).unwrap();
+            let result = Vault::unlock(&path, &secret(PASSWORD));
+            assert!(
+                is_generic_refusal(&result)
+                    || matches!(
+                        result,
+                        Err(VaultError::UnsupportedVersion | VaultError::KdfParamsRejected)
+                    ),
+                "octet d'en-tête {position}"
+            );
+        }
+    }
+
+    #[test]
+    fn parts_swapped_between_two_vaults_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = dir.path().join("a").join("vault.younji");
+        let b = dir.path().join("b").join("vault.younji");
+        // Même mot de passe, mêmes données : seuls le sel, les nonces et les clés diffèrent.
+        Vault::create(&a, &secret(PASSWORD), sample_data()).unwrap();
+        Vault::create(&b, &secret(PASSWORD), sample_data()).unwrap();
+        let a_bytes = fs::read(&a).unwrap();
+        let b_bytes = fs::read(&b).unwrap();
+        let dek_part = HEADER_LEN..HEADER_LEN + NONCE_LEN + WRAPPED_DEK_LEN;
+        let data_part = HEADER_LEN + NONCE_LEN + WRAPPED_DEK_LEN..a_bytes.len();
+
+        // En-tête de A + DEK chiffrée de B : la KEK de A (autre sel) n'ouvre pas la DEK de B.
+        let mut mixed = a_bytes.clone();
+        mixed[dek_part.clone()].copy_from_slice(&b_bytes[dek_part]);
+        fs::write(&a, &mixed).unwrap();
+        assert_eq!(
+            Vault::unlock(&a, &secret(PASSWORD)).err(),
+            Some(VaultError::WrongPasswordOrCorrupted)
+        );
+
+        // En-tête et DEK de A + données de B : chiffrées avec une autre DEK.
+        let mut mixed = a_bytes[..data_part.start].to_vec();
+        mixed.extend_from_slice(&b_bytes[data_part.start..]);
+        fs::write(&a, &mixed).unwrap();
+        assert_eq!(
+            Vault::unlock(&a, &secret(PASSWORD)).err(),
+            Some(VaultError::WrongPasswordOrCorrupted)
+        );
+    }
+
+    #[test]
+    fn the_payload_is_bound_to_the_header() {
+        // Isole la liaison par l'AAD : la bonne DEK, mais un en-tête différent (sel modifié)
+        // pour ouvrir les données. Sans AAD, les données s'ouvriraient.
+        let dir = tempfile::tempdir().unwrap();
+        let (original, kek) = original_and_kek(dir.path());
+        let mut file =
+            EncryptedVault::read_from(&mut &original[..], original.len() as u64).unwrap();
+        let dek = crypto::unwrap_key(&kek, &file.dek_nonce, &file.header_bytes, &file.wrapped_dek)
+            .unwrap();
+        file.header_bytes[HEADER_LEN - 1] ^= 0x01;
+        assert_eq!(
+            Vault::open_with_dek(PathBuf::from("mémoire"), file, dek).err(),
+            Some(VaultError::WrongPasswordOrCorrupted)
+        );
+    }
+
+    /// Limite assumée (SECURITE.md §3.6) : une version **antérieure** du même coffre, intacte,
+    /// s'ouvre toujours. Le chiffrement authentifié prouve qu'un fichier vient de ce mot de
+    /// passe, pas qu'il est le plus récent. Ce test documente la limite : s'il échoue, une
+    /// protection contre le retour arrière a été ajoutée et la documentation doit suivre.
+    #[test]
+    fn rollback_to_an_older_intact_version_is_not_detected() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, mut vault) = create(dir.path());
+        let older = fs::read(&path).unwrap();
+        vault
+            .update(|data| data.upsert_group(None, "Ajouté plus tard").map(|_| ()))
+            .unwrap();
+        fs::write(&path, &older).unwrap();
+        let reopened = Vault::unlock(&path, &secret(PASSWORD)).unwrap();
+        assert!(reopened.data().groups().is_empty());
+    }
+
+    #[test]
+    fn a_failed_write_keeps_the_previous_file_and_the_data() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, mut vault) = create(dir.path());
+        let before = fs::read(&path).unwrap();
+        // Échec simulé à la première étape de la sauvegarde : la copie `.bak` ne peut pas être
+        // écrite (un dossier occupe son nom), donc le fichier principal n'est pas touché. Une
+        // coupure plus tard est couverte par l'écriture atomique (`persist`) et par le banc
+        // du lab. Fonctionne aussi en root, contrairement à un dossier en lecture seule.
+        fs::create_dir(backup_path(&path)).unwrap();
+        let result = vault.update(|data| data.upsert_group(None, "Perdu").map(|_| ()));
+        assert_eq!(result, Err(VaultError::Io));
+        assert!(
+            vault.data().groups().is_empty(),
+            "données en mémoire restaurées"
+        );
+        assert_eq!(fs::read(&path).unwrap(), before, "fichier précédent intact");
+        assert!(Vault::unlock(&path, &secret(PASSWORD)).is_ok());
+    }
+
+    #[test]
+    fn temporary_files_left_by_a_crash_do_not_block_anything() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, mut vault) = create(dir.path());
+        // Fichier temporaire laissé par un arrêt brutal entre l'écriture et le renommage :
+        // contenu partiel, même dossier.
+        let partial = &fs::read(&path).unwrap()[..FIXED_LEN / 2];
+        fs::write(dir.path().join(".tmpCRASH1"), partial).unwrap();
+        vault
+            .update(|data| data.upsert_group(None, "Après plantage").map(|_| ()))
+            .unwrap();
+        let reopened = Vault::unlock(&path, &secret(PASSWORD)).unwrap();
+        assert_eq!(reopened.data().groups().len(), 1);
+    }
+
+    #[test]
+    fn a_damaged_vault_can_be_recovered_from_its_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, mut vault) = create(dir.path());
+        vault
+            .update(|data| data.upsert_group(None, "Groupe").map(|_| ()))
+            .unwrap();
+        // Fichier principal tronqué (disque plein, écriture non atomique par un outil tiers) :
+        // il est refusé, la copie `.bak` (version précédente) s'ouvre.
+        let bytes = fs::read(&path).unwrap();
+        fs::write(&path, &bytes[..bytes.len() / 2]).unwrap();
+        assert!(is_generic_refusal(&Vault::unlock(&path, &secret(PASSWORD))));
+        let backup = Vault::unlock(backup_path(&path), &secret(PASSWORD)).unwrap();
+        assert!(backup.data().groups().is_empty());
+        // Coffre absent, copie présente : création refusée pour ne pas l'écraser.
+        fs::remove_file(&path).unwrap();
+        assert_eq!(
+            Vault::create(&path, &secret(PASSWORD), VaultData::default()).err(),
+            Some(VaultError::BackupOnly)
+        );
+    }
 }
