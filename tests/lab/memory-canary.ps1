@@ -1,4 +1,4 @@
-# Recherche d'un secret « canari » dans la mémoire de Younji après verrouillage (plan de tests
+﻿# Recherche d'un secret « canari » dans la mémoire de Younji après verrouillage (plan de tests
 # adversariaux, lot 3). Windows, dans la VM `younji-win`. Voir ENVIRONNEMENT_DE_TEST.md §8.
 #
 # Les canaris sont des valeurs uniques choisies pour ce test (jamais un vrai mot de passe),
@@ -17,7 +17,7 @@ $ids = @($app.Id)
 $all = Get-CimInstance Win32_Process
 do {
   $added = @($all | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId })
-  $ids += $added.ProcessId
+  if ($added.Count -gt 0) { $ids += @($added | ForEach-Object ProcessId) }
 } while ($added.Count -gt 0)
 
 $canaries = @()
@@ -29,26 +29,32 @@ while ($true) {
 }
 if ($canaries.Count -eq 0) { Write-Error 'Aucun canari.' }
 
-function Count-Bytes([string]$path, [byte[]]$needle) {
-  # Lecture par blocs avec chevauchement : les vidages de WebView2 sont gros.
-  $count = 0; $block = 64MB; $overlap = $needle.Length - 1
-  $stream = [IO.File]::OpenRead($path)
-  try {
-    $buffer = New-Object byte[] ($block + $overlap); $carry = 0
-    while (($read = $stream.Read($buffer, $carry, $block)) -gt 0) {
-      $len = $carry + $read
-      for ($i = [Array]::IndexOf($buffer, $needle[0], 0, $len); $i -ge 0 -and $i -le $len - $needle.Length; $i = [Array]::IndexOf($buffer, $needle[0], $i + 1, $len - $i - 1)) {
-        $match = $true
-        for ($j = 1; $j -lt $needle.Length; $j++) { if ($buffer[$i + $j] -ne $needle[$j]) { $match = $false; break } }
-        if ($match) { $count++ }
-        if ($i + 1 -ge $len) { break }
+# Recherche compilée (C#) : une boucle PowerShell serait trop lente sur des vidages WebView2
+# de plusieurs centaines de Mio. Lecture par blocs avec chevauchement.
+Add-Type -TypeDefinition @'
+public static class CanaryScan {
+  public static long Count(string path, byte[] needle) {
+    long count = 0; int block = 64 << 20; int overlap = needle.Length - 1;
+    byte[] buffer = new byte[block + overlap]; int carry = 0;
+    using (var stream = System.IO.File.OpenRead(path)) {
+      int read;
+      while ((read = stream.Read(buffer, carry, block)) > 0) {
+        int len = carry + read;
+        for (int i = 0; i + needle.Length <= len; i++) {
+          int j = 0;
+          while (j < needle.Length && buffer[i + j] == needle[j]) j++;
+          if (j == needle.Length) count++;
+        }
+        carry = System.Math.Min(overlap, len);
+        System.Array.Copy(buffer, len - carry, buffer, 0, carry);
       }
-      $carry = [Math]::Min($overlap, $len)
-      [Array]::Copy($buffer, $len - $carry, $buffer, 0, $carry)
     }
-  } finally { $stream.Dispose() }
-  return $count
+    return count;
+  }
 }
+'@
+
+function Count-Bytes([string]$path, [byte[]]$needle) { [CanaryScan]::Count($path, $needle) }
 
 $work = Join-Path $env:TEMP ("younji-canary-" + [Guid]::NewGuid())
 New-Item -ItemType Directory -Path $work | Out-Null

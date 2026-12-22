@@ -17,9 +17,16 @@ pids=$(pgrep -x younji || true)
   echo "Younji n'est pas lancé." >&2
   exit 2
 }
-# Processus WebView (WebKitGTK) lancés par Younji.
-for pid in $pids; do
-  pids="$pids $(pgrep -P "$pid" || true)"
+# Processus WebView (WebKitGTK) lancés par Younji, à toute profondeur (avec le bac à sable
+# bubblewrap, WebKitWebProcess est un petit-enfant).
+queue=$pids
+while [ -n "$queue" ]; do
+  next=""
+  for pid in $queue; do
+    next="$next $(pgrep -P "$pid" || true)"
+  done
+  queue=$(echo $next)
+  pids="$pids $queue"
 done
 
 canaries=()
