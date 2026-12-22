@@ -941,12 +941,21 @@ mod tests {
 
     // ------------------------------------------------------------ moteur hostile ou en panne
 
+    /// Attend la fin de la session (10 s au plus) et échoue si une image ou le presse-papiers
+    /// a été transmis à l'interface entre-temps.
     async fn ended(rx: &mut mpsc::UnboundedReceiver<Seen>) -> Option<RdpError> {
-        loop {
-            if let NativeEvent::Ended { error } = next_event(rx).await {
-                return error;
+        tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                match rx.recv().await.expect("flux fermé") {
+                    Seen::Event(NativeEvent::Ended { error }) => return error,
+                    Seen::Event(_) => {}
+                    Seen::Frame(_) => panic!("image transmise à l'interface"),
+                    Seen::Clipboard(_) => panic!("presse-papiers transmis à l'interface"),
+                }
             }
-        }
+        })
+        .await
+        .expect("session pas terminée")
     }
 
     /// Ouvre une session dont le certificat est déjà connu, jusqu'à la réponse au certificat.
@@ -986,10 +995,6 @@ mod tests {
             ))))
             .await;
         assert_eq!(ended(&mut rx).await, Some(RdpError::EngineFailed));
-        assert!(
-            !std::iter::from_fn(|| rx.try_recv().ok()).any(|s| matches!(s, Seen::Clipboard(_))),
-            "presse-papiers transmis avant la session"
-        );
 
         // Image qui déborde après un redimensionnement vers un bureau plus petit.
         let (_s, mut engine, mut rx) = open_trusted().await;
@@ -1076,14 +1081,11 @@ mod tests {
         ] {
             let engine = fake_engine(dir.path(), body);
             let (_session, mut rx) = spawn_engine(&engine).await;
-            let error = tokio::time::timeout(Duration::from_secs(10), ended(&mut rx))
-                .await
-                .unwrap_or_else(|_| panic!("session pas terminée : {body}"));
-            assert_eq!(error, Some(RdpError::EngineFailed), "{body}");
+            assert_eq!(ended(&mut rx).await, Some(RdpError::EngineFailed), "{body}");
         }
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     #[tokio::test]
     async fn a_hung_engine_is_killed_when_the_session_closes() {
         let dir = tempfile::tempdir().unwrap();
@@ -1092,7 +1094,7 @@ mod tests {
         let engine = fake_engine(
             dir.path(),
             &format!(
-                "echo $$ > '{}'\ntrap '' TERM\nexec /bin/sleep 600",
+                "echo $$ > '{0}.tmp'\n/bin/mv '{0}.tmp' '{0}'\ntrap '' TERM\nexec /bin/sleep 600",
                 pid_file.display()
             ),
         );
@@ -1105,15 +1107,18 @@ mod tests {
             );
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        let pid = std::fs::read_to_string(&pid_file)
+        let pid: u32 = std::fs::read_to_string(&pid_file)
             .unwrap()
             .trim()
-            .to_owned();
+            .parse()
+            .unwrap();
+        assert!(
+            Path::new(&format!("/proc/{pid}")).exists(),
+            "témoin : moteur vivant"
+        );
         session.close();
-        let error = tokio::time::timeout(CLOSE_GRACE + Duration::from_secs(5), ended(&mut rx))
-            .await
-            .expect("session pas terminée après l'arrêt forcé");
-        assert_eq!(error, None);
+        // Délai de grâce (3 s) puis arrêt forcé, dans les 10 s d'`ended`.
+        assert_eq!(ended(&mut rx).await, None);
         // Le processus n'existe plus (tué puis attendu : pas de zombie).
         assert!(
             !Path::new(&format!("/proc/{pid}")).exists(),

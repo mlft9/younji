@@ -194,8 +194,8 @@ Test adversarial (lot 3) : après verrouillage, un mot de passe ne doit plus se 
 Test adversarial (lot 5), avec le moteur RDP intégré et `younji-win` comme serveur. Younji doit fermer la session proprement, afficher un message et rester utilisable : jamais de fenêtre figée.
 
 1. Ouvrir une session RDP intégrée vers `younji-win` et bouger la souris dans le bureau distant.
-2. **Serveur figé** : sur l'hôte Proxmox, `qm suspend <vmid de younji-win>`. Vérifier que le bouton de fermeture de l'onglet répond tout de suite, puis rouvrir la session et attendre sans fermer : la session doit finir par se terminer avec un message (délai du moteur). `qm resume <vmid>` ensuite.
-3. **Serveur arrêté brutalement** : `qm stop <vmid>` (coupure de courant simulée). Même attente : message de fin, onglet utilisable, nouvelle connexion possible une fois la VM redémarrée.
+2. **Serveur figé** : sur l'hôte Proxmox, `qm suspend <vmid de younji-win>`. Vérifier que le bouton de fermeture de l'onglet répond tout de suite. Ouvrir ensuite une **nouvelle** connexion vers la VM suspendue : elle doit échouer avec un message au bout d'environ 15 s. `qm resume <vmid>` ensuite.
+3. **Serveur arrêté brutalement** : `qm stop <vmid>` (coupure de courant simulée) pendant une session ouverte. **Limite connue** : sans activité, la session ne se termine pas d'elle-même (aucun keepalive côté moteur, voir `SECURITE.md`). Bouger la souris dans l'onglet : la session tombe au bout des retransmissions TCP (de l'ordre de la minute sous Windows, jusqu'à 15 min sous Linux). Le bouton de fermeture doit rester utilisable tout ce temps, et une nouvelle connexion doit être possible une fois la VM redémarrée.
 4. **Moteur tué** : pendant une session, tuer le processus `younji-rdp` (Gestionnaire des tâches sous Windows, `pkill younji-rdp` sous Linux). La session se termine aussitôt avec le message « moteur RDP » ; les autres onglets (SSH, autres sessions RDP) continuent.
 
-À noter dans le rapport : le système, le temps avant le message de fin à l'étape 2, et tout gel de l'interface.
+À noter dans le rapport : le système, le temps avant le message de fin aux étapes 2 et 3, et tout gel de l'interface.
