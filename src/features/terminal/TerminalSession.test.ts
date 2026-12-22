@@ -187,6 +187,21 @@ describe('TerminalSession', () => {
     expect(tab()).toMatchObject({ status: 'connected', pendingHostKey: null, errorCode: null });
   });
 
+  it('réaffiche la clé si la confirmation native est momentanément indisponible', async () => {
+    const { session, emit, tab } = await connected();
+    emit({ type: 'hostKeyUnknown', key: KEY });
+    vi.mocked(ipc.sshHostKeyDecision).mockRejectedValueOnce({
+      code: 'ssh.host_key_confirm_busy',
+    });
+
+    await session.decideHostKey(true);
+    expect(tab()).toMatchObject({
+      status: 'hostKey',
+      pendingHostKey: KEY,
+      errorCode: 'ssh.host_key_confirm_busy',
+    });
+  });
+
   it('retient les paramètres de sécurité publics annoncés à la connexion', async () => {
     const { emit, tab } = await connected();
     const security = {

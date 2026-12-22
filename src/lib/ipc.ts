@@ -152,9 +152,17 @@ export function sshAuthAnswer(
   return call<undefined>('ssh_auth_answer', { sessionId, round, answers });
 }
 
-/** Accepte ou refuse une clé d'hôte inconnue. */
+/**
+ * Accepte ou refuse une clé d'hôte inconnue. Pour un hôte du carnet avec secrets enregistrés,
+ * un accord ouvre une confirmation native affichée par le cœur (ADR-061), qui seule décide.
+ * La langue ne sert qu'à choisir le texte de cette confirmation.
+ */
 export function sshHostKeyDecision(sessionId: SessionId, accept: boolean): Promise<void> {
-  return call<undefined>('ssh_host_key_decision', { sessionId, accept });
+  return call<undefined>('ssh_host_key_decision', {
+    sessionId,
+    accept,
+    language: i18next.resolvedLanguage ?? i18next.language,
+  });
 }
 
 /** Ferme une session. */
