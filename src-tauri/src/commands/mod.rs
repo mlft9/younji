@@ -42,6 +42,8 @@ mod lock_inventory {
         "vault_touch",
         "vault_system_unlock_status",
         "vault_unlock_system",
+        // Abonnement aux événements du coffre (verrouillé, déverrouillé) : sans donnée.
+        "vault_watch",
     ];
 
     /// N'agissent que sur une session, un terminal, un client SFTP ou un dossier local déjà
@@ -59,6 +61,8 @@ mod lock_inventory {
         "term_ack",
         "term_close",
         "rdp_native_certificate_decision",
+        // Reçoit `VaultState` seulement pour signaler l'activité (`touch`).
+        "rdp_native_input",
         "rdp_native_resize",
         "rdp_native_frame_ack",
         "rdp_native_clipboard_sync",
@@ -95,8 +99,21 @@ mod lock_inventory {
         include_str!("vault.rs"),
     ];
 
-    /// Nom et paramètres de chaque fonction marquée `#[tauri::command]`.
-    fn commands() -> Vec<(String, String)> {
+    /// Appels qui ne rendent ou ne modifient le coffre que déverrouillé (sinon `vault.locked`),
+    /// ou qui vérifient eux-mêmes l'état.
+    const GUARDS: &[&str] = &[
+        ".read(",
+        ".update_blocking(",
+        ".is_unlocked()",
+        ".export_backup(",
+        ".change_password(",
+        ".enable_system_unlock(",
+        ".disable_system_unlock(",
+        ".set_auto_lock(",
+    ];
+
+    /// Nom, paramètres et corps de chaque fonction marquée `#[tauri::command]`.
+    fn commands() -> Vec<(String, String, String)> {
         let mut found = Vec::new();
         for source in SOURCES {
             for chunk in source.split("#[tauri::command]").skip(1) {
@@ -106,10 +123,14 @@ mod lock_inventory {
                 let rest = &chunk[start..];
                 let name_start = rest.find("fn ").unwrap() + 3;
                 let name_end = name_start + rest[name_start..].find(['(', '<']).unwrap();
-                let params_end = rest.find("->").unwrap_or(rest.len());
+                // La signature s'arrête à la première accolade (aucune n'apparaît dans les
+                // paramètres des commandes) ; le corps, à l'accolade fermante en colonne 0.
+                let body_start = rest.find('{').unwrap();
+                let body_end = body_start + rest[body_start..].find("\n}\n").unwrap();
                 found.push((
                     rest[name_start..name_end].to_owned(),
-                    rest[name_end..params_end].to_owned(),
+                    rest[name_end..body_start].to_owned(),
+                    rest[body_start..body_end].to_owned(),
                 ));
             }
         }
@@ -122,20 +143,25 @@ mod lock_inventory {
         assert!(commands.len() > 60, "analyse des sources à revoir");
         let without: BTreeSet<_> = WITHOUT_VAULT.iter().copied().collect();
         let scoped: BTreeSet<_> = SESSION_SCOPED.iter().copied().collect();
-        for (name, params) in &commands {
+        for (name, params, body) in &commands {
             if without.contains(name.as_str()) || scoped.contains(name.as_str()) {
                 continue;
             }
-            // Toute autre commande lit ou modifie le coffre : elle reçoit `VaultState`, dont
-            // chaque accès répond `vault.locked` coffre verrouillé (test
+            // Toute autre commande lit ou modifie le coffre : elle reçoit `VaultState` et passe
+            // par un accès qui répond `vault.locked` coffre verrouillé (test
             // `nothing_is_reachable_after_locking_even_through_objects_kept_from_before`).
+            // Vérification par le texte du code : elle attrape un oubli, pas un contournement.
             assert!(
                 params.contains("VaultState"),
                 "commande « {name} » : ni classée, ni liée au coffre"
             );
+            assert!(
+                GUARDS.iter().any(|guard| body.contains(guard)),
+                "commande « {name} » : aucun accès au coffre qui vérifie le verrouillage"
+            );
         }
         // Les listes ne citent que des commandes qui existent.
-        let names: BTreeSet<_> = commands.iter().map(|(n, _)| n.as_str()).collect();
+        let names: BTreeSet<_> = commands.iter().map(|(n, _, _)| n.as_str()).collect();
         for listed in without.union(&scoped) {
             assert!(names.contains(listed), "« {listed} » n'existe plus");
         }
