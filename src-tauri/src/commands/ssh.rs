@@ -1082,6 +1082,31 @@ mod tests {
         );
     }
 
+    /// Test adversarial « accès après verrouillage » (lot 3, ADR-026) : une connexion dont la
+    /// préparation se termine alors que le coffre vient d'être verrouillé ne survit pas. La
+    /// session est enregistrée, puis fermée aussitôt par `close_if_locked`.
+    #[tokio::test]
+    async fn a_session_started_while_the_vault_locks_is_closed_at_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = VaultState::new(dir.path().join("vault.younji"), dir.path().join("kh"));
+        assert!(!vault.is_unlocked());
+        let state = SessionManager::new(Arc::new(core_ssh::KnownHosts::new(
+            dir.path().join("known_hosts"),
+        )));
+        let result = spawn_session(
+            Target::new("127.0.0.1", 9, "u").unwrap(),
+            Credentials::Interactive,
+            TermSize::new(80, 24).unwrap(),
+            Channel::new(|_| Ok(())),
+            Channel::new(|_| Ok(())),
+            &state,
+            &vault,
+        );
+        assert_eq!(result.unwrap_err(), AppError::VAULT_LOCKED);
+        // La session (identifiant 1, le premier attribué) a déjà été retirée.
+        assert_eq!(state.session(1).unwrap_err(), AppError::SESSION_NOT_FOUND);
+    }
+
     /// Scénario adversarial « interface compromise » (menace M4) : sans jamais lire un secret,
     /// l'interface choisit l'adresse vers laquelle le cœur enverra un mot de passe enregistré,
     /// soit en modifiant un hôte existant (mot de passe conservé), soit en créant un hôte qui
