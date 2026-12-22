@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use core_ssh::known_hosts::KeyInfo;
 use core_ssh::{KnownHosts, SessionHandle};
 
 use crate::error::AppError;
@@ -21,7 +22,58 @@ pub type SessionId = u64;
 /// Identifiant opaque d'un fichier de clé choisi par l'utilisateur.
 pub type KeyFileId = u64;
 
-type Sessions = Arc<Mutex<HashMap<SessionId, Arc<SessionHandle>>>>;
+type Sessions = Arc<Mutex<HashMap<SessionId, SessionEntry>>>;
+
+/// Session enregistrée et sa garde de confiance.
+struct SessionEntry {
+    handle: Arc<SessionHandle>,
+    trust: Arc<NativeTrust>,
+}
+
+/// Garde de confiance d'une session : clé d'hôte inconnue en attente de décision.
+///
+/// Menace M4 : l'interface choisit l'hôte, donc l'adresse où partiront les secrets du coffre,
+/// et c'est elle qui transmet la décision sur une clé d'hôte inconnue. Une clé acceptée est
+/// enregistrée, puis vaut pour **toutes** les connexions suivantes, y compris celles qui
+/// utilisent des secrets du coffre. Son acceptation n'est donc jamais prise sur la seule
+/// parole de l'interface, quelle que soit la session : le cœur la fait confirmer par une
+/// fenêtre native (ADR-061). La garde retient la clé présentée par le serveur, pour que la
+/// confirmation montre l'empreinte réelle et non une empreinte fournie par l'interface.
+#[derive(Debug)]
+pub struct NativeTrust {
+    host_pattern: String,
+    pending: Mutex<Option<KeyInfo>>,
+}
+
+impl NativeTrust {
+    /// Garde pour l'hôte `host_pattern` (`hôte` ou `[hôte]:port`, déjà normalisé).
+    pub fn new(host_pattern: String) -> Self {
+        Self {
+            host_pattern,
+            pending: Mutex::new(None),
+        }
+    }
+
+    /// Hôte tel qu'il figurera dans les clés connues.
+    pub fn host_pattern(&self) -> &str {
+        &self.host_pattern
+    }
+
+    /// Retient la clé inconnue présentée par le serveur.
+    pub fn record(&self, key: KeyInfo) {
+        if let Ok(mut pending) = self.pending.lock() {
+            *pending = Some(key);
+        }
+    }
+
+    /// Clé inconnue en attente de décision, retirée de la garde (une seule confirmation).
+    pub fn take(&self) -> Option<KeyInfo> {
+        self.pending
+            .lock()
+            .ok()
+            .and_then(|mut pending| pending.take())
+    }
+}
 
 /// Sessions SSH et fichiers de clé.
 ///
@@ -62,17 +114,18 @@ impl SessionManager {
         self.next_id.fetch_add(1, Ordering::Relaxed)
     }
 
-    fn lock_sessions(
-        &self,
-    ) -> Result<MutexGuard<'_, HashMap<SessionId, Arc<SessionHandle>>>, AppError> {
+    fn lock_sessions(&self) -> Result<MutexGuard<'_, HashMap<SessionId, SessionEntry>>, AppError> {
         self.sessions.lock().map_err(|_| AppError::INTERNAL)
     }
 
     /// Enregistre une session. `start` reçoit l'identifiant attribué et un moyen de retirer la
     /// session quand elle se termine. Le verrou est tenu pendant le démarrage : une session qui
     /// échoue immédiatement ne peut pas se retirer avant d'avoir été enregistrée.
+    ///
+    /// `trust` : garde de confiance de la session ([`NativeTrust`]).
     pub fn insert_session(
         &self,
+        trust: Arc<NativeTrust>,
         start: impl FnOnce(SessionId, SessionRemover) -> SessionHandle,
     ) -> Result<SessionId, AppError> {
         let mut sessions = self.lock_sessions()?;
@@ -85,7 +138,8 @@ impl SessionManager {
             sftp: self.sftp.clone(),
             id,
         };
-        sessions.insert(id, Arc::new(start(id, remover)));
+        let handle = Arc::new(start(id, remover));
+        sessions.insert(id, SessionEntry { handle, trust });
         Ok(id)
     }
 
@@ -93,17 +147,28 @@ impl SessionManager {
     pub fn session(&self, id: SessionId) -> Result<Arc<SessionHandle>, AppError> {
         self.lock_sessions()?
             .get(&id)
-            .cloned()
+            .map(|entry| entry.handle.clone())
+            .ok_or(AppError::SESSION_NOT_FOUND)
+    }
+
+    /// Session et sa garde de confiance.
+    pub fn session_with_trust(
+        &self,
+        id: SessionId,
+    ) -> Result<(Arc<SessionHandle>, Arc<NativeTrust>), AppError> {
+        self.lock_sessions()?
+            .get(&id)
+            .map(|entry| (entry.handle.clone(), entry.trust.clone()))
             .ok_or(AppError::SESSION_NOT_FOUND)
     }
 
     /// Ferme et oublie une session.
     pub fn close_session(&self, id: SessionId) -> Result<(), AppError> {
-        let handle = self
+        let entry = self
             .lock_sessions()?
             .remove(&id)
             .ok_or(AppError::SESSION_NOT_FOUND)?;
-        handle.close();
+        entry.handle.close();
         self.sftp.close_session(id);
         Ok(())
     }
@@ -113,7 +178,7 @@ impl SessionManager {
     pub fn close_all_sessions(&self) {
         self.sftp.close_all();
         let handles: Vec<_> = match self.sessions.lock() {
-            Ok(mut sessions) => sessions.drain().map(|(_, handle)| handle).collect(),
+            Ok(mut sessions) => sessions.drain().map(|(_, entry)| entry.handle).collect(),
             Err(_) => return,
         };
         for handle in handles {

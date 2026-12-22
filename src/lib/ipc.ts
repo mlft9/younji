@@ -152,9 +152,17 @@ export function sshAuthAnswer(
   return call<undefined>('ssh_auth_answer', { sessionId, round, answers });
 }
 
-/** Accepte ou refuse une clé d'hôte inconnue. */
+/**
+ * Accepte ou refuse une clé d'hôte inconnue. Un accord ouvre une confirmation native affichée
+ * par le cœur (ADR-061), qui seule décide.
+ * La langue ne sert qu'à choisir le texte de cette confirmation.
+ */
 export function sshHostKeyDecision(sessionId: SessionId, accept: boolean): Promise<void> {
-  return call<undefined>('ssh_host_key_decision', { sessionId, accept });
+  return call<undefined>('ssh_host_key_decision', {
+    sessionId,
+    accept,
+    language: i18next.resolvedLanguage ?? i18next.language,
+  });
 }
 
 /** Ferme une session. */
@@ -221,10 +229,15 @@ export function termClose(terminalId: TerminalId): Promise<void> {
 
 /**
  * Ouvre un hôte RDP du carnet dans le client du système (mstsc, xfreerdp). Le cœur lit l'hôte
- * et son identité dans le coffre : aucun secret ne passe par l'interface.
+ * et son identité dans le coffre : aucun secret ne passe par l'interface. L'envoi du mot de
+ * passe enregistré au client est d'abord confirmé par une fenêtre native du cœur, une fois par
+ * serveur et par déverrouillage (ADR-061) ; la langue ne sert qu'à choisir son texte.
  */
 export function rdpLaunch(hostId: EntryId): Promise<RdpLaunchResult> {
-  return call<RdpLaunchResult>('rdp_launch', { hostId });
+  return call<RdpLaunchResult>('rdp_launch', {
+    hostId,
+    language: i18next.resolvedLanguage ?? i18next.language,
+  });
 }
 
 /** Rappels d'une session RDP intégrée. */
@@ -257,12 +270,20 @@ export function rdpNativeOpen(
   });
 }
 
-/** Décision sur un certificat inconnu. */
+/**
+ * Décision sur un certificat inconnu. Un accord ouvre une confirmation native affichée par le
+ * cœur (ADR-061), qui seule décide. La langue ne sert qu'à
+ * choisir le texte de cette confirmation.
+ */
 export function rdpNativeCertificateDecision(
   sessionId: RdpSessionId,
   accept: boolean,
 ): Promise<void> {
-  return call<undefined>('rdp_native_certificate_decision', { sessionId, accept });
+  return call<undefined>('rdp_native_certificate_decision', {
+    sessionId,
+    accept,
+    language: i18next.resolvedLanguage ?? i18next.language,
+  });
 }
 
 /** Événements clavier / souris (au plus 128 par appel). */

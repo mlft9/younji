@@ -6,7 +6,7 @@
 //! Le presse-papiers est lu et écrit ici, côté Rust (plugin officiel, sans permission accordée
 //! à l'interface) : le texte copié ne transite jamais par la page web.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -15,16 +15,20 @@ use core_rdp::native::{
     InputEvent, MouseButton, NativeEvent, NativeParams, NativeSession, NativeSink, Stage,
 };
 use core_rdp::{ActiveCredentials, RdpError, RdpProcess, RdpTarget, Resolution};
+use core_ssh::known_hosts::KeyInfo;
 use core_vault::{EntryId, HostProtocol, RdpResolution, VaultData};
 use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, InvokeResponseBody};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use zeroize::Zeroizing;
 
+use crate::commands::host_trust::{self, HostKeyGate, ServerKind};
+use crate::commands::url::DialogLanguage;
 use crate::error::AppError;
 use crate::settings::SettingsStore;
+use crate::state::NativeTrust;
 use crate::vault_state::VaultState;
 
 /// Clients RDP lancés en même temps au plus.
@@ -36,6 +40,9 @@ pub struct RdpClients {
     clients: Mutex<Vec<Arc<RdpProcess>>>,
     /// Identifiants temporaires Windows en cours (un seul lancement par serveur à la fois).
     active: Arc<ActiveCredentials>,
+    /// Serveurs pour lesquels l'utilisateur a confirmé, depuis le déverrouillage, l'envoi du
+    /// mot de passe du coffre au client du système (ADR-061). Oublié au verrouillage.
+    confirmed: Mutex<HashSet<String>>,
 }
 
 impl RdpClients {
@@ -51,8 +58,30 @@ impl RdpClients {
         Ok(process)
     }
 
-    /// Arrête tous les clients lancés et supprime leurs traces (identifiants, fichiers).
+    fn is_confirmed(&self, endpoint: &str) -> bool {
+        self.confirmed
+            .lock()
+            .is_ok_and(|confirmed| confirmed.contains(endpoint))
+    }
+
+    fn confirm(&self, endpoint: String) {
+        if let Ok(mut confirmed) = self.confirmed.lock() {
+            confirmed.insert(endpoint);
+        }
+    }
+
+    fn forget(&self, endpoint: &str) {
+        if let Ok(mut confirmed) = self.confirmed.lock() {
+            confirmed.remove(endpoint);
+        }
+    }
+
+    /// Arrête tous les clients lancés et supprime leurs traces (identifiants, fichiers). Les
+    /// confirmations d'envoi du mot de passe sont oubliées.
     pub fn terminate_all(&self) {
+        if let Ok(mut confirmed) = self.confirmed.lock() {
+            confirmed.clear();
+        }
         let clients: Vec<_> = match self.clients.lock() {
             Ok(mut clients) => clients.drain(..).collect(),
             Err(_) => return,
@@ -124,15 +153,55 @@ fn native_password(
 }
 
 /// Ouvre un hôte RDP du carnet dans le client du système.
+///
+/// Le client du système accepte seul un certificat inconnu (`/cert:tofu` de FreeRDP) et ne
+/// reçoit pas les empreintes connues de Younji. Avant de lui confier le mot de passe du coffre,
+/// le cœur demande une confirmation native, une fois par serveur et par déverrouillage
+/// (ADR-061) : sinon une interface compromise pourrait changer l'adresse de
+/// l'hôte et faire authentifier le client chez un attaquant. Refus : `rdp.launch_declined`.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // Une commande IPC reçoit ses paramètres un par un.
 pub async fn rdp_launch(
     host_id: EntryId,
+    language: String,
     app: AppHandle,
+    window: WebviewWindow,
     vault: State<'_, VaultState>,
     clients: State<'_, RdpClients>,
+    gate: State<'_, HostKeyGate>,
 ) -> Result<RdpLaunchDto, AppError> {
-    let (target, password) = vault.read(|vault| rdp_target(vault.data(), host_id))?;
+    // Avant la confirmation : seulement l'adresse et la présence d'un mot de passe. Le secret
+    // n'est lu qu'après, pour ne pas le garder en mémoire pendant une attente sans limite.
+    let (endpoint, has_password) = vault.read(|vault| {
+        let (target, password) = rdp_target(vault.data(), host_id)?;
+        let endpoint = core_vault::rdp_endpoint(target.address(), target.port());
+        Ok((endpoint, password.is_some()))
+    })?;
     vault.touch();
+    // Le magasin de certificats de Younji n'est pas transmis au client du système, qui tient
+    // le sien : seule une confirmation de ce déverrouillage dispense de redemander.
+    if has_password && !clients.is_confirmed(&endpoint) {
+        let language = DialogLanguage::from_hint(&language);
+        if !host_trust::confirm_launch(&endpoint, language, &app, &window, &gate).await? {
+            return Err(AppError::RDP_LAUNCH_DECLINED);
+        }
+        // Un verrouillage pendant la confirmation l'annule (ADR-026) : rien n'est retenu. On
+        // inscrit avant de vérifier : le verrouillage prend le coffre puis vide l'ensemble,
+        // donc, dans tout ordre d'exécution, l'accord ne survit pas au verrouillage.
+        clients.confirm(endpoint.clone());
+        if !vault.is_unlocked() {
+            clients.forget(&endpoint);
+            return Err(AppError::VAULT_LOCKED);
+        }
+    }
+    let (target, password) = vault.read(|vault| rdp_target(vault.data(), host_id))?;
+    // L'hôte a pu être modifié pendant la confirmation : l'accord ne vaut que pour l'adresse
+    // montrée, et un mot de passe apparu entre-temps n'a pas été confirmé.
+    if core_vault::rdp_endpoint(target.address(), target.port()) != endpoint
+        || (password.is_some() && !has_password)
+    {
+        return Err(AppError::RDP_LAUNCH_DECLINED);
+    }
     let dir = rdp_dir(&app)?;
     let active = clients.active.clone();
     // Recherche du client, écriture du fichier et de l'identifiant : hors de l'exécuteur async.
@@ -164,7 +233,14 @@ pub const MAX_NATIVE_SESSIONS: usize = 8;
 /// Identifiant opaque d'une session intégrée.
 pub type RdpSessionId = u64;
 
-type NativeMap = Arc<Mutex<HashMap<RdpSessionId, Arc<NativeSession>>>>;
+type NativeMap = Arc<Mutex<HashMap<RdpSessionId, NativeEntry>>>;
+
+/// Session intégrée et sa garde de confiance : un certificat inconnu n'est accepté que par
+/// une confirmation native (ADR-061).
+struct NativeEntry {
+    session: Arc<NativeSession>,
+    trust: Arc<NativeTrust>,
+}
 
 /// Sessions intégrées, fermées au verrouillage et à la fermeture de l'application.
 #[derive(Default)]
@@ -174,21 +250,31 @@ pub struct RdpSessions {
 }
 
 impl RdpSessions {
-    fn lock(&self) -> Result<MutexGuard<'_, HashMap<RdpSessionId, Arc<NativeSession>>>, AppError> {
+    fn lock(&self) -> Result<MutexGuard<'_, HashMap<RdpSessionId, NativeEntry>>, AppError> {
         self.sessions.lock().map_err(|_| AppError::INTERNAL)
     }
 
     fn session(&self, id: RdpSessionId) -> Result<Arc<NativeSession>, AppError> {
         self.lock()?
             .get(&id)
-            .cloned()
+            .map(|entry| entry.session.clone())
+            .ok_or(AppError::SESSION_NOT_FOUND)
+    }
+
+    fn session_with_trust(
+        &self,
+        id: RdpSessionId,
+    ) -> Result<(Arc<NativeSession>, Arc<NativeTrust>), AppError> {
+        self.lock()?
+            .get(&id)
+            .map(|entry| (entry.session.clone(), entry.trust.clone()))
             .ok_or(AppError::SESSION_NOT_FOUND)
     }
 
     /// Ferme toutes les sessions intégrées (les moteurs sont arrêtés).
     pub fn close_all(&self) {
         let sessions: Vec<_> = match self.sessions.lock() {
-            Ok(mut sessions) => sessions.drain().map(|(_, s)| s).collect(),
+            Ok(mut sessions) => sessions.drain().map(|(_, entry)| entry.session).collect(),
             Err(_) => return,
         };
         for session in sessions {
@@ -231,6 +317,8 @@ struct NativeChannelSink {
     clipboard: bool,
     sessions: NativeMap,
     id: RdpSessionId,
+    /// Garde de confiance : retient le certificat inconnu présenté (ADR-061).
+    trust: Arc<NativeTrust>,
 }
 
 impl NativeSink for NativeChannelSink {
@@ -242,10 +330,16 @@ impl NativeSink for NativeChannelSink {
                     Stage::Authenticating => "authenticating",
                 },
             },
-            NativeEvent::CertificateUnknown { sha256 } => RdpEventDto::CertificateUnknown {
-                sha256,
-                endpoint: self.endpoint.clone(),
-            },
+            NativeEvent::CertificateUnknown { sha256 } => {
+                self.trust.record(KeyInfo {
+                    algorithm: "SHA-256".into(),
+                    fingerprint: sha256.clone(),
+                });
+                RdpEventDto::CertificateUnknown {
+                    sha256,
+                    endpoint: self.endpoint.clone(),
+                }
+            }
             NativeEvent::CertificateChanged {
                 expected,
                 presented,
@@ -352,6 +446,7 @@ pub async fn rdp_native_open(
         return Err(AppError::TOO_MANY_SESSIONS);
     }
     let id = sessions.next_id.fetch_add(1, Ordering::Relaxed) + 1;
+    let trust = Arc::new(NativeTrust::new(endpoint.clone()));
     let sink = NativeChannelSink {
         app: app.clone(),
         events: on_event,
@@ -360,11 +455,18 @@ pub async fn rdp_native_open(
         clipboard,
         sessions: sessions.sessions.clone(),
         id,
+        trust: trust.clone(),
     };
     // Le verrou est tenu pendant le lancement : une fin immédiate de la session (moteur
     // absent) ne peut pas retirer l'entrée avant son insertion.
     let session = NativeSession::spawn(&engine, params, store, Arc::new(sink))?;
-    map.insert(id, Arc::new(session));
+    map.insert(
+        id,
+        NativeEntry {
+            session: Arc::new(session),
+            trust,
+        },
+    );
     drop(map);
     // Un verrouillage pendant le lancement : la session est refermée aussitôt (ADR-026).
     if !vault.is_unlocked() {
@@ -378,13 +480,31 @@ pub async fn rdp_native_open(
 }
 
 /// Décision de l'utilisateur sur un certificat inconnu.
+///
+/// Un accord de l'interface ne fait qu'ouvrir une confirmation native, seule à pouvoir
+/// accepter le certificat (ADR-061). `language` ne choisit que le texte de cette confirmation.
 #[tauri::command]
-pub fn rdp_native_certificate_decision(
+pub async fn rdp_native_certificate_decision(
     session_id: RdpSessionId,
     accept: bool,
+    language: String,
+    app: AppHandle,
+    window: WebviewWindow,
     sessions: State<'_, RdpSessions>,
+    gate: State<'_, HostKeyGate>,
 ) -> Result<(), AppError> {
-    Ok(sessions.session(session_id)?.answer_certificate(accept)?)
+    let (session, trust) = sessions.session_with_trust(session_id)?;
+    let accept = host_trust::decide(
+        accept,
+        &trust,
+        ServerKind::Rdp,
+        DialogLanguage::from_hint(&language),
+        &app,
+        &window,
+        &gate,
+    )
+    .await?;
+    Ok(session.answer_certificate(accept)?)
 }
 
 /// Bouton de souris tel qu'envoyé par l'interface.
@@ -529,11 +649,11 @@ pub fn rdp_native_close(
     session_id: RdpSessionId,
     sessions: State<'_, RdpSessions>,
 ) -> Result<(), AppError> {
-    let session = sessions
+    let entry = sessions
         .lock()?
         .remove(&session_id)
         .ok_or(AppError::SESSION_NOT_FOUND)?;
-    session.close();
+    entry.session.close();
     Ok(())
 }
 

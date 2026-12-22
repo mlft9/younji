@@ -6,6 +6,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 ## [Non publié]
 
 ### Sécurité
+- **Interface compromise (test adversarial)** : une dépendance npm piégée pouvait, sans jamais lire de secret, changer l'adresse d'un hôte, accepter elle-même la clé du nouveau serveur et faire envoyer le mot de passe enregistré à ce serveur. Toute clé d'hôte SSH ou certificat RDP inconnu doit désormais être accepté dans une fenêtre native de Younji, hors de l'interface, qui montre le serveur et l'empreinte réellement présentée. Avant de confier le mot de passe du coffre au client RDP du système, Younji demande aussi une confirmation, une fois par serveur et par déverrouillage (ADR-061).
 - SSH : échange de clés hybride post-quantique `sntrup761x25519-sha512` ajouté juste après `mlkem768x25519-sha256` (russh 0.66.1). Face à OpenSSH 9.0 à 9.8 (Debian 12, Ubuntu 24.04), la session était négociée en curve25519 classique ; elle est désormais protégée contre l'enregistrement pour un déchiffrement quantique futur (ADR-056).
 - RDP intégré : le moteur propose l'échange de clés hybride `X25519MLKEM768` en premier (TLS 1.3), grâce au passage de rustls sur la pile aws-lc-rs (la pile ring n'a aucun algorithme post-quantique). Repli automatique sur X25519 face à un serveur qui ne le gère pas (ADR-056).
 

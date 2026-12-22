@@ -21,8 +21,10 @@ use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::commands::host_trust::{self, HostKeyGate, ServerKind};
+use crate::commands::url::DialogLanguage;
 use crate::error::AppError;
-use crate::state::{KeyFileId, SessionId, SessionManager, SessionRemover};
+use crate::state::{KeyFileId, NativeTrust, SessionId, SessionManager, SessionRemover};
 use crate::vault_state::VaultState;
 
 /// Longueur maximale du nom de fichier de clé renvoyé pour l'affichage.
@@ -192,11 +194,16 @@ struct ChannelSink {
     output: Option<Channel<InvokeResponseBody>>,
     remover: SessionRemover,
     host_pattern: String,
+    /// Garde de confiance : retient la clé inconnue présentée (ADR-061).
+    trust: Arc<NativeTrust>,
 }
 
 impl SessionSink for ChannelSink {
     fn event(&self, event: SessionEvent) {
         let last = matches!(event, SessionEvent::Disconnected { .. });
+        if let SessionEvent::HostKeyUnknown { key } = &event {
+            self.trust.record(key.clone());
+        }
         let dto = SessionEventDto::from_event(event, &self.host_pattern);
         if self.events.send(dto).is_err() {
             tracing::debug!("événement de session non délivré (interface fermée)");
@@ -294,12 +301,14 @@ fn spawn_session(
         known_hosts: state.known_hosts(),
         timeouts: Timeouts::default(),
     };
-    let id = state.insert_session(|_, remover| {
+    let trust = Arc::new(NativeTrust::new(host_pattern.clone()));
+    let id = state.insert_session(trust.clone(), |_, remover| {
         let sink = ChannelSink {
             events: on_event,
             output: Some(on_output),
             remover,
             host_pattern,
+            trust,
         };
         SessionHandle::spawn(params, Arc::new(sink))
     })?;
@@ -495,12 +504,14 @@ pub fn key_deploy(
     vault.touch();
     let host_pattern =
         core_ssh::known_hosts::host_pattern(params.target.host(), params.target.port());
-    let id = state.insert_session(|_, remover| {
+    let trust = Arc::new(NativeTrust::new(host_pattern.clone()));
+    let id = state.insert_session(trust.clone(), |_, remover| {
         let sink = ChannelSink {
             events: on_event,
             output: None,
             remover,
             host_pattern,
+            trust,
         };
         SessionHandle::spawn_deploy(params, Arc::new(sink))
     })?;
@@ -554,16 +565,31 @@ pub fn ssh_ack(
 }
 
 /// Décision de l'utilisateur sur une clé d'hôte inconnue.
+///
+/// Un accord de l'interface ne fait qu'ouvrir une confirmation native, seule à pouvoir
+/// accepter la clé (ADR-061). `language` ne choisit que le texte de cette confirmation.
 #[tauri::command]
-pub fn ssh_host_key_decision(
+pub async fn ssh_host_key_decision(
     session_id: SessionId,
     accept: bool,
+    language: String,
+    app: AppHandle,
+    window: WebviewWindow,
     state: State<'_, SessionManager>,
+    gate: State<'_, HostKeyGate>,
 ) -> Result<(), AppError> {
-    state
-        .session(session_id)?
-        .decide_host_key(accept)
-        .map_err(Into::into)
+    let (session, trust) = state.session_with_trust(session_id)?;
+    let accept = host_trust::decide(
+        accept,
+        &trust,
+        ServerKind::Ssh,
+        DialogLanguage::from_hint(&language),
+        &app,
+        &window,
+        &gate,
+    )
+    .await?;
+    session.decide_host_key(accept).map_err(Into::into)
 }
 
 /// Ferme une session.
@@ -1054,6 +1080,75 @@ mod tests {
             host_credentials(&data, rdp).unwrap_err(),
             AppError::HOST_NOT_SSH
         );
+    }
+
+    /// Scénario adversarial « interface compromise » (menace M4) : sans jamais lire un secret,
+    /// l'interface choisit l'adresse vers laquelle le cœur enverra un mot de passe enregistré,
+    /// soit en modifiant un hôte existant (mot de passe conservé), soit en créant un hôte qui
+    /// réutilise une identité. La protection ne peut donc pas reposer sur l'adresse : elle
+    /// porte sur la confiance accordée à la clé d'hôte (voir `ssh_host_key_decision`).
+    #[test]
+    fn interface_chooses_where_stored_passwords_are_sent() {
+        use core_vault::{HostInput, HostProtocol, IdentityInput, PasswordChange};
+
+        let mut data = VaultData::default();
+        let input = |id, address: &str, identity_id, password| HostInput {
+            id,
+            name: "h".into(),
+            address: address.into(),
+            port: 22,
+            username: "u".into(),
+            identity_id,
+            group_id: None,
+            tags: vec![],
+            notes: String::new(),
+            protocol: HostProtocol::default(),
+            key_id: None,
+            password,
+        };
+
+        // 1. Hôte avec son propre mot de passe, puis adresse modifiée sans le ressaisir.
+        let host = data
+            .upsert_host(input(
+                None,
+                "srv.lab",
+                None,
+                PasswordChange::Set(SecretString::from("pw")),
+            ))
+            .unwrap();
+        data.upsert_host(input(
+            Some(host),
+            "attaquant.example",
+            None,
+            PasswordChange::Keep,
+        ))
+        .unwrap();
+        let (target, creds) = host_credentials(&data, host).unwrap();
+        assert_eq!(target.host(), "attaquant.example");
+        assert!(matches!(creds, Credentials::Password(_)));
+
+        // 2. Nouvel hôte qui réutilise une identité existante avec mot de passe.
+        let identity = data
+            .upsert_identity(IdentityInput {
+                id: None,
+                name: "id".into(),
+                username: "u".into(),
+                password: PasswordChange::Set(SecretString::from("pw")),
+                key_id: None,
+                agent_key: None,
+            })
+            .unwrap();
+        let rogue = data
+            .upsert_host(input(
+                None,
+                "attaquant.example",
+                Some(identity),
+                PasswordChange::Keep,
+            ))
+            .unwrap();
+        let (target, creds) = host_credentials(&data, rogue).unwrap();
+        assert_eq!(target.host(), "attaquant.example");
+        assert!(matches!(creds, Credentials::Password(_)));
     }
 }
 

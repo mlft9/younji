@@ -128,10 +128,19 @@ export function KeyDeployDialog({
     }
   }
 
-  function decideHostKey(accept: boolean) {
+  function decideHostKey(key: HostKeyInfo, accept: boolean) {
     setPhase({ kind: 'running' });
+    setError(null);
     if (session.current !== null) {
-      void sshHostKeyDecision(session.current, accept).catch(() => undefined);
+      void sshHostKeyDecision(session.current, accept).catch((failure: unknown) => {
+        const code = toAppError(failure).code;
+        // Confirmation native déjà affichée ou refusée à l'instant (ADR-061) : la clé reste
+        // en attente, la décision peut être redonnée.
+        if (code === 'ssh.host_key_confirm_busy') {
+          setError(code);
+          setPhase({ kind: 'hostKey', key });
+        }
+      });
     }
   }
 
@@ -159,7 +168,10 @@ export function KeyDeployDialog({
         host={host.address}
         port={host.port}
         hostKey={phase.key}
-        onDecision={decideHostKey}
+        errorCode={error}
+        onDecision={(accept) => {
+          decideHostKey(phase.key, accept);
+        }}
       />
     );
   }

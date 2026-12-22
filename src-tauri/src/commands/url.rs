@@ -195,9 +195,14 @@ impl LinkGate {
     /// Réserve la confirmation, ou refuse (`url.busy`) si une autre est affichée ou si un refus
     /// est trop récent.
     pub fn begin(&self, now: Instant) -> Result<GateTicket<'_>, AppError> {
+        self.begin_or(now, AppError::URL_BUSY)
+    }
+
+    /// Comme [`LinkGate::begin`], avec le code d'erreur `busy` propre à la confirmation.
+    pub fn begin_or(&self, now: Instant, busy: AppError) -> Result<GateTicket<'_>, AppError> {
         let mut state = self.inner.lock().map_err(|_| AppError::INTERNAL)?;
         if state.pending || state.blocked_until.is_some_and(|until| now < until) {
-            return Err(AppError::URL_BUSY);
+            return Err(busy);
         }
         state.pending = true;
         state.blocked_until = None;
@@ -230,8 +235,8 @@ impl Drop for GateTicket<'_> {
     }
 }
 
-/// Affiche la confirmation native et attend la réponse.
-async fn ask(
+/// Affiche la confirmation native et attend la réponse. Vrai seulement pour le bouton d'accord.
+pub(crate) async fn ask(
     app: &AppHandle,
     window: &WebviewWindow,
     text: &ConfirmText,

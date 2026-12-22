@@ -466,11 +466,21 @@ export class TerminalSession {
   /** Décision sur une clé d'hôte inconnue. */
   async decideHostKey(accept: boolean): Promise<void> {
     if (this.sessionId === null) return;
-    this.update({ pendingHostKey: null, status: accept ? 'authenticating' : 'connecting' });
+    const pending = useSessions.getState().tabs.find((t) => t.id === this.tabId)?.pendingHostKey;
+    this.update({
+      pendingHostKey: null,
+      status: accept ? 'authenticating' : 'connecting',
+      errorCode: null,
+    });
     try {
       await sshHostKeyDecision(this.sessionId, accept);
-    } catch {
-      // La session s'est terminée entre-temps : l'événement de fin met l'onglet à jour.
+    } catch (error) {
+      const code = toAppError(error).code;
+      // Confirmation native déjà affichée ou refusée à l'instant : la clé reste en attente.
+      if (code === 'ssh.host_key_confirm_busy' && pending) {
+        this.update({ pendingHostKey: pending, status: 'hostKey', errorCode: code });
+      }
+      // Sinon, la session s'est terminée entre-temps : l'événement de fin met l'onglet à jour.
     }
   }
 

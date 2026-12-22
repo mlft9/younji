@@ -183,6 +183,7 @@ export function TerminalPane({ tab, active, focused, split }: TerminalPaneProps)
               host={target.host}
               port={target.port}
               hostKey={tab.pendingHostKey}
+              errorCode={tab.errorCode}
               onDecision={(accept) => void terminalSession(tab.id).decideHostKey(accept)}
             />
           )}

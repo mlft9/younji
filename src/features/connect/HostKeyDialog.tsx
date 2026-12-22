@@ -6,20 +6,31 @@ import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import type { HostKeyInfo } from '@/lib/types';
 
+import { ErrorMessage } from './ErrorMessage';
 import { Fingerprint } from './Fingerprint';
 
 interface HostKeyDialogProps {
   host: string;
   port: number;
   hostKey: HostKeyInfo;
+  /** Erreur de la décision précédente (confirmation native indisponible pour l'instant). */
+  errorCode?: string | null;
   onDecision: (accept: boolean) => void;
 }
 
 /**
  * Clé d'hôte inconnue (HKY-01) : type et empreinte SHA-256, acceptation explicite.
  * Le focus part sur « Refuser » : une touche Entrée machinale ne doit pas accepter une clé.
+ * Si la connexion utilise un secret du coffre, « Accepter » ouvre en plus une confirmation
+ * affichée par le cœur, hors de l'interface (ADR-061).
  */
-export function HostKeyDialog({ host, port, hostKey, onDecision }: HostKeyDialogProps) {
+export function HostKeyDialog({
+  host,
+  port,
+  hostKey,
+  errorCode = null,
+  onDecision,
+}: HostKeyDialogProps) {
   const { t } = useTranslation();
   const id = useId();
   const address = port === 22 ? host : `${host}:${port}`;
@@ -41,6 +52,7 @@ export function HostKeyDialog({ host, port, hostKey, onDecision }: HostKeyDialog
         <p>{t('hostKey.unknown.intro', { host: address })}</p>
         <Fingerprint label={t('hostKey.presented')} hostKey={hostKey} />
         <p className="text-muted-foreground">{t('hostKey.unknown.verify')}</p>
+        {errorCode && <ErrorMessage code={errorCode} />}
       </div>
       <div className="flex justify-end gap-2">
         <Button

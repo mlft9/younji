@@ -252,13 +252,24 @@ export class RdpSession {
 
   /** Décision de l'utilisateur sur un certificat inconnu. */
   async answerCertificate(accept: boolean): Promise<void> {
-    this.update({ status: accept ? 'connecting' : 'disconnected' }, { pendingCertificate: null });
+    const pending = this.tab()?.rdp?.pendingCertificate ?? null;
+    this.update(
+      { status: accept ? 'connecting' : 'disconnected', errorCode: null },
+      { pendingCertificate: null },
+    );
     await this.opening;
     if (this.sessionId === null) return;
     try {
       await rdpNativeCertificateDecision(this.sessionId, accept);
     } catch (error) {
-      this.update({ status: 'disconnected', errorCode: toAppError(error).code });
+      const code = toAppError(error).code;
+      // Confirmation native déjà affichée ou refusée à l'instant (ADR-061) : le certificat
+      // reste en attente, la décision peut être redonnée.
+      if (code === 'ssh.host_key_confirm_busy' && pending) {
+        this.update({ status: 'hostKey', errorCode: code }, { pendingCertificate: pending });
+        return;
+      }
+      this.update({ status: 'disconnected', errorCode: code });
     }
   }
 
