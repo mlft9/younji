@@ -11,8 +11,9 @@ use core_ssh::sftp::names::{MAX_NAME_LEN, MAX_REMOTE_PATH, check_local_name};
 use libfuzzer_sys::fuzz_target;
 
 const RESERVED: &[&str] = &[
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
-    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "COM0", "COM1", "COM2", "COM3", "COM4",
+    "COM5", "COM6", "COM7", "COM8", "COM9", "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6",
+    "LPT7", "LPT8", "LPT9", "COM¹", "COM²", "COM³", "LPT¹", "LPT²", "LPT³",
 ];
 
 /// `parsed` : chemin venu de l'interface ou d'OSC 7, sans retour à la ligne. Un chemin
@@ -36,9 +37,17 @@ fn check_path(path: &RemotePath, parsed: bool) {
 }
 
 fuzz_target!(|data: &[u8]| {
-    let text = String::from_utf8_lossy(data);
-    // Chemin, puis nom, séparés par un octet nul.
-    let (raw_path, name) = text.split_once('\0').unwrap_or((&text, ""));
+    // Premier octet : longueur du chemin ; le reste est le nom. Le chemin peut ainsi contenir
+    // des octets nuls, que `parse` doit refuser.
+    let Some((&len, rest)) = data.split_first() else {
+        return;
+    };
+    let (raw_path, name) = rest.split_at(usize::from(len).min(rest.len()));
+    let (raw_path, name) = (
+        String::from_utf8_lossy(raw_path),
+        String::from_utf8_lossy(name),
+    );
+    let (raw_path, name) = (raw_path.as_ref(), name.as_ref());
 
     if let Ok(path) = RemotePath::parse(raw_path) {
         check_path(&path, true);

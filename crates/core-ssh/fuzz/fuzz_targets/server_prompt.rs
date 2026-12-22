@@ -13,8 +13,8 @@ use core_ssh::prompt::{
 };
 use libfuzzer_sys::fuzz_target;
 
-/// Même liste que `prompt::is_invisible` (non publique) : la propriété ne doit pas dépendre
-/// du code testé.
+/// Même liste que `prompt::is_invisible` (non publique), figée ici : elle détecte une
+/// régression de la liste du code, pas un caractère oublié des deux côtés.
 fn invisible(c: char) -> bool {
     matches!(
         c,

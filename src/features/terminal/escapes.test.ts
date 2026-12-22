@@ -64,4 +64,10 @@ describe('séquences du serveur', () => {
     expect(dependencies.filter((name) => name.includes('clipboard'))).toEqual([]);
     expect(terminalSource).not.toMatch(/ClipboardAddon|registerOscHandler\(\s*52/);
   });
+
+  it('TerminalSession n’active aucun rapport de fenêtre', () => {
+    // Les tests ci-dessus reprennent ces options : elles doivent rester celles de l'application.
+    expect(terminalSource).toMatch(/windowOptions:\s*\{\s*\}/);
+    expect(terminalSource).not.toMatch(/getWinTitle|getIconTitle|getWin\w*Size|getScreenSize/);
+  });
 });
