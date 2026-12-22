@@ -980,24 +980,20 @@ mod system_unlock_tests {
 
         assert!(state.lock(LockReason::Idle));
         assert_eq!(state.status().unwrap(), VaultStatus::Locked);
+        // Coffre verrouillé, ces valeurs ne servent jamais : tirées à l'exécution.
+        let unused = || SecretString::from(format!("{:032x}", rand::random::<u128>()));
         assert_eq!(state.read(|_| Ok(())).unwrap_err(), AppError::VAULT_LOCKED);
         assert_eq!(
             state.update_blocking(|_| Ok(())).await.unwrap_err(),
             AppError::VAULT_LOCKED
         );
         assert_eq!(
-            state
-                .export_backup(SecretString::from("Une phrase de passe 2 export !"))
-                .await
-                .unwrap_err(),
+            state.export_backup(unused()).await.unwrap_err(),
             AppError::VAULT_LOCKED
         );
         assert_eq!(
             state
-                .change_password(
-                    SecretString::from(PASSWORD),
-                    SecretString::from("Tq9#mZ2!vLp8@xR-nouveau")
-                )
+                .change_password(SecretString::from(PASSWORD), unused())
                 .await
                 .unwrap_err(),
             AppError::VAULT_LOCKED
