@@ -153,8 +153,8 @@ export function sshAuthAnswer(
 }
 
 /**
- * Accepte ou refuse une clé d'hôte inconnue. Pour un hôte du carnet avec secrets enregistrés,
- * un accord ouvre une confirmation native affichée par le cœur (ADR-061), qui seule décide.
+ * Accepte ou refuse une clé d'hôte inconnue. Un accord ouvre une confirmation native affichée
+ * par le cœur (ADR-061), qui seule décide.
  * La langue ne sert qu'à choisir le texte de cette confirmation.
  */
 export function sshHostKeyDecision(sessionId: SessionId, accept: boolean): Promise<void> {
@@ -229,9 +229,9 @@ export function termClose(terminalId: TerminalId): Promise<void> {
 
 /**
  * Ouvre un hôte RDP du carnet dans le client du système (mstsc, xfreerdp). Le cœur lit l'hôte
- * et son identité dans le coffre : aucun secret ne passe par l'interface. Vers un serveur
- * jamais vérifié, l'envoi du mot de passe enregistré est d'abord confirmé par une fenêtre
- * native du cœur (ADR-061) ; la langue ne sert qu'à choisir son texte.
+ * et son identité dans le coffre : aucun secret ne passe par l'interface. L'envoi du mot de
+ * passe enregistré au client est d'abord confirmé par une fenêtre native du cœur, une fois par
+ * serveur et par déverrouillage (ADR-061) ; la langue ne sert qu'à choisir son texte.
  */
 export function rdpLaunch(hostId: EntryId): Promise<RdpLaunchResult> {
   return call<RdpLaunchResult>('rdp_launch', {
@@ -271,8 +271,8 @@ export function rdpNativeOpen(
 }
 
 /**
- * Décision sur un certificat inconnu. Si le mot de passe vient du coffre, un accord ouvre une
- * confirmation native affichée par le cœur (ADR-061), qui seule décide. La langue ne sert qu'à
+ * Décision sur un certificat inconnu. Un accord ouvre une confirmation native affichée par le
+ * cœur (ADR-061), qui seule décide. La langue ne sert qu'à
  * choisir le texte de cette confirmation.
  */
 export function rdpNativeCertificateDecision(

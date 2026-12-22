@@ -138,7 +138,7 @@ pub async fn decide(
 }
 
 /// Texte de la confirmation avant de confier le mot de passe du coffre au client RDP du
-/// système vers un serveur que Younji n'a jamais vérifié. `endpoint` vient de `RdpTarget`
+/// système, qui ne connaît pas les empreintes vérifiées par Younji. `endpoint` vient de `RdpTarget`
 /// (validé).
 pub fn launch_text(language: DialogLanguage, endpoint: &str) -> ConfirmText {
     match language {
@@ -146,8 +146,9 @@ pub fn launch_text(language: DialogLanguage, endpoint: &str) -> ConfirmText {
             title: "Envoyer le mot de passe enregistré ?",
             message: format!(
                 "Younji va transmettre le mot de passe enregistré dans le coffre au client RDP \
-                 du système pour se connecter à ce serveur. Younji n'a jamais vérifié son \
-                 certificat : le client du système l'acceptera à la première connexion.\n\n\
+                 du système pour se connecter à ce serveur. Ce client ne connaît pas les \
+                 certificats vérifiés par Younji : il acceptera seul celui du serveur s'il le \
+                 voit pour la première fois.\n\n\
                  Si vous n'êtes pas à l'origine de cette connexion, ou si l'adresse ne vous dit \
                  rien, refusez.\n\nServeur : {endpoint}"
             ),
@@ -159,8 +160,9 @@ pub fn launch_text(language: DialogLanguage, endpoint: &str) -> ConfirmText {
             title: "Send the stored password?",
             message: format!(
                 "Younji is about to pass the password stored in the vault to the system RDP \
-                 client to connect to this server. Younji has never verified its certificate: \
-                 the system client will accept it on first connection.\n\nIf you did not \
+                 client to connect to this server. That client does not know the certificates \
+                 verified by Younji: it accepts the server's certificate on its own the first \
+                 time it sees it.\n\nIf you did not \
                  start this connection, or if you do not recognize the address, decline.\n\n\
                  Server: {endpoint}"
             ),

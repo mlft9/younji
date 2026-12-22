@@ -148,10 +148,10 @@ fn native_password(
 
 /// Ouvre un hôte RDP du carnet dans le client du système.
 ///
-/// Le client du système accepte seul un certificat inconnu (`/cert:tofu` de FreeRDP). Avant de
-/// lui confier le mot de passe du coffre vers un serveur dont Younji ne connaît pas le
-/// certificat, le cœur demande une confirmation native, une fois par serveur et par
-/// déverrouillage (ADR-061) : sinon une interface compromise pourrait changer l'adresse de
+/// Le client du système accepte seul un certificat inconnu (`/cert:tofu` de FreeRDP) et ne
+/// reçoit pas les empreintes connues de Younji. Avant de lui confier le mot de passe du coffre,
+/// le cœur demande une confirmation native, une fois par serveur et par déverrouillage
+/// (ADR-061) : sinon une interface compromise pourrait changer l'adresse de
 /// l'hôte et faire authentifier le client chez un attaquant. Refus : `rdp.launch_declined`.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)] // Une commande IPC reçoit ses paramètres un par un.
@@ -164,18 +164,34 @@ pub async fn rdp_launch(
     clients: State<'_, RdpClients>,
     gate: State<'_, HostKeyGate>,
 ) -> Result<RdpLaunchDto, AppError> {
-    let (target, password) = vault.read(|vault| rdp_target(vault.data(), host_id))?;
-    vault.touch();
-    if password.is_some() {
+    // Avant la confirmation : seulement l'adresse et la présence d'un mot de passe. Le secret
+    // n'est lu qu'après, pour ne pas le garder en mémoire pendant une attente sans limite.
+    let (endpoint, has_password) = vault.read(|vault| {
+        let (target, password) = rdp_target(vault.data(), host_id)?;
         let endpoint = core_vault::rdp_endpoint(target.address(), target.port());
-        let verified = vault.read(|vault| Ok(vault.data().rdp_certificate(&endpoint).is_some()))?;
-        if !verified && !clients.is_confirmed(&endpoint) {
-            let language = DialogLanguage::from_hint(&language);
-            if !host_trust::confirm_launch(&endpoint, language, &app, &window, &gate).await? {
-                return Err(AppError::RDP_LAUNCH_DECLINED);
-            }
-            clients.confirm(endpoint);
+        Ok((endpoint, password.is_some()))
+    })?;
+    vault.touch();
+    // Le magasin de certificats de Younji n'est pas transmis au client du système, qui tient
+    // le sien : seule une confirmation de ce déverrouillage dispense de redemander.
+    if has_password && !clients.is_confirmed(&endpoint) {
+        let language = DialogLanguage::from_hint(&language);
+        if !host_trust::confirm_launch(&endpoint, language, &app, &window, &gate).await? {
+            return Err(AppError::RDP_LAUNCH_DECLINED);
         }
+        // Un verrouillage pendant la confirmation l'annule (ADR-026) : rien n'est retenu.
+        if !vault.is_unlocked() {
+            return Err(AppError::VAULT_LOCKED);
+        }
+        clients.confirm(endpoint.clone());
+    }
+    let (target, password) = vault.read(|vault| rdp_target(vault.data(), host_id))?;
+    // L'hôte a pu être modifié pendant la confirmation : l'accord ne vaut que pour l'adresse
+    // montrée, et un mot de passe apparu entre-temps n'a pas été confirmé.
+    if core_vault::rdp_endpoint(target.address(), target.port()) != endpoint
+        || (password.is_some() && !has_password)
+    {
+        return Err(AppError::RDP_LAUNCH_DECLINED);
     }
     let dir = rdp_dir(&app)?;
     let active = clients.active.clone();
