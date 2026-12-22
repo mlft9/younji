@@ -1094,7 +1094,7 @@ mod tests {
         let engine = fake_engine(
             dir.path(),
             &format!(
-                "echo $$ > '{0}.tmp'\n/bin/mv '{0}.tmp' '{0}'\ntrap '' TERM\nexec /bin/sleep 600",
+                "trap '' TERM\necho $$ > '{0}.tmp'\n/bin/mv '{0}.tmp' '{0}'\nexec /bin/sleep 600",
                 pid_file.display()
             ),
         );
