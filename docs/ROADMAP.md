@@ -226,7 +226,7 @@ Contenu : version portable (APP-06), mises à jour signées (APP-07 : mécanisme
 ## Étape 13bis — Refonte visuelle Aurore (R1 à R7)
 Refonte de l'interface pour la 0.2.2, selon la direction artistique « Aurore » choisie par le porteur : bleu nuit, halos cyan et violet, polices Inter, Sora et JetBrains Mono, avec un thème clair dérivé (ADR-057). Découpée en sept sous-étapes livrées et testées une à une. Aucune exigence fonctionnelle ne change : seules l'apparence et l'organisation des écrans évoluent.
 
-> R1 à R7 fusionnées. Le fichier `THIRD_PARTY_NOTICES.md` (licence OFL-1.1 des polices) est ajouté. Reste à la charge du porteur : refaire depuis le lab Proxmox les captures `terminal.png`, `sftp.png` et `tofu.png` du README (vraies sessions, qu'une maquette ne remplace pas). R5 livre la barre d'état de sécurité sous le terminal SSH et l'onglet SFTP en cartes ; la police et les couleurs du terminal ne changent pas encore, et la taille du terminal n'est pas affichée dans la barre d'état (reportée).
+> R1 à R7 fusionnées. Le fichier `THIRD_PARTY_NOTICES.md` (licence OFL-1.1 des polices) est ajouté. Les captures `terminal.png`, `sftp.png` et `tofu.png` du README sont refaites dans le style Aurore (interface réelle, cœur simulé, données fictives), avec l'accord du porteur. R5 livre la barre d'état de sécurité sous le terminal SSH et l'onglet SFTP en cartes ; la police et les couleurs du terminal ne changent pas encore, et la taille du terminal n'est pas affichée dans la barre d'état (reportée).
 
 | Sous-étape | Contenu | Statut |
 |---|---|---|
