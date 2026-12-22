@@ -404,6 +404,7 @@
       "temp_file_failed": "The temporary connection file could not be created.",
       "launch_failed": "The RDP client could not be started.",
       "busy": "An RDP launch to this server is already in progress. Try again in a minute.",
+      "launch_declined": "Connection cancelled: the stored password was not passed to the RDP client.",
       "engine_not_found": "The built-in RDP engine is missing. Reinstall Younji or use the system client.",
       "engine_failed": "The RDP engine stopped unexpectedly.",
       "session_closed": "The remote desktop session has ended.",

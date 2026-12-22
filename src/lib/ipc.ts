@@ -229,10 +229,15 @@ export function termClose(terminalId: TerminalId): Promise<void> {
 
 /**
  * Ouvre un hôte RDP du carnet dans le client du système (mstsc, xfreerdp). Le cœur lit l'hôte
- * et son identité dans le coffre : aucun secret ne passe par l'interface.
+ * et son identité dans le coffre : aucun secret ne passe par l'interface. Vers un serveur
+ * jamais vérifié, l'envoi du mot de passe enregistré est d'abord confirmé par une fenêtre
+ * native du cœur (ADR-061) ; la langue ne sert qu'à choisir son texte.
  */
 export function rdpLaunch(hostId: EntryId): Promise<RdpLaunchResult> {
-  return call<RdpLaunchResult>('rdp_launch', { hostId });
+  return call<RdpLaunchResult>('rdp_launch', {
+    hostId,
+    language: i18next.resolvedLanguage ?? i18next.language,
+  });
 }
 
 /** Rappels d'une session RDP intégrée. */

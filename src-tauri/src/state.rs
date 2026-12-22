@@ -24,20 +24,21 @@ pub type KeyFileId = u64;
 
 type Sessions = Arc<Mutex<HashMap<SessionId, SessionEntry>>>;
 
-/// Session enregistrée et, si elle utilise des secrets du coffre, sa garde de confiance.
+/// Session enregistrée et sa garde de confiance.
 struct SessionEntry {
     handle: Arc<SessionHandle>,
-    trust: Option<Arc<NativeTrust>>,
+    trust: Arc<NativeTrust>,
 }
 
-/// Garde d'une session qui envoie des secrets du coffre (mot de passe, clé enregistrés).
+/// Garde de confiance d'une session : clé d'hôte inconnue en attente de décision.
 ///
-/// Menace M4 : l'interface choisit l'hôte, donc l'adresse où partiront ces secrets, et c'est
-/// elle qui transmet la décision sur une clé d'hôte inconnue. Pour une telle session,
-/// l'acceptation d'une clé inconnue n'est donc jamais prise sur la seule parole de
-/// l'interface : le cœur la fait confirmer par une fenêtre native (ADR-061). La garde retient
-/// la clé présentée par le serveur, pour que la confirmation montre l'empreinte réelle et non
-/// une empreinte fournie par l'interface.
+/// Menace M4 : l'interface choisit l'hôte, donc l'adresse où partiront les secrets du coffre,
+/// et c'est elle qui transmet la décision sur une clé d'hôte inconnue. Une clé acceptée est
+/// enregistrée, puis vaut pour **toutes** les connexions suivantes, y compris celles qui
+/// utilisent des secrets du coffre. Son acceptation n'est donc jamais prise sur la seule
+/// parole de l'interface, quelle que soit la session : le cœur la fait confirmer par une
+/// fenêtre native (ADR-061). La garde retient la clé présentée par le serveur, pour que la
+/// confirmation montre l'empreinte réelle et non une empreinte fournie par l'interface.
 #[derive(Debug)]
 pub struct NativeTrust {
     host_pattern: String,
@@ -121,10 +122,10 @@ impl SessionManager {
     /// session quand elle se termine. Le verrou est tenu pendant le démarrage : une session qui
     /// échoue immédiatement ne peut pas se retirer avant d'avoir été enregistrée.
     ///
-    /// `trust` est fourni pour une session qui envoie des secrets du coffre ([`NativeTrust`]).
+    /// `trust` : garde de confiance de la session ([`NativeTrust`]).
     pub fn insert_session(
         &self,
-        trust: Option<Arc<NativeTrust>>,
+        trust: Arc<NativeTrust>,
         start: impl FnOnce(SessionId, SessionRemover) -> SessionHandle,
     ) -> Result<SessionId, AppError> {
         let mut sessions = self.lock_sessions()?;
@@ -150,11 +151,11 @@ impl SessionManager {
             .ok_or(AppError::SESSION_NOT_FOUND)
     }
 
-    /// Session et, si elle envoie des secrets du coffre, sa garde de confiance.
+    /// Session et sa garde de confiance.
     pub fn session_with_trust(
         &self,
         id: SessionId,
-    ) -> Result<(Arc<SessionHandle>, Option<Arc<NativeTrust>>), AppError> {
+    ) -> Result<(Arc<SessionHandle>, Arc<NativeTrust>), AppError> {
         self.lock_sessions()?
             .get(&id)
             .map(|entry| (entry.handle.clone(), entry.trust.clone()))

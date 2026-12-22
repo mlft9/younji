@@ -404,6 +404,7 @@
       "temp_file_failed": "Le fichier de connexion temporaire n'a pas pu être créé.",
       "launch_failed": "Le client RDP n'a pas pu être lancé.",
       "busy": "Une ouverture RDP vers ce serveur est déjà en cours. Réessayez dans une minute.",
+      "launch_declined": "Connexion annulée : le mot de passe enregistré n'a pas été transmis au client RDP.",
       "engine_not_found": "Le moteur RDP intégré est introuvable. Réinstallez Younji ou utilisez le client du système.",
       "engine_failed": "Le moteur RDP s'est arrêté de façon inattendue.",
       "session_closed": "La session de bureau distant est terminée.",

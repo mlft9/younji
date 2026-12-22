@@ -1,14 +1,15 @@
-//! Confirmation native d'une clé d'hôte inconnue avant d'y envoyer des secrets du coffre
-//! (menace M4, ADR-061, SECURITE.md §4), en SSH comme pour le RDP intégré.
+//! Confirmation native de toute clé d'hôte SSH ou certificat RDP inconnu (menace M4,
+//! ADR-061, SECURITE.md §4).
 //!
 //! Une interface compromise peut, sans lire aucun secret, choisir l'adresse d'un hôte du carnet
 //! (ou créer un hôte qui réutilise une identité), lancer la connexion, puis accepter elle-même
 //! la clé inconnue du serveur : le cœur enverrait alors le mot de passe enregistré à ce
-//! serveur. Pour une session qui utilise des secrets du coffre, l'accord de l'interface ne
-//! suffit donc plus : il déclenche une confirmation affichée par le cœur, hors WebView, qui
-//! montre l'hôte et l'empreinte réellement présentée par le serveur. Mêmes règles que pour les
-//! liens (ADR-051) : bouton par défaut qui refuse, accord trop rapide refusé, une seule
-//! confirmation à la fois, pause croissante après un refus.
+//! serveur. Une clé acceptée par une autre session (connexion rapide, mot de passe saisi) est
+//! enregistrée et vaut ensuite pour toutes les connexions : la garde porte donc sur **toute**
+//! acceptation. L'accord de l'interface ne fait que déclencher une confirmation affichée par
+//! le cœur, hors WebView, qui montre l'hôte et l'empreinte réellement présentée par le serveur.
+//! Mêmes règles que pour les liens (ADR-051) : bouton par défaut qui refuse, accord trop rapide
+//! refusé, une seule confirmation à la fois, pause croissante après un refus.
 
 use std::time::Instant;
 
@@ -44,8 +45,9 @@ pub fn confirm_text(
         (DialogLanguage::Fr, ServerKind::Rdp) => ConfirmText {
             title: "Faire confiance à ce serveur ?",
             message: format!(
-                "Première connexion à ce serveur RDP. Younji va s'y authentifier avec le mot \
-                 de passe enregistré dans le coffre.\n\nSi vous n'êtes pas à l'origine de \
+                "Première connexion à ce serveur RDP. Une fois son certificat accepté, Younji \
+                 lui fera confiance pour toutes les connexions suivantes, y compris avec le \
+                 mot de passe enregistré dans le coffre.\n\nSi vous n'êtes pas à l'origine de \
                  cette connexion, ou si l'adresse ne vous dit rien, refusez.\n\nServeur : {}\n\n\
                  Empreinte SHA-256 du certificat :\n{}\n\nComparez-la avec celle du serveur \
                  avant d'accepter.",
@@ -58,8 +60,9 @@ pub fn confirm_text(
         (DialogLanguage::En, ServerKind::Rdp) => ConfirmText {
             title: "Trust this server?",
             message: format!(
-                "First connection to this RDP server. Younji is about to sign in with the \
-                 password stored in the vault.\n\nIf you did not start this connection, or if \
+                "First connection to this RDP server. Once its certificate is accepted, \
+                 Younji will trust it for every later connection, including with the password \
+                 stored in the vault.\n\nIf you did not start this connection, or if \
                  you do not recognize the address, decline.\n\nServer: {}\n\nCertificate \
                  SHA-256 fingerprint:\n{}\n\nCompare it with the server's before you accept.",
                 host_pattern, key.fingerprint
@@ -71,8 +74,9 @@ pub fn confirm_text(
         (DialogLanguage::Fr, ServerKind::Ssh) => ConfirmText {
             title: "Faire confiance à ce serveur ?",
             message: format!(
-                "Première connexion à ce serveur. Younji va lui envoyer un mot de passe ou une \
-                 clé enregistrés dans le coffre.\n\nSi vous n'êtes pas à l'origine de cette \
+                "Première connexion à ce serveur. Une fois sa clé acceptée, Younji lui fera \
+                 confiance pour toutes les connexions suivantes, y compris avec les mots de \
+                 passe et les clés enregistrés dans le coffre.\n\nSi vous n'êtes pas à l'origine de cette \
                  connexion, ou si l'adresse ne vous dit rien, refusez.\n\nServeur : {}\n\n\
                  Empreinte de la clé ({}) :\n{}\n\nComparez-la avec celle du serveur \
                  (ssh-keygen -lf) avant d'accepter.",
@@ -85,8 +89,9 @@ pub fn confirm_text(
         (DialogLanguage::En, ServerKind::Ssh) => ConfirmText {
             title: "Trust this server?",
             message: format!(
-                "First connection to this server. Younji is about to send it a password or a \
-                 key stored in the vault.\n\nIf you did not start this connection, or if you do \
+                "First connection to this server. Once its key is accepted, Younji will trust \
+                 it for every later connection, including with the passwords and keys stored \
+                 in the vault.\n\nIf you did not start this connection, or if you do \
                  not recognize the address, decline.\n\nServer: {}\n\nKey fingerprint ({}):\n\
                  {}\n\nCompare it with the server's (ssh-keygen -lf) before you accept.",
                 host_pattern, key.algorithm, key.fingerprint
@@ -98,22 +103,17 @@ pub fn confirm_text(
     }
 }
 
-/// Décision finale sur une clé inconnue. Sans garde (aucun secret du coffre en jeu), la
-/// décision de l'interface fait foi, comme avant. Avec une garde, seul un accord donné dans la
-/// confirmation native, après le délai de lecture, accepte la clé. Un refus de l'interface
-/// n'affiche rien.
+/// Décision finale sur une clé inconnue : seul un accord donné dans la confirmation native,
+/// après le délai de lecture, accepte la clé. Un refus de l'interface n'affiche rien.
 pub async fn decide(
     accept: bool,
-    trust: Option<&NativeTrust>,
+    trust: &NativeTrust,
     kind: ServerKind,
     language: DialogLanguage,
     app: &AppHandle,
     window: &WebviewWindow,
     gate: &HostKeyGate,
 ) -> Result<bool, AppError> {
-    let Some(trust) = trust else {
-        return Ok(accept);
-    };
     if !accept {
         return Ok(false);
     }
@@ -130,6 +130,65 @@ pub async fn decide(
     if !verdict(pressed, shown_at.elapsed()) {
         if pressed {
             tracing::info!("clé d'hôte confirmée trop vite : refusée");
+        }
+        return Ok(false);
+    }
+    ticket.accepted();
+    Ok(true)
+}
+
+/// Texte de la confirmation avant de confier le mot de passe du coffre au client RDP du
+/// système vers un serveur que Younji n'a jamais vérifié. `endpoint` vient de `RdpTarget`
+/// (validé).
+pub fn launch_text(language: DialogLanguage, endpoint: &str) -> ConfirmText {
+    match language {
+        DialogLanguage::Fr => ConfirmText {
+            title: "Envoyer le mot de passe enregistré ?",
+            message: format!(
+                "Younji va transmettre le mot de passe enregistré dans le coffre au client RDP \
+                 du système pour se connecter à ce serveur. Younji n'a jamais vérifié son \
+                 certificat : le client du système l'acceptera à la première connexion.\n\n\
+                 Si vous n'êtes pas à l'origine de cette connexion, ou si l'adresse ne vous dit \
+                 rien, refusez.\n\nServeur : {endpoint}"
+            ),
+            decline: "Refuser",
+            open: "Se connecter avec le mot de passe",
+            close: "Fermer",
+        },
+        DialogLanguage::En => ConfirmText {
+            title: "Send the stored password?",
+            message: format!(
+                "Younji is about to pass the password stored in the vault to the system RDP \
+                 client to connect to this server. Younji has never verified its certificate: \
+                 the system client will accept it on first connection.\n\nIf you did not \
+                 start this connection, or if you do not recognize the address, decline.\n\n\
+                 Server: {endpoint}"
+            ),
+            decline: "Decline",
+            open: "Connect with the password",
+            close: "Close",
+        },
+    }
+}
+
+/// Confirmation native avant un lancement du client RDP du système avec le mot de passe du
+/// coffre (ADR-061). Vrai seulement pour un accord donné après le délai de lecture.
+pub async fn confirm_launch(
+    endpoint: &str,
+    language: DialogLanguage,
+    app: &AppHandle,
+    window: &WebviewWindow,
+    gate: &HostKeyGate,
+) -> Result<bool, AppError> {
+    let mut ticket = gate
+        .0
+        .begin_or(Instant::now(), AppError::HOST_KEY_CONFIRM_BUSY)?;
+    let text = launch_text(language, endpoint);
+    let shown_at = Instant::now();
+    let pressed = ask(app, window, &text).await?;
+    if !verdict(pressed, shown_at.elapsed()) {
+        if pressed {
+            tracing::info!("lancement RDP confirmé trop vite : refusé");
         }
         return Ok(false);
     }
@@ -160,6 +219,16 @@ mod tests {
             assert!(text.message.contains("SHA256:abc"));
             assert!(!text.message.contains("ssh-keygen"));
             // Le bouton par défaut refuse, et aucun libellé ne se confond avec l'accord.
+            assert_ne!(text.decline, text.open);
+            assert_ne!(text.close, text.open);
+        }
+    }
+
+    #[test]
+    fn launch_text_shows_the_server() {
+        for language in [DialogLanguage::Fr, DialogLanguage::En] {
+            let text = launch_text(language, "win.lab:3389");
+            assert!(text.message.contains("win.lab:3389"));
             assert_ne!(text.decline, text.open);
             assert_ne!(text.close, text.open);
         }

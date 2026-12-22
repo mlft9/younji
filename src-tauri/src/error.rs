@@ -37,6 +37,8 @@ impl AppError {
     pub const URL_BUSY: Self = Self::new("url.busy");
     /// Une confirmation native de clé d'hôte est déjà affichée, ou une vient d'être refusée.
     pub const HOST_KEY_CONFIRM_BUSY: Self = Self::new("ssh.host_key_confirm_busy");
+    /// Envoi du mot de passe du coffre au client RDP du système refusé dans la confirmation.
+    pub const RDP_LAUNCH_DECLINED: Self = Self::new("rdp.launch_declined");
     /// Erreur interne inattendue.
     pub const INTERNAL: Self = Self::new("internal");
     /// Coffre verrouillé (même code que `VaultError::Locked`).
@@ -104,6 +106,7 @@ impl AppError {
         Self::URL_OPEN_FAILED,
         Self::URL_BUSY,
         Self::HOST_KEY_CONFIRM_BUSY,
+        Self::RDP_LAUNCH_DECLINED,
         Self::INTERNAL,
         Self::VAULT_LOCKED,
         Self::HOST_WITHOUT_IDENTITY,
