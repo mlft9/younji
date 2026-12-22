@@ -6,18 +6,27 @@ import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import type { RdpCertificateInfo } from '@/stores/sessions';
 
+import { ErrorMessage } from '@/features/connect/ErrorMessage';
+
 import { formatFingerprint } from './fingerprint';
 
 interface RdpCertificateDialogProps {
   certificate: RdpCertificateInfo;
+  /** Erreur de la décision précédente (confirmation native indisponible pour l'instant). */
+  errorCode?: string | null;
   onDecision: (accept: boolean) => void;
 }
 
 /**
  * Certificat RDP inconnu (TOFU) : empreinte SHA-256 et acceptation explicite. Aucun identifiant
- * n'a encore été envoyé au serveur. Le focus part sur « Refuser ».
+ * n'a encore été envoyé au serveur. Le focus part sur « Refuser ». Si le mot de passe vient du
+ * coffre, « Accepter » ouvre en plus une confirmation affichée par le cœur (ADR-061).
  */
-export function RdpCertificateDialog({ certificate, onDecision }: RdpCertificateDialogProps) {
+export function RdpCertificateDialog({
+  certificate,
+  errorCode = null,
+  onDecision,
+}: RdpCertificateDialogProps) {
   const { t } = useTranslation();
   const id = useId();
   return (
@@ -44,6 +53,7 @@ export function RdpCertificateDialog({ certificate, onDecision }: RdpCertificate
           </span>
         </div>
         <p className="text-muted-foreground">{t('rdp.certificate.verify')}</p>
+        {errorCode && <ErrorMessage code={errorCode} />}
       </div>
       <div className="flex justify-end gap-2">
         <Button

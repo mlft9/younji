@@ -265,12 +265,20 @@ export function rdpNativeOpen(
   });
 }
 
-/** Décision sur un certificat inconnu. */
+/**
+ * Décision sur un certificat inconnu. Si le mot de passe vient du coffre, un accord ouvre une
+ * confirmation native affichée par le cœur (ADR-061), qui seule décide. La langue ne sert qu'à
+ * choisir le texte de cette confirmation.
+ */
 export function rdpNativeCertificateDecision(
   sessionId: RdpSessionId,
   accept: boolean,
 ): Promise<void> {
-  return call<undefined>('rdp_native_certificate_decision', { sessionId, accept });
+  return call<undefined>('rdp_native_certificate_decision', {
+    sessionId,
+    accept,
+    language: i18next.resolvedLanguage ?? i18next.language,
+  });
 }
 
 /** Événements clavier / souris (au plus 128 par appel). */

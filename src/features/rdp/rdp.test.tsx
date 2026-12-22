@@ -140,6 +140,30 @@ describe('onglet RDP', () => {
     expect(rdpSession(id).canvas.width).toBe(1024);
   });
 
+  it('réaffiche le certificat si la confirmation native est momentanément indisponible', async () => {
+    const user = userEvent.setup();
+    const id = openTab();
+    render(<Panel id={id} />);
+    await vi.waitFor(() => {
+      expect(listeners).not.toBeNull();
+    });
+    act(() => {
+      listeners?.onEvent({
+        type: 'certificateUnknown',
+        sha256: 'ab'.repeat(32),
+        endpoint: 'win.lab:3389',
+      });
+    });
+    vi.mocked(ipc.rdpNativeCertificateDecision).mockRejectedValueOnce({
+      code: 'ssh.host_key_confirm_busy',
+    });
+    await user.click(await screen.findByRole('button', { name: 'Accepter et se connecter' }));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      "Une confirmation de clé d'hôte est déjà affichée",
+    );
+    expect(useSessions.getState().tabs[0]?.status).toBe('hostKey');
+  });
+
   it('acquitte les images reçues par lots, même ignorées', async () => {
     const id = openTab();
     render(<Panel id={id} />);

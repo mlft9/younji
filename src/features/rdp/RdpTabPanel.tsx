@@ -197,6 +197,7 @@ export function RdpTabPanel({ tab, active }: { tab: SessionTab; active: boolean 
       {tab.status === 'hostKey' && rdp.pendingCertificate && active && (
         <RdpCertificateDialog
           certificate={rdp.pendingCertificate}
+          errorCode={tab.errorCode}
           onDecision={(accept) => {
             void rdpSession(tab.id).answerCertificate(accept);
           }}
