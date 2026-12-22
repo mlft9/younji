@@ -128,7 +128,8 @@ jobs:
     name: Fuzzing de l'import OpenSSH (cargo-fuzz)
     runs-on: ubuntu-22.04
     timeout-minutes: 20
-    # Nom inchangé (vérification requise possible) : couvre aussi les données serveur SSH.
+    # Nom inchangé (vérification requise possible) : couvre aussi les données serveur SSH et le
+    # protocole du moteur RDP.
     # Séance courte à chaque push : elle attrape les régressions grossières (panique, violation
     # de la règle TOFU) sans ralentir la CI. Les longues séances se lancent en local (ADR-053).
     env:
@@ -149,11 +150,12 @@ jobs:
           workspaces: |
             crates/core-import/fuzz -> target
             crates/core-ssh/fuzz -> target
+            crates/rdp-protocol/fuzz -> target
       # `--locked` ici fait échouer le job si fuzz/Cargo.lock n'est plus à jour (cargo-fuzz n'a
       # pas cette option).
       - name: Format et clippy des cibles de fuzzing
         run: |
-          for crate in core-import core-ssh; do
+          for crate in core-import core-ssh rdp-protocol; do
             cargo fmt --manifest-path "crates/$crate/fuzz/Cargo.toml" --check
             cargo clippy --manifest-path "crates/$crate/fuzz/Cargo.toml" --locked -- -D warnings
           done
@@ -165,7 +167,7 @@ jobs:
         run: |
           set -euo pipefail
           for entry in core-import:ssh_config core-import:known_hosts \
-            core-ssh:server_prompt core-ssh:remote_names; do
+            core-ssh:server_prompt core-ssh:remote_names rdp-protocol:messages; do
             crate="${entry%%:*}"
             target="${entry#*:}"
             (

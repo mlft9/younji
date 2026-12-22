@@ -938,4 +938,191 @@ mod tests {
             RdpError::SessionClosed
         );
     }
+
+    // ------------------------------------------------------------ moteur hostile ou en panne
+
+    /// Attend la fin de la session (10 s au plus) et échoue si une image ou le presse-papiers
+    /// a été transmis à l'interface entre-temps.
+    async fn ended(rx: &mut mpsc::UnboundedReceiver<Seen>) -> Option<RdpError> {
+        tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                match rx.recv().await.expect("flux fermé") {
+                    Seen::Event(NativeEvent::Ended { error }) => return error,
+                    Seen::Event(_) => {}
+                    Seen::Frame(_) => panic!("image transmise à l'interface"),
+                    Seen::Clipboard(_) => panic!("presse-papiers transmis à l'interface"),
+                }
+            }
+        })
+        .await
+        .expect("session pas terminée")
+    }
+
+    /// Ouvre une session dont le certificat est déjà connu, jusqu'à la réponse au certificat.
+    async fn open_trusted() -> (NativeSession, Engine, mpsc::UnboundedReceiver<Seen>) {
+        let store = Arc::new(Store::default());
+        store.trust("win.lab", 3389, &"01".repeat(32)).unwrap();
+        let (session, mut engine, rx) = open(store);
+        engine.recv().await;
+        engine.send(EngineMessage::Certificate([1; 32])).await;
+        assert_eq!(engine.recv().await, HostMessage::CertificateAnswer(true));
+        (session, engine, rx)
+    }
+
+    #[tokio::test]
+    async fn messages_out_of_order_end_the_session() {
+        // Second certificat (tentative de substitution après acceptation).
+        let (_s, mut engine, mut rx) = open_trusted().await;
+        engine.send(EngineMessage::Certificate([2; 32])).await;
+        assert_eq!(ended(&mut rx).await, Some(RdpError::EngineFailed));
+
+        // Image ou presse-papiers avant la session.
+        let (_s, mut engine, mut rx) = open_trusted().await;
+        engine
+            .send(EngineMessage::Frame {
+                x: 0,
+                y: 0,
+                width: 1,
+                height: 1,
+                rgba: vec![0; 4],
+            })
+            .await;
+        assert_eq!(ended(&mut rx).await, Some(RdpError::EngineFailed));
+        let (_s, mut engine, mut rx) = open_trusted().await;
+        engine
+            .send(EngineMessage::ClipboardText(ClipboardText(Zeroizing::new(
+                "avant la session".into(),
+            ))))
+            .await;
+        assert_eq!(ended(&mut rx).await, Some(RdpError::EngineFailed));
+
+        // Image qui déborde après un redimensionnement vers un bureau plus petit.
+        let (_s, mut engine, mut rx) = open_trusted().await;
+        for (width, height) in [(1920, 1080), (800, 600)] {
+            engine
+                .send(EngineMessage::Connected { width, height })
+                .await;
+        }
+        engine
+            .send(EngineMessage::Frame {
+                x: 0,
+                y: 599,
+                width: 1,
+                height: 2,
+                rgba: vec![0; 8],
+            })
+            .await;
+        assert_eq!(ended(&mut rx).await, Some(RdpError::EngineFailed));
+    }
+
+    #[tokio::test]
+    async fn a_crashed_or_truncated_engine_ends_the_session() {
+        // Moteur qui disparaît (plantage) en pleine session.
+        let (_s, engine, mut rx) = open_trusted().await;
+        drop(engine);
+        assert_eq!(ended(&mut rx).await, Some(RdpError::EngineFailed));
+
+        // Message coupé au milieu, puis plus rien.
+        let (_s, mut engine, mut rx) = open_trusted().await;
+        engine.write.write_all(&[100, 0, 0, 0, 4, 0]).await.unwrap();
+        drop(engine);
+        assert_eq!(ended(&mut rx).await, Some(RdpError::EngineFailed));
+
+        // Longueur annoncée énorme : refusée avant toute allocation.
+        let (_s, mut engine, mut rx) = open_trusted().await;
+        engine
+            .write
+            .write_all(&u32::MAX.to_le_bytes())
+            .await
+            .unwrap();
+        assert_eq!(ended(&mut rx).await, Some(RdpError::EngineFailed));
+    }
+
+    /// Faux moteur : script shell lancé par le vrai `spawn` (environnement vidé).
+    #[cfg(unix)]
+    fn fake_engine(dir: &Path, body: &str) -> std::path::PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join("engine");
+        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+
+    /// `spawn`, réessayé brièvement si le script est encore ouvert en écriture par un
+    /// processus lancé en parallèle par un autre test (ETXTBSY).
+    #[cfg(unix)]
+    async fn spawn_engine(engine: &Path) -> (NativeSession, mpsc::UnboundedReceiver<Seen>) {
+        for _ in 0..20 {
+            let (tx, rx) = mpsc::unbounded_channel();
+            match NativeSession::spawn(
+                engine,
+                params(),
+                Arc::new(Store::default()),
+                Arc::new(Sink(tx)),
+            ) {
+                Ok(session) => return (session, rx),
+                Err(RdpError::EngineNotFound) => {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                Err(error) => panic!("lancement impossible : {error:?}"),
+            }
+        }
+        panic!("moteur introuvable");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn an_engine_that_exits_or_writes_garbage_ends_the_session() {
+        let dir = tempfile::tempdir().unwrap();
+        for body in [
+            "exit 3",
+            "printf 'pas du tout un message'",
+            "printf '\\001\\000\\000\\000\\077'",
+        ] {
+            let engine = fake_engine(dir.path(), body);
+            let (_session, mut rx) = spawn_engine(&engine).await;
+            assert_eq!(ended(&mut rx).await, Some(RdpError::EngineFailed), "{body}");
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_hung_engine_is_killed_when_the_session_closes() {
+        let dir = tempfile::tempdir().unwrap();
+        let pid_file = dir.path().join("pid");
+        // Le moteur ignore « Close » et ne répond plus jamais.
+        let engine = fake_engine(
+            dir.path(),
+            &format!(
+                "trap '' TERM\necho $$ > '{0}.tmp'\n/bin/mv '{0}.tmp' '{0}'\nexec /bin/sleep 600",
+                pid_file.display()
+            ),
+        );
+        let (session, mut rx) = spawn_engine(&engine).await;
+        let start = tokio::time::Instant::now();
+        while !pid_file.exists() {
+            assert!(
+                start.elapsed() < Duration::from_secs(10),
+                "moteur pas lancé"
+            );
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let pid: u32 = std::fs::read_to_string(&pid_file)
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
+        assert!(
+            Path::new(&format!("/proc/{pid}")).exists(),
+            "témoin : moteur vivant"
+        );
+        session.close();
+        // Délai de grâce (3 s) puis arrêt forcé, dans les 10 s d'`ended`.
+        assert_eq!(ended(&mut rx).await, None);
+        // Le processus n'existe plus (tué puis attendu : pas de zombie).
+        assert!(
+            !Path::new(&format!("/proc/{pid}")).exists(),
+            "moteur encore vivant"
+        );
+    }
 }
