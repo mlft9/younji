@@ -188,3 +188,14 @@ Test adversarial (lot 3) : après verrouillage, un mot de passe ne doit plus se 
 5. Le script indique, pour chaque processus (Younji et sa WebView), combien de fois chaque canari apparaît en UTF-8 et en UTF-16. Les vidages sont supprimés à la fin.
 
 À noter dans le rapport : le système, le processus où un canari est trouvé (`younji` ou WebView), et si le résultat change après quelques minutes d'utilisation (refaire le vidage après avoir ouvert et fermé quelques onglets). Des traces sont attendues, dans la WebView comme dans `younji` : ce sont les copies non effaçables décrites dans `SECURITE.md` §3.5 et §6 (tampons IPC, mémoire libérée pas encore réutilisée). Elles doivent diminuer avec le temps. Un canari qui reste présent longtemps et en nombre stable dans `younji` peut signaler une valeur encore tenue par un objet vivant : à analyser avec Claude Code.
+
+## 9. Serveur RDP ou moteur RDP qui tombe en pleine session
+
+Test adversarial (lot 5), avec le moteur RDP intégré et `younji-win` comme serveur. Younji doit fermer la session proprement, afficher un message et rester utilisable : jamais de fenêtre figée.
+
+1. Ouvrir une session RDP intégrée vers `younji-win` et bouger la souris dans le bureau distant.
+2. **Serveur figé** : sur l'hôte Proxmox, `qm suspend <vmid de younji-win>`. Vérifier que le bouton de fermeture de l'onglet répond tout de suite, puis rouvrir la session et attendre sans fermer : la session doit finir par se terminer avec un message (délai du moteur). `qm resume <vmid>` ensuite.
+3. **Serveur arrêté brutalement** : `qm stop <vmid>` (coupure de courant simulée). Même attente : message de fin, onglet utilisable, nouvelle connexion possible une fois la VM redémarrée.
+4. **Moteur tué** : pendant une session, tuer le processus `younji-rdp` (Gestionnaire des tâches sous Windows, `pkill younji-rdp` sous Linux). La session se termine aussitôt avec le message « moteur RDP » ; les autres onglets (SSH, autres sessions RDP) continuent.
+
+À noter dans le rapport : le système, le temps avant le message de fin à l'étape 2, et tout gel de l'interface.
