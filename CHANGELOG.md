@@ -11,6 +11,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 - RDP intégré : le moteur propose l'échange de clés hybride `X25519MLKEM768` en premier (TLS 1.3), grâce au passage de rustls sur la pile aws-lc-rs (la pile ring n'a aucun algorithme post-quantique). Repli automatique sur X25519 face à un serveur qui ne le gère pas (ADR-056).
 
 ### Tests
+- **Accès à un secret après verrouillage** : un coffre verrouillé ne rend plus rien, même par des objets obtenus avant le verrouillage, et une connexion qui démarre pendant le verrouillage est fermée aussitôt. Chaque commande de l'interface est inventoriée et classée selon ce qu'elle peut faire coffre verrouillé. Des scripts pour le lab (`tests/lab/memory-canary.sh` et `.ps1`) cherchent des mots de passe « canaris » dans la mémoire de Younji et de sa WebView après verrouillage.
 - **Tests adversariaux du coffre** : chaque bit modifié, chaque troncature, chaque octet d'en-tête et l'échange de parties entre deux coffres sont refusés. Une écriture impossible laisse le fichier précédent intact. Une limite connue est documentée et testée : le retour à une ancienne version intacte du coffre n'est pas détecté.
 - **Banc de coupure électrique** pour le lab Proxmox (`tests/lab/power-cut.sh` et l'exemple `power_cut` de `core-vault`) : vérifie qu'aucune sauvegarde confirmée n'est perdue après un arrêt brutal de la VM.
 
