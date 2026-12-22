@@ -1,0 +1,33 @@
+# Fuzzing des données envoyées par un serveur SSH (questions keyboard-interactive, chemins et
+# noms SFTP), avec cargo-fuzz et libFuzzer (nightly), comme `core-import/fuzz` (ADR-053).
+# Workspace à part : hors du workspace principal, jamais compilé dans l'application.
+[package]
+name = "core-ssh-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-only"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+core-ssh = { path = ".." }
+
+[[bin]]
+name = "server_prompt"
+path = "fuzz_targets/server_prompt.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "remote_names"
+path = "fuzz_targets/remote_names.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
+members = ["."]

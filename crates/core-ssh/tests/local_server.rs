@@ -46,7 +46,34 @@ enum Kbd {
     Flood,
     /// Des demandes vides sans fin.
     EndlessEmpty,
+    /// Une question à laquelle l'utilisateur répond, reposée sans fin.
+    EndlessQuestion,
+    /// Nom, consignes et question énormes, truffés de séquences d'échappement.
+    Giant,
+    /// « Password: » reposée à chaque tour, pour tenter d'obtenir le mot de passe enregistré
+    /// plusieurs fois.
+    PasswordAgain,
 }
+
+/// Phase où le serveur de test cesse de répondre.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Stall {
+    /// Pendant la vérification du mot de passe.
+    Auth,
+    /// À l'ouverture du canal de session.
+    ChannelOpen,
+    /// À la demande de shell.
+    Shell,
+}
+
+/// Texte hostile : séquences ANSI et OSC (presse-papiers, titre), caractères invisibles et
+/// bidirectionnels, répété jusqu'à dépasser largement les limites.
+fn hostile_text(repeat: usize) -> String {
+    "\x1b[2J\x1b]52;c;ZXZpbA==\x07\x1b]0;titre\x07\u{202E}gpj.exe\u{200B}\r\nA\t".repeat(repeat)
+}
+
+/// Durée « infinie » à l'échelle d'un test.
+const FOREVER: Duration = Duration::from_secs(3600);
 
 #[derive(Clone, Default)]
 struct Options {
@@ -58,6 +85,8 @@ struct Options {
     password_partial: bool,
     /// Sortie et code de retour de la commande exécutée (déploiement).
     exec_reply: Option<(&'static str, u32)>,
+    /// Phase où le serveur se tait (serveur lent, « slowloris »).
+    stall: Option<Stall>,
 }
 
 #[derive(Clone)]
@@ -88,6 +117,9 @@ impl server::Handler for TestServer {
 
     async fn auth_password(&mut self, _user: &str, password: &str) -> Result<Auth, Self::Error> {
         self.auth_attempts.fetch_add(1, Ordering::SeqCst);
+        if self.options.stall == Some(Stall::Auth) {
+            tokio::time::sleep(FOREVER).await;
+        }
         Ok(
             match (password == PASSWORD, self.options.password_partial) {
                 (true, false) => Auth::Accept,
@@ -135,6 +167,13 @@ impl server::Handler for TestServer {
                 instructions: "".into(),
                 prompts: Vec::new().into(),
             },
+            (Kbd::EndlessQuestion, _) => question("Code: "),
+            (Kbd::Giant, _) => Auth::Partial {
+                name: hostile_text(500).into(),
+                instructions: hostile_text(2_000).into(),
+                prompts: vec![(hostile_text(500).into(), false)].into(),
+            },
+            (Kbd::PasswordAgain, _) => question("Password: "),
             _ => Auth::reject(),
         })
     }
@@ -192,6 +231,9 @@ impl server::Handler for TestServer {
         if let Ok(mut handle) = self.server_handle.lock() {
             *handle = Some(session.handle());
         }
+        if self.options.stall == Some(Stall::ChannelOpen) {
+            tokio::time::sleep(FOREVER).await;
+        }
         reply.accept().await;
         Ok(())
     }
@@ -201,6 +243,9 @@ impl server::Handler for TestServer {
         channel: ChannelId,
         session: &mut Session,
     ) -> Result<(), Self::Error> {
+        if self.options.stall == Some(Stall::Shell) {
+            tokio::time::sleep(FOREVER).await;
+        }
         session.data(channel, &b"pret\r\n"[..])?;
         Ok(())
     }
@@ -1244,4 +1289,172 @@ async fn authentication_network_time_is_capped_overall() {
     client.accept_and_connect_until_auth().await;
     assert_eq!(client.next_event().await, disconnected(SshError::Timeout));
     assert_eq!(fixture.auth_attempts.load(Ordering::SeqCst), 0);
+}
+
+// ---------------------------------------------------------------- serveur malveillant
+
+/// Serveur TCP brut qui accepte les connexions, envoie `greeting` puis se tait.
+async fn silent_server(greeting: &'static [u8]) -> u16 {
+    use tokio::io::AsyncWriteExt;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let mut held = Vec::new();
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let _ = socket.write_all(greeting).await;
+            // La connexion reste ouverte sans jamais rien envoyer d'autre.
+            held.push(socket);
+        }
+    });
+    port
+}
+
+fn short_timeouts() -> Timeouts {
+    Timeouts {
+        handshake: Duration::from_millis(300),
+        auth: Duration::from_millis(300),
+        auth_total: Duration::from_secs(2),
+        keepalive_interval: Duration::from_millis(200),
+        keepalive_max: 2,
+        ..test_timeouts()
+    }
+}
+
+#[tokio::test]
+async fn slow_servers_are_cut_at_every_phase() {
+    // Poignée de main : rien du tout, puis une bannière SSH suivie du silence.
+    for greeting in [&b""[..], &b"SSH-2.0-OpenSSH_9.9\r\n"[..]] {
+        let port = silent_server(greeting).await;
+        let dir = tempfile::tempdir().unwrap();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let params = ConnectParams {
+            target: Target::new("127.0.0.1", u32::from(port), "testeur").unwrap(),
+            credentials: password(PASSWORD),
+            size: TermSize::new(80, 24).unwrap(),
+            known_hosts: Arc::new(KnownHosts::new(dir.path().join("known_hosts"))),
+            timeouts: short_timeouts(),
+        };
+        let _handle = SessionHandle::spawn(params, Arc::new(ChannelSink(tx)));
+        let event = loop {
+            match tokio::time::timeout(WAIT, rx.recv()).await.unwrap() {
+                Some(Received::Event(SessionEvent::Disconnected { reason })) => break reason,
+                Some(_) => {}
+                None => panic!("flux fermé"),
+            }
+        };
+        assert_eq!(event, SshError::Timeout, "bannière {greeting:?}");
+    }
+
+    // Authentification, ouverture du canal, shell : le serveur se tait après la clé d'hôte.
+    // Le budget « auth » couvre aussi l'ouverture du canal ; une fois le shell demandé, ce
+    // sont les keepalives qui détectent le silence.
+    for stall in [Stall::Auth, Stall::ChannelOpen, Stall::Shell] {
+        let fixture = start_server_with(Options {
+            stall: Some(stall),
+            ..Options::default()
+        })
+        .await;
+        let mut client = Client::connect_with(&fixture, password(PASSWORD), short_timeouts());
+        client.accept_and_connect_until_auth().await;
+        let reason = loop {
+            match client.next_event().await {
+                SessionEvent::Disconnected { reason } => break reason,
+                SessionEvent::Connected { .. } if stall == Stall::Auth => {
+                    panic!("connecté malgré un serveur muet")
+                }
+                _ => {}
+            }
+        };
+        // Shell demandé sans accusé de réception : la session est ouverte, puis les
+        // keepalives sans réponse la déclarent perdue.
+        let expected = if stall == Stall::Shell {
+            SshError::ConnectionLost
+        } else {
+            SshError::Timeout
+        };
+        assert_eq!(reason, expected);
+    }
+}
+
+#[tokio::test]
+async fn endless_questions_stop_after_the_round_limit() {
+    let fixture = start_server_with(Options {
+        kbd: Kbd::EndlessQuestion,
+        ..Options::default()
+    })
+    .await;
+    let mut client = Client::connect(&fixture, Credentials::Interactive);
+    client.accept_and_connect_until_auth().await;
+    let mut asked = 0;
+    let reason = loop {
+        match client.next_event().await {
+            SessionEvent::AuthPrompt { round, .. } => {
+                asked += 1;
+                client.round = round;
+                client.answer(answers(&["000000"])).unwrap();
+            }
+            SessionEvent::Authenticating => {}
+            SessionEvent::Disconnected { reason } => break reason,
+            other => panic!("événement inattendu : {other:?}"),
+        }
+    };
+    assert_eq!(reason, SshError::AuthPromptInvalid);
+    assert_eq!(asked, core_ssh::prompt::MAX_PROMPT_ROUNDS);
+}
+
+#[tokio::test]
+async fn giant_and_hostile_question_texts_are_cleaned_and_bounded() {
+    use core_ssh::prompt::{MAX_PROMPT_INSTRUCTIONS_LEN, MAX_PROMPT_NAME_LEN, MAX_PROMPT_TEXT_LEN};
+    let fixture = start_server_with(Options {
+        kbd: Kbd::Giant,
+        ..Options::default()
+    })
+    .await;
+    let mut client = Client::connect(&fixture, Credentials::Interactive);
+    client.accept_and_connect_until_auth().await;
+    let prompt = match client.next_event().await {
+        SessionEvent::AuthPrompt { prompt, .. } => prompt,
+        other => panic!("attendu AuthPrompt, reçu {other:?}"),
+    };
+    assert!(prompt.name.len() <= MAX_PROMPT_NAME_LEN);
+    assert!(prompt.instructions.len() <= MAX_PROMPT_INSTRUCTIONS_LEN);
+    assert_eq!(prompt.fields.len(), 1);
+    assert!(prompt.fields[0].text.len() <= MAX_PROMPT_TEXT_LEN);
+    for text in [&prompt.name, &prompt.instructions, &prompt.fields[0].text] {
+        assert!(!text.is_empty());
+        // Ni échappement, ni retour chariot, ni caractère invisible ou bidirectionnel.
+        assert!(
+            !text
+                .chars()
+                .any(|c| (c.is_control() && c != '\n') || matches!(c, '\u{202E}' | '\u{200B}')),
+            "texte non nettoyé : {text:?}"
+        );
+    }
+    // Seules les consignes gardent leurs retours à la ligne.
+    assert!(!prompt.name.contains('\n') && !prompt.fields[0].text.contains('\n'));
+}
+
+#[tokio::test]
+async fn the_stored_password_is_sent_only_once() {
+    // Le serveur repose « Password: » à chaque tour : le mot de passe enregistré ne part
+    // qu'une fois, la question suivante revient à l'utilisateur.
+    let fixture = start_server_with(Options {
+        kbd: Kbd::PasswordAgain,
+        methods: Some(vec![MethodKind::KeyboardInteractive]),
+        ..Options::default()
+    })
+    .await;
+    let mut client = Client::connect(&fixture, password(PASSWORD));
+    client.accept_and_connect_until_auth().await;
+    assert_eq!(
+        client.expect_prompt().await,
+        [("Password: ".to_owned(), false)]
+    );
+    client.answer(None).unwrap();
+    assert_eq!(
+        client.next_event().await,
+        disconnected(SshError::AuthCancelled)
+    );
+    let sent = fixture.answers.lock().unwrap().clone();
+    assert_eq!(sent, [PASSWORD]);
 }

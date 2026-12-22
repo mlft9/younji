@@ -166,7 +166,7 @@ export function RemoteBrowser({
   const single = selection.length === 1 ? selection[0] : undefined;
   const loadError = loaded?.key === key ? loaded.errorCode : null;
   const errorCode = actionError?.path === current ? actionError.code : loadError;
-  const address = draft !== null && draft.forPath === path ? draft.value : (path ?? '');
+  const address = draft?.forPath === path ? draft.value : (path ?? '');
 
   function setSelected(names: Set<string>, focus = focused) {
     setSelectionState({ path: current, names, focused: focus });
