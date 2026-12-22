@@ -1,0 +1,26 @@
+# Fuzzing du protocole entre Younji et son moteur RDP isolé (ADR-044), avec cargo-fuzz et
+# libFuzzer (nightly), comme `core-import/fuzz` (ADR-053). Workspace à part : hors du
+# workspace principal, jamais compilé dans l'application.
+[package]
+name = "rdp-protocol-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-only"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+rdp-protocol = { path = ".." }
+
+[[bin]]
+name = "messages"
+path = "fuzz_targets/messages.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
+members = ["."]
