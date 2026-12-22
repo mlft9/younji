@@ -704,6 +704,17 @@ mod tests {
 
     use super::*;
 
+    /// Lot 3 (accès après verrouillage) : un accord d'envoi du mot de passe au client du
+    /// système ne survit pas au verrouillage (ADR-061).
+    #[test]
+    fn locking_forgets_password_confirmations() {
+        let clients = RdpClients::default();
+        clients.confirm("win.lab:3389".into());
+        assert!(clients.is_confirmed("win.lab:3389"));
+        clients.terminate_all();
+        assert!(!clients.is_confirmed("win.lab:3389"));
+    }
+
     fn host(data: &mut VaultData, protocol: HostProtocol, identity: Option<EntryId>) -> EntryId {
         data.upsert_host(HostInput {
             id: None,

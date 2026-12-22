@@ -176,3 +176,15 @@ Test adversarial (lot 2) : un coffre modifié en boucle doit rester lisible apr�
 3. Lancer `./power-cut.sh`. À chaque tour, le script coupe la VM brutalement (`qm stop`) après 2 à 10 s d'écritures, la redémarre et vérifie le coffre. Il s'arrête au premier échec.
 
 Résultat attendu : « OK : 50 coupures sans perte ». Un échec signale soit un coffre illisible (avec sa copie `.bak`), soit une sauvegarde confirmée perdue. Le second cas est le plus probable sous Windows, où le renommage n'est pas rendu durable par un `fsync` du dossier (`SECURITE.md` §3.6). Noter le système, le type de disque virtuel et son mode de cache.
+
+## 8. Secrets en mémoire après verrouillage
+
+Test adversarial (lot 3) : après verrouillage, un mot de passe ne doit plus se trouver dans la mémoire de Younji. On utilise des **canaris** : des valeurs uniques inventées pour le test, faciles à retrouver dans un vidage mémoire. Ne jamais utiliser un vrai mot de passe.
+
+1. Dans la VM (`younji-desktop` sous Linux, `younji-win` sous Windows), partir d'un coffre de test vide. Choisir trois canaris, par exemple `Canari-Maitre-7Q2x!`, `Canari-SSH-4kP9` et `Canari-RDP-8mW3`.
+2. Créer le coffre avec le premier canari comme mot de passe maître. Enregistrer un hôte SSH du lab dont le mot de passe est le deuxième canari (à définir aussi sur le compte de test du serveur), et un hôte RDP avec le troisième.
+3. Se connecter aux deux hôtes, puis **verrouiller** (pastille Coffre ou Ctrl+Maj+L). Attendre une minute.
+4. Linux : `sudo tests/lab/memory-canary.sh` (prérequis : `gdb`, `python3`). Windows, dans un PowerShell administrateur : `.\tests\lab\memory-canary.ps1 -ProcDump <chemin de procdump64.exe>` (Sysinternals). Saisir les canaris quand ils sont demandés : ils ne passent ni en argument ni dans l'historique.
+5. Le script indique, pour chaque processus (Younji et sa WebView), combien de fois chaque canari apparaît en UTF-8 et en UTF-16. Les vidages sont supprimés à la fin.
+
+À noter dans le rapport : le système, le processus où un canari est trouvé (`younji` ou WebView), et si le résultat change après quelques minutes d'utilisation (refaire le vidage après avoir ouvert et fermé quelques onglets). Des traces sont attendues, dans la WebView comme dans `younji` : ce sont les copies non effaçables décrites dans `SECURITE.md` §3.5 et §6 (tampons IPC, mémoire libérée pas encore réutilisée). Elles doivent diminuer avec le temps. Un canari qui reste présent longtemps et en nombre stable dans `younji` peut signaler une valeur encore tenue par un objet vivant : à analyser avec Claude Code.

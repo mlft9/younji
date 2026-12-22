@@ -955,4 +955,75 @@ mod system_unlock_tests {
             AppError::VAULT_LOCKED
         );
     }
+
+    /// Test adversarial « accès à un secret après verrouillage » (lot 3) : un coffre
+    /// déverrouillé puis verrouillé ne rend plus rien, y compris par des objets obtenus
+    /// **avant** le verrouillage et gardés par d'autres composants (stockage des clés d'hôte
+    /// tenu par le gestionnaire de sessions, magasin de certificats d'une session RDP).
+    #[tokio::test]
+    async fn nothing_is_reachable_after_locking_even_through_objects_kept_from_before() {
+        use core_rdp::native::CertificateStore;
+
+        let dir = tempfile::tempdir().unwrap();
+        let (state, _) = state(dir.path()).await;
+        state
+            .update_blocking(|data| {
+                data.set_known_hosts("srv.lab ssh-ed25519 AAAA\n".into())?;
+                data.trust_rdp_certificate("win.lab:3389", &"ab".repeat(32))?;
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let known_hosts = state.known_hosts_storage();
+        let certificates = state.rdp_certificates_storage();
+        assert!(known_hosts.load().unwrap().contains("srv.lab"));
+
+        assert!(state.lock(LockReason::Idle));
+        assert_eq!(state.status().unwrap(), VaultStatus::Locked);
+        // Coffre verrouillé, ces valeurs ne servent jamais : tirées à l'exécution.
+        let unused = || SecretString::from(format!("{:032x}", rand::random::<u128>()));
+        assert_eq!(state.read(|_| Ok(())).unwrap_err(), AppError::VAULT_LOCKED);
+        assert_eq!(
+            state.update_blocking(|_| Ok(())).await.unwrap_err(),
+            AppError::VAULT_LOCKED
+        );
+        assert_eq!(
+            state.export_backup(unused()).await.unwrap_err(),
+            AppError::VAULT_LOCKED
+        );
+        assert_eq!(
+            state
+                .change_password(SecretString::from(PASSWORD), unused())
+                .await
+                .unwrap_err(),
+            AppError::VAULT_LOCKED
+        );
+        // Objets obtenus avant le verrouillage : ni lecture ni écriture.
+        assert_eq!(known_hosts.load(), Err(SshError::KnownHostsIo));
+        assert_eq!(
+            known_hosts.store("attaquant.example ssh-ed25519 AAAA\n".into()),
+            Err(SshError::KnownHostsIo)
+        );
+        assert!(
+            certificates
+                .status("win.lab", 3389, &"ab".repeat(32))
+                .is_err()
+        );
+        assert!(
+            certificates
+                .trust("evil.lab", 3389, &"cd".repeat(32))
+                .is_err()
+        );
+
+        // Le prochain déverrouillage ne voit aucune écriture faite pendant le verrouillage.
+        state.unlock(SecretString::from(PASSWORD)).await.unwrap();
+        let content = known_hosts.load().unwrap();
+        assert!(content.contains("srv.lab") && !content.contains("attaquant"));
+        assert_eq!(
+            certificates
+                .status("evil.lab", 3389, &"cd".repeat(32))
+                .unwrap(),
+            core_rdp::native::CertificateStatus::Unknown
+        );
+    }
 }
