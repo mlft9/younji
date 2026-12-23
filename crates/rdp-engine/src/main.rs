@@ -10,6 +10,7 @@
 mod clipboard;
 mod frame;
 mod input;
+mod keepalive;
 mod session;
 mod tls;
 
