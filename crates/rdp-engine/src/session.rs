@@ -167,6 +167,9 @@ async fn with_timeout<T>(
 async fn tcp_connect(address: &str, port: u16) -> Result<(TcpStream, SocketAddr), EndReason> {
     let connect = async {
         let stream = TcpStream::connect((address, port)).await?;
+        // Sans keepalive, un serveur coupé laisserait la session ouverte indéfiniment : la
+        // connexion est refusée si le système ne peut pas les activer.
+        crate::keepalive::enable(&stream)?;
         let local = stream.local_addr()?;
         Ok::<_, std::io::Error>((stream, local))
     };
@@ -362,8 +365,13 @@ async fn active_session(
     loop {
         let outputs: Vec<ActiveStageOutput> = tokio::select! {
             frame = reader.read_pdu() => {
-                let Ok((action, payload)) = frame else {
-                    return EndReason::ServerClosed;
+                let (action, payload) = match frame {
+                    Ok(frame) => frame,
+                    // Keepalives sans réponse : serveur injoignable.
+                    Err(error) if error.kind() == std::io::ErrorKind::TimedOut => {
+                        return EndReason::Timeout;
+                    }
+                    Err(_) => return EndReason::ServerClosed,
                 };
                 match session.stage.process(&mut session.image, action, &payload, None) {
                     Ok(outputs) => outputs,

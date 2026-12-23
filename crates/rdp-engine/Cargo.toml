@@ -23,6 +23,9 @@ sha2 = "0.11.1"
 x509-cert = { version = "0.3", default-features = false, features = ["std"] }
 tokio = { version = "1.54", features = ["rt", "net", "time", "sync", "macros", "io-util", "io-std"] }
 zeroize = "1.9"
+# Keepalives TCP (et `TCP_USER_TIMEOUT` sous Linux, d'où `all`) : détection d'un serveur coupé
+# en pleine session. Déjà dans le graphe via tokio (MIT OR Apache-2.0).
+socket2 = { version = "0.6.5", features = ["all"] }
 
 # Pile IronRDP (Devolutions, MIT OR Apache-2.0), crates individuelles aux versions cohérentes.
 ironrdp-cliprdr = "0.9.0"

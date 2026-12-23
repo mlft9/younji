@@ -197,6 +197,14 @@ impl SessionManager {
         Ok(id)
     }
 
+    /// Oublie tous les fichiers de clé choisis (verrouillage, ADR-026) : un identifiant
+    /// obtenu avant ne vaut plus rien, même après le déverrouillage suivant.
+    pub fn forget_key_files(&self) {
+        if let Ok(mut files) = self.key_files.lock() {
+            files.clear();
+        }
+    }
+
     /// Chemin d'un fichier de clé précédemment choisi.
     pub fn key_file(&self, id: KeyFileId) -> Result<PathBuf, AppError> {
         self.key_files
@@ -236,6 +244,18 @@ mod tests {
         let id = manager.remember_key_file(PathBuf::from("/cle")).unwrap();
         assert_eq!(manager.key_file(id).unwrap(), PathBuf::from("/cle"));
         assert_eq!(manager.key_file(id + 1000), Err(AppError::KEY_FILE_UNKNOWN));
+    }
+
+    #[test]
+    fn locking_forgets_the_chosen_key_files() {
+        let manager = SessionManager::new(Arc::new(KnownHosts::new("known_hosts")));
+        let id = manager.remember_key_file(PathBuf::from("/cle")).unwrap();
+        manager.forget_key_files();
+        assert_eq!(manager.key_file(id), Err(AppError::KEY_FILE_UNKNOWN));
+        // Les identifiants ne sont pas réattribués : un ancien ne désigne jamais un nouveau.
+        let new = manager.remember_key_file(PathBuf::from("/autre")).unwrap();
+        assert_ne!(new, id);
+        assert_eq!(manager.key_file(id), Err(AppError::KEY_FILE_UNKNOWN));
     }
 
     #[test]

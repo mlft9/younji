@@ -18,7 +18,9 @@ use crate::vault_state::{LockReason, SystemUnlockStatus, VaultEventDto, VaultSta
 /// (`spawn_session`) : aucune session ne peut donc survivre au verrouillage.
 pub fn lock_everything(app: &AppHandle, reason: LockReason) {
     app.state::<VaultState>().lock(reason);
-    app.state::<SessionManager>().close_all_sessions();
+    let sessions = app.state::<SessionManager>();
+    sessions.close_all_sessions();
+    sessions.forget_key_files();
     app.state::<crate::term_state::LocalTerminals>().close_all();
     app.state::<crate::commands::rdp::RdpClients>()
         .terminate_all();
