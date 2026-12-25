@@ -62,8 +62,8 @@ Téléchargez la dernière version sur la page [Releases](https://github.com/mlf
 |---|---|---|
 | Windows 10 / 11 | `Younji_<version>_x64-setup.exe` | Installeur recommandé |
 | Windows 10 / 11 | `Younji_<version>_x64_en-US.msi` | Pour un déploiement géré (GPO, Intune…) |
-| Debian, Ubuntu | `Younji_<version>_amd64.deb` | `sudo apt install ./Younji_<version>_amd64.deb` |
-| Autres Linux | `Younji_<version>_amd64.AppImage` | `chmod +x` puis lancer le fichier |
+| Debian, Ubuntu | `Younji_<version>_amd64.deb` | `sudo apt install ./Younji_<version>_amd64.deb` (installe aussi FreeRDP 3 s'il est disponible) |
+| Autres Linux | `Younji_<version>_amd64.AppImage` | `chmod +x` puis lancer le fichier. Pour ouvrir un hôte RDP dans le client du système, installer FreeRDP 3 (`freerdp` sous Fedora et Arch) |
 
 > **Windows SmartScreen** : les installeurs ne portent pas de signature de code Microsoft (voir ci-dessous). Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur *Informations complémentaires*, puis *Exécuter quand même*, après avoir vérifié le fichier comme ci-dessous.
 

@@ -27,6 +27,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 - Interface : défiler au pavé tactile jusqu'en haut (ou en bas) d'un panneau, par exemple Paramètres, ne fait plus glisser toute la fenêtre avec une bande vide (effet élastique de WebView2 sous Windows). Le document ne défile plus du tout : seuls les panneaux internes défilent.
 
 ### Ajouté
+- **FreeRDP installé avec le paquet `.deb`** : `sudo apt install ./Younji_….deb` installe aussi `freerdp3-x11`, utile au bouton « Ouvrir avec le client du système ». C'est un paquet recommandé, pas obligatoire : Younji s'installe quand même là où il n'existe pas (Ubuntu 22.04). L'AppImage ne peut pas installer de paquet : FreeRDP y reste à installer à la main (ADR-062).
+- **Client RDP du système sous Fedora** : la commande `xfreerdp` est reconnue si elle annonce FreeRDP 3 ; la version 2 reste refusée, car elle ne sait pas refuser sans question un certificat modifié. Le message « Aucun client RDP trouvé » indique le nom du paquet selon la distribution.
 - **Avis de tiers** (`THIRD_PARTY_NOTICES.md`) : copyright et licence SIL OFL-1.1 des polices embarquées (Inter, Sora, JetBrains Mono), à la racine du dépôt et dans l'application. Un test vérifie que chaque police `@fontsource-variable` y figure.
 - Nouvelle identité visuelle « Aurore » (première partie de la refonte de l'interface) : bleu nuit, halos cyan et violet, actions principales en dégradé. Un thème clair dérivé reste disponible ; le réglage « système » suit toujours celui de Windows ou de Linux (ADR-057).
 - Polices Inter (interface), Sora (titres) et JetBrains Mono (empreintes, chemins), livrées avec l'application : aucune police n'est téléchargée depuis Internet, et la politique de sécurité du contenu (CSP) ne change pas.
