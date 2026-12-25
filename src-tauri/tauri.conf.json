@@ -57,6 +57,11 @@
     "category": "DeveloperTool",
     "shortDescription": "Client SSH, SFTP et RDP",
     "license": "GPL-3.0-only",
+    "linux": {
+      "deb": {
+        "recommends": ["freerdp3-x11"]
+      }
+    },
     "windows": {
       "webviewInstallMode": {
         "type": "embedBootstrapper"
