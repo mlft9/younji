@@ -5,6 +5,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.2.2] - 2026-12-25
+
 ### Sécurité
 - **RDP intégré, serveur coupé** : une session vers un serveur qui disparaît sans fermer la connexion (arrêt brutal, réseau coupé) se termine désormais en une trentaine de secondes, au lieu de rester ouverte indéfiniment. Le moteur active les keepalives TCP (`socket2`, déjà présent via tokio).
 - **Verrouillage** : les fichiers de clé choisis dans la boîte de dialogue sont oubliés au verrouillage, comme les sessions et les dossiers locaux.
