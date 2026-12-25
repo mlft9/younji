@@ -5,7 +5,7 @@ import * as ipc from '@/lib/ipc';
 import type * as IpcModule from '@/lib/ipc';
 
 import { ReleaseNotes } from './ReleaseNotes';
-import { parseInline, parseReleaseNotes, safeHttpsUrl } from './releaseNotes';
+import { parseInline, parseReleaseNotes, safeHttpsUrl } from './parseReleaseNotes';
 
 vi.mock('@/lib/ipc', async (importOriginal) => {
   const actual = await importOriginal<typeof IpcModule>();
