@@ -29,6 +29,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # Un nom réservé (nul, con…) empêche de récupérer le dépôt sous Windows.
+      - name: Noms de fichiers valides sous Windows
+        run: node scripts/check-filenames.mjs
       # Aucun script d'installation npm n'est exécuté (chaîne d'approvisionnement, menace M4).
       - run: npm ci --ignore-scripts
       - run: npm run lint
