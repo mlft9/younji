@@ -494,9 +494,10 @@ fn deploy_params(
 
 /// Déploie une clé publique du coffre sur un hôte du carnet (KEY-03). Le déroulé (clé d'hôte,
 /// questions du serveur, issue) arrive par `on_event`, comme pour une session ; le déploiement
-/// est fermé au verrouillage comme les autres sessions (ADR-026).
+/// est fermé au verrouillage comme les autres sessions (ADR-026). `async` obligatoire, comme
+/// pour `ssh_connect_host`.
 #[tauri::command]
-pub fn key_deploy(
+pub async fn key_deploy(
     request: DeployRequest,
     on_event: Channel<SessionEventDto>,
     state: State<'_, SessionManager>,
