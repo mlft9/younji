@@ -7,59 +7,36 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [0.2.2] - 2026-12-25
 
-### Sécurité
-- **RDP intégré, serveur coupé** : une session vers un serveur qui disparaît sans fermer la connexion (arrêt brutal, réseau coupé) se termine désormais en une trentaine de secondes, au lieu de rester ouverte indéfiniment. Le moteur active les keepalives TCP (`socket2`, déjà présent via tokio).
-- **Verrouillage** : les fichiers de clé choisis dans la boîte de dialogue sont oubliés au verrouillage, comme les sessions et les dossiers locaux.
-- **Interface compromise (test adversarial)** : une dépendance npm piégée pouvait, sans jamais lire de secret, changer l'adresse d'un hôte, accepter elle-même la clé du nouveau serveur et faire envoyer le mot de passe enregistré à ce serveur. Toute clé d'hôte SSH ou certificat RDP inconnu doit désormais être accepté dans une fenêtre native de Younji, hors de l'interface, qui montre le serveur et l'empreinte réellement présentée. Avant de confier le mot de passe du coffre au client RDP du système, Younji demande aussi une confirmation, une fois par serveur et par déverrouillage (ADR-061).
-- SSH : échange de clés hybride post-quantique `sntrup761x25519-sha512` ajouté juste après `mlkem768x25519-sha256` (russh 0.66.1). Face à OpenSSH 9.0 à 9.8 (Debian 12, Ubuntu 24.04), la session était négociée en curve25519 classique ; elle est désormais protégée contre l'enregistrement pour un déchiffrement quantique futur (ADR-056).
-- RDP intégré : le moteur propose l'échange de clés hybride `X25519MLKEM768` en premier (TLS 1.3), grâce au passage de rustls sur la pile aws-lc-rs (la pile ring n'a aucun algorithme post-quantique). Repli automatique sur X25519 face à un serveur qui ne le gère pas (ADR-056).
-
-### Tests
-- **Moteur RDP hostile ou en panne** : un moteur qui plante, se bloque, coupe un message, annonce une longueur énorme ou envoie ses messages dans le désordre (second certificat, image ou presse-papiers avant la session, image qui déborde après un redimensionnement) termine la session proprement ; un moteur bloqué est tué à la fermeture. Une cible de fuzzing (`crates/rdp-protocol/fuzz/`) couvre le décodage des messages, et `ENVIRONNEMENT_DE_TEST.md` §9 décrit le test d'un serveur RDP coupé sur le lab.
-- **Serveur SSH malveillant** : un serveur qui se tait à chaque phase (poignée de main, authentification, canal, shell) est coupé par les délais ; un serveur qui repose des questions sans fin, envoie des textes géants pleins d'échappements ou redemande « Password: » est arrêté ou nettoyé, et le mot de passe enregistré ne part qu'une fois. Deux nouvelles cibles de fuzzing (`crates/core-ssh/fuzz/`) couvrent les questions du serveur et les noms SFTP. Dans le vrai xterm.js, OSC 52 ne touche pas au presse-papiers et le titre de la fenêtre n'est jamais renvoyé au serveur.
-- **Accès à un secret après verrouillage** : un coffre verrouillé ne rend plus rien, même par des objets obtenus avant le verrouillage, et une connexion qui démarre pendant le verrouillage est fermée aussitôt. Chaque commande de l'interface est inventoriée et classée selon ce qu'elle peut faire coffre verrouillé. Des scripts pour le lab (`tests/lab/memory-canary.sh` et `.ps1`) cherchent des mots de passe « canaris » dans la mémoire de Younji et de sa WebView après verrouillage.
-- **Tests adversariaux du coffre** : chaque bit modifié, chaque troncature, chaque octet d'en-tête et l'échange de parties entre deux coffres sont refusés. Une écriture impossible laisse le fichier précédent intact. Une limite connue est documentée et testée : le retour à une ancienne version intacte du coffre n'est pas détecté.
-- **Banc de coupure électrique** pour le lab Proxmox (`tests/lab/power-cut.sh` et l'exemple `power_cut` de `core-vault`) : vérifie qu'aucune sauvegarde confirmée n'est perdue après un arrêt brutal de la VM.
+**Mise à jour conseillée à tous** : la 0.2.1 se ferme dès qu'on ouvre une session SSH vers un hôte enregistré. Cette version corrige ce défaut, renforce la vérification des serveurs et apporte une nouvelle interface.
 
 ### Corrigé
-- **Connexion à un hôte enregistré** : l'application se fermait dès l'ouverture d'une session SSH vers un hôte du carnet, par clé comme par mot de passe (version 0.2.1 comprise). Le déploiement d'une clé sur un serveur, qui avait le même défaut, est corrigé aussi. Un test appelle désormais ces commandes dans les mêmes conditions que l'interface.
-- **Compilation Windows** : une entrée de fuzzing s'appelait `nul`, nom réservé par Windows, et empêchait de récupérer le dépôt sur ce système. Elle devient `nul_byte`, contenu inchangé. La CI refuse désormais tout nom de fichier interdit sous Windows.
-- **Compilation Windows** : `releaseNotes.ts` et `ReleaseNotes.tsx` ne différaient que par la casse et étaient confondus par TypeScript sous Windows. Le premier devient `parseReleaseNotes.ts`, et la CI refuse désormais ce cas aussi.
-- **Site younji.fr sur mobile** : en-tête sur une ligne avec menu dépliant (sans JavaScript), accroche plus compacte, téléchargements en cartes au lieu d'un tableau coupé, commandes de vérification qui reviennent à la ligne. Vérifié à 375, 768 et 1280 px sans débordement horizontal.
-- Écran de déverrouillage : après plusieurs mots de passe faux, un compte à rebours indique quand un nouvel essai est possible, et les boutons « Déverrouiller » et « Windows Hello » (ou trousseau) restent grisés pendant l'attente. Auparavant, un clic sur Windows Hello attendait en silence jusqu'à 30 s avant que la fenêtre du PIN s'ouvre. Le délai progressif est inchangé : il court désormais à partir du dernier échec, ce qui garde le même écart minimal entre deux essais.
-- Activation de Windows Hello (Paramètres › Sécurité) : un texte prévient que Windows demande le PIN (ou le geste) deux fois de suite, pour la vérification de la signature (ADR-042).
-- Interface : défiler au pavé tactile jusqu'en haut (ou en bas) d'un panneau, par exemple Paramètres, ne fait plus glisser toute la fenêtre avec une bande vide (effet élastique de WebView2 sous Windows). Le document ne défile plus du tout : seuls les panneaux internes défilent.
+- **Connexion SSH à un hôte enregistré** : l'application ne se ferme plus à l'ouverture de la session, par clé comme par mot de passe. Le déploiement d'une clé sur un serveur, qui avait le même défaut, est corrigé aussi.
+- Déverrouillage : après plusieurs mots de passe faux, un compte à rebours indique quand réessayer. Le délai de sécurité est inchangé.
+- Windows Hello : un texte prévient, à l'activation, que Windows demande le PIN deux fois.
+- Le défilement au pavé tactile ne fait plus glisser toute la fenêtre.
+
+### Sécurité
+- **Serveur inconnu** : toute nouvelle clé d'hôte SSH ou tout nouveau certificat RDP doit être accepté dans une fenêtre native, hors de l'interface, qui montre le serveur et son empreinte. Une interface compromise ne peut plus accepter elle-même un faux serveur pour lui faire envoyer un mot de passe enregistré (ADR-061).
+- **Client RDP du système** : confirmation native avant de lui confier un mot de passe du coffre, une fois par serveur et par déverrouillage.
+- **Post-quantique** : échange de clés hybride `sntrup761x25519-sha512` en SSH, pour OpenSSH 9.0 à 9.8, et `X25519MLKEM768` proposé en premier par le RDP intégré (ADR-056).
+- RDP intégré : une session vers un serveur qui disparaît se termine en une trentaine de secondes.
+- Verrouillage : les fichiers de clé choisis dans la boîte de dialogue sont oubliés.
+- Nouveaux tests face à un serveur SSH malveillant, un moteur RDP défaillant et un coffre altéré. Limite connue : le remplacement du coffre par une ancienne version intacte n'est pas détecté.
 
 ### Ajouté
-- **FreeRDP installé avec le paquet `.deb`** : `sudo apt install ./Younji_….deb` installe aussi `freerdp3-x11`, utile au bouton « Ouvrir avec le client du système ». C'est un paquet recommandé, pas obligatoire : Younji s'installe quand même là où il n'existe pas (Ubuntu 22.04). L'AppImage ne peut pas installer de paquet : FreeRDP y reste à installer à la main (ADR-062).
-- **Client RDP du système sous Fedora** : la commande `xfreerdp` est reconnue si elle annonce FreeRDP 3 ; la version 2 reste refusée, car elle ne sait pas refuser sans question un certificat modifié. Le message « Aucun client RDP trouvé » indique le nom du paquet selon la distribution.
-- **Avis de tiers** (`THIRD_PARTY_NOTICES.md`) : copyright et licence SIL OFL-1.1 des polices embarquées (Inter, Sora, JetBrains Mono), à la racine du dépôt et dans l'application. Un test vérifie que chaque police `@fontsource-variable` y figure.
-- Nouvelle identité visuelle « Aurore » (première partie de la refonte de l'interface) : bleu nuit, halos cyan et violet, actions principales en dégradé. Un thème clair dérivé reste disponible ; le réglage « système » suit toujours celui de Windows ou de Linux (ADR-057).
-- Polices Inter (interface), Sora (titres) et JetBrains Mono (empreintes, chemins), livrées avec l'application : aucune police n'est téléchargée depuis Internet, et la politique de sécurité du contenu (CSP) ne change pas.
-- Composants d'interface prêts pour la suite de la refonte : pastilles d'état, interrupteurs, onglets accessibles au clavier et cartes.
-- Pastille « Coffre » en haut à droite de la barre d'onglets : elle indique que le coffre est ouvert et verrouille en un clic, sans confirmation (Ctrl+Maj+L fonctionne toujours). L'infobulle rappelle le délai de verrouillage automatique choisi ; aucun compte à rebours n'est affiché, car seul le cœur de l'application connaît l'instant exact (ADR-058).
-- Paramètres › Sécurité : carte « Verrouiller maintenant ».
-- Écran Hôtes en cartes : chaque hôte affiche ses initiales (ou un écran pour un hôte RDP), `utilisateur@hôte:port`, ses étiquettes et un bouton Connecter (Ouvrir pour un hôte RDP). Le double-clic et Entrée connectent toujours.
-- État de l'empreinte sur chaque carte : « Empreinte vérifiée » (algorithme et empreinte SHA256 en infobulle), « Empreinte inconnue » ou « Clé révoquée » pour SSH ; « Certificat épinglé » ou « Certificat inconnu » pour RDP. Cet affichage est indicatif : la clé ou le certificat est toujours vérifié à chaque connexion, et aucun état n'est affiché si la liste ne peut pas être lue (ADR-059).
-- Bandeau de sécurité en haut de l'écran Hôtes : nombre d'empreintes confirmées, chiffrement du coffre (XChaCha20-Poly1305), échange de clés post-quantique proposé en premier (ML-KEM-768 + X25519) et nombre de sessions ouvertes. L'échange de clés indiqué est la préférence de Younji, pas celui négocié avec chaque serveur.
-- Barre d'état sous chaque terminal SSH connecté : « Clé d'hôte vérifiée » avec l'empreinte SHA256 (sélectionnable, algorithme en infobulle), l'échange de clés réellement négocié avec ce serveur, signalé « post-quantique » ou « classique, non post-quantique » (en orange, à titre informatif : la connexion reste autorisée), le chiffrement négocié et l'encodage UTF-8. Ces valeurs sont publiques et proviennent de l'échange de clés initial ; aucun secret n'est lu ni affiché (ADR-060).
-- Écrans de création et de déverrouillage du coffre : grand logo Younji et formulaire dans une carte sur fond de halo.
-- Nouvelle icône de l'application : le « Y » et son point en dégradé cyan vers violet sur fond nuit, dans toutes les tailles (barre des tâches, raccourcis, installeurs).
-- Site de présentation (`site/`, FR et EN) publié sur GitHub Pages à l'adresse `younji.fr` par le workflow `pages.yml`. Site 100 % statique : aucun script, aucune ressource externe, CSP stricte, ni cookie ni traceur. Le workflow est en lecture seule, seul le job de déploiement (sur `main`) reçoit les droits Pages, et ses actions sont épinglées par SHA. Garde-fou : `tests/security/site.test.ts`. L'application ne dépend pas de ce site.
+- **Interface « Aurore »** : nouvelles couleurs en thèmes sombre et clair, nouvelle icône, polices livrées avec l'application (ADR-057).
+- Écran Hôtes en cartes, avec l'état de l'empreinte de chaque serveur (ADR-059).
+- Barre d'état sous le terminal SSH : empreinte vérifiée, échange de clés et chiffrement négociés (ADR-060).
+- Pastille « Coffre » : verrouillage en un clic depuis la barre d'onglets (ADR-058).
+- Paquet `.deb` : FreeRDP 3 est recommandé et installé par `apt` quand il est disponible. Avec l'AppImage, il reste à installer à la main (ADR-062).
+- Fedora : la commande `xfreerdp` est reconnue si elle annonce FreeRDP 3.
+- Avis de tiers : licences des polices embarquées.
 
 ### Modifié
-- Écran Hôtes : les groupes passent en pastilles au-dessus des cartes (renommer et supprimer restent proposés pour le groupe choisi), ce qui libère la colonne de gauche ; les imports `~/.ssh/config` sont regroupés dans une ligne discrète en bas de l'écran.
-- Onglet SFTP : les dossiers « Local » et « Distant » sont présentés dans deux cartes avec un titre, et la file de transferts dans une carte en bas. Le panneau SFTP latéral du terminal ne change pas.
-- Barre latérale : le bouton « Verrouiller » la quitte, pour ne plus risquer de fermer le coffre et toutes les sessions en visant « Paramètres », désormais seul en bas. Pendant une session, la barre se replie en icônes, avec leur nom en infobulle.
-- Paramètres rangés en 7 onglets verticaux : Général, Terminal, Bureau distant, Sécurité, Sauvegarde, Raccourcis et À propos (version et mises à jour). Aucun réglage n'est ajouté ni retiré. L'onglet ouvert est retrouvé en revenant dans les Paramètres, jusqu'à la fermeture de l'application.
-- Interface : boutons, champs, listes déroulantes et fenêtres de dialogue aux couleurs Aurore, sans changement d'organisation des écrans. Les textes visent un contraste d'au moins 4,5:1 dans les deux thèmes, et les états de sécurité (vérifié, à confirmer, refusé) se distinguent aussi par leur luminosité, pas seulement par leur couleur. Le terminal garde pour l'instant sa police et ses couleurs.
-- Dialogues de sécurité aux couleurs Aurore : empreinte mieux mise en valeur pour une clé d'hôte inconnue et pour un certificat RDP, carte à bordure rouge pour une clé d'hôte changée, bordure rouge pour le collage multiligne. Les textes, le bouton par défaut (« Refuser ») et le comportement sont inchangés.
-- Clés, clés d'hôte connues, certificats RDP, snippets, terminaux locaux, SFTP et Paramètres : titres en Sora et éléments de liste en cartes. Les messages de succès, les avertissements, les points d'état des onglets et la jauge de robustesse du mot de passe prennent les couleurs Aurore, au contraste vérifié dans les deux thèmes. L'alerte de diffusion garde son rouge vif, pour rester impossible à manquer.
-- Site younji.fr aux couleurs Aurore (thèmes clair et sombre, bouton principal en dégradé). Les polices Sora, Inter et JetBrains Mono sont utilisées si elles sont installées sur l'ordinateur ; sinon, celles du système. Le site ne charge toujours aucune ressource externe.
-- Captures du README (hôtes, clés, terminal, SFTP et vérification de clé d'hôte) refaites dans le nouveau style, avec des données fictives. La capture du terminal montre la barre d'état de sécurité.
-- Installeurs Windows : le bootstrapper WebView2 de Microsoft est intégré à l'installeur (`embedBootstrapper`) au lieu d'être téléchargé pendant l'installation. L'installeur NSIS n'embarque plus de module de téléchargement, l'un des traits qui ont fait classer `Younji_0.2.1_x64-setup.exe` comme `Trojan:Win32/Bearfoos.B!ml` par Defender (faux positif signalé à Microsoft). Environ 1,8 Mo de plus (ADR-055).
-- README (FR et EN) : lien vers le site ; deux promesses de sécurité nuancées pour coller à `docs/SECURITE.md`. Avec le client RDP système de Windows (mstsc), un certificat changé déclenche un avertissement de mstsc et non un refus ; l'effacement des secrets au verrouillage concerne la mémoire du cœur, avec les limites listées au §6.
-- Paramètres > Mises à jour : les notes de version sont affichées formatées (titres, listes, `code`, gras, liens) au lieu du Markdown brut. Le rendu est fait par un petit analyseur sans dépendance qui produit des éléments React : aucun HTML venant du serveur n'est interprété, seuls les liens `https` sont cliquables et ils passent par la confirmation native du cœur (ADR-051). Visible à partir de la mise à jour qui suit la version qui contient ce changement.
+- Paramètres rangés en 7 onglets ; le bouton « Verrouiller » quitte la barre latérale.
+- Notes de version affichées avec leur mise en forme, à partir de la prochaine mise à jour.
+- Installeurs Windows : le composant d'installation de WebView2 est intégré au lieu d'être téléchargé (environ 1,8 Mo de plus, ADR-055).
+- Dépendances Rust et npm mises à jour.
 
 ## [0.2.1] - 2026-12-12
 
