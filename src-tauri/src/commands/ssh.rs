@@ -412,8 +412,11 @@ fn build_credentials(
 
 /// Ouvre une session vers un hôte du carnet, avec l'identité enregistrée : rien n'est
 /// redemandé, et aucun secret ne passe par l'interface.
+///
+/// `async` obligatoire : `SessionHandle::spawn` a besoin de l'exécuteur tokio, absent du fil
+/// principal où tournent les commandes synchrones.
 #[tauri::command]
-pub fn ssh_connect_host(
+pub async fn ssh_connect_host(
     request: HostConnectRequest,
     on_event: Channel<SessionEventDto>,
     on_output: Channel<InvokeResponseBody>,
