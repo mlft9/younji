@@ -21,7 +21,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ### Corrigé
 - **Compilation Windows** : une entrée de fuzzing s'appelait `nul`, nom réservé par Windows, et empêchait de récupérer le dépôt sur ce système. Elle devient `nul_byte`, contenu inchangé. La CI refuse désormais tout nom de fichier interdit sous Windows.
-- **Compilation Windows** : `releaseNotes.ts` et `ReleaseNotes.tsx` ne différaient que par la casse et étaient confondus par TypeScript sous Windows. Le premier devient `parseReleaseNotes.ts`.
+- **Compilation Windows** : `releaseNotes.ts` et `ReleaseNotes.tsx` ne différaient que par la casse et étaient confondus par TypeScript sous Windows. Le premier devient `parseReleaseNotes.ts`, et la CI refuse désormais ce cas aussi.
 - **Site younji.fr sur mobile** : en-tête sur une ligne avec menu dépliant (sans JavaScript), accroche plus compacte, téléchargements en cartes au lieu d'un tableau coupé, commandes de vérification qui reviennent à la ligne. Vérifié à 375, 768 et 1280 px sans débordement horizontal.
 - Écran de déverrouillage : après plusieurs mots de passe faux, un compte à rebours indique quand un nouvel essai est possible, et les boutons « Déverrouiller » et « Windows Hello » (ou trousseau) restent grisés pendant l'attente. Auparavant, un clic sur Windows Hello attendait en silence jusqu'à 30 s avant que la fenêtre du PIN s'ouvre. Le délai progressif est inchangé : il court désormais à partir du dernier échec, ce qui garde le même écart minimal entre deux essais.
 - Activation de Windows Hello (Paramètres › Sécurité) : un texte prévient que Windows demande le PIN (ou le geste) deux fois de suite, pour la vérification de la signature (ADR-042).
