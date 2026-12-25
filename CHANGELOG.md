@@ -20,6 +20,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 - **Banc de coupure électrique** pour le lab Proxmox (`tests/lab/power-cut.sh` et l'exemple `power_cut` de `core-vault`) : vérifie qu'aucune sauvegarde confirmée n'est perdue après un arrêt brutal de la VM.
 
 ### Corrigé
+- **Connexion à un hôte enregistré** : l'application se fermait dès l'ouverture d'une session SSH vers un hôte du carnet, par clé comme par mot de passe (version 0.2.1 comprise). Le déploiement d'une clé sur un serveur, qui avait le même défaut, est corrigé aussi. Un test appelle désormais ces commandes dans les mêmes conditions que l'interface.
 - **Compilation Windows** : une entrée de fuzzing s'appelait `nul`, nom réservé par Windows, et empêchait de récupérer le dépôt sur ce système. Elle devient `nul_byte`, contenu inchangé. La CI refuse désormais tout nom de fichier interdit sous Windows.
 - **Compilation Windows** : `releaseNotes.ts` et `ReleaseNotes.tsx` ne différaient que par la casse et étaient confondus par TypeScript sous Windows. Le premier devient `parseReleaseNotes.ts`, et la CI refuse désormais ce cas aussi.
 - **Site younji.fr sur mobile** : en-tête sur une ligne avec menu dépliant (sans JavaScript), accroche plus compacte, téléchargements en cartes au lieu d'un tableau coupé, commandes de vérification qui reviennent à la ligne. Vérifié à 375, 768 et 1280 px sans débordement horizontal.

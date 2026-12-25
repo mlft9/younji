@@ -41,6 +41,8 @@ zeroize = "1.9"
 
 
 [dev-dependencies]
+# `test` : application Tauri simulée, pour appeler les commandes IPC comme la vraie interface.
+tauri = { version = "2.13.0", features = ["isolation", "test"] }
 rand = "0.10"
 # 0.66 : algorithmes découpés en fonctionnalités, activées une par une (ADR-019, ADR-056).
 russh = { version = "0.66.1", default-features = false, features = [

@@ -412,8 +412,11 @@ fn build_credentials(
 
 /// Ouvre une session vers un hôte du carnet, avec l'identité enregistrée : rien n'est
 /// redemandé, et aucun secret ne passe par l'interface.
+///
+/// `async` obligatoire : `SessionHandle::spawn` a besoin de l'exécuteur tokio, absent du fil
+/// principal où tournent les commandes synchrones.
 #[tauri::command]
-pub fn ssh_connect_host(
+pub async fn ssh_connect_host(
     request: HostConnectRequest,
     on_event: Channel<SessionEventDto>,
     on_output: Channel<InvokeResponseBody>,
@@ -491,9 +494,10 @@ fn deploy_params(
 
 /// Déploie une clé publique du coffre sur un hôte du carnet (KEY-03). Le déroulé (clé d'hôte,
 /// questions du serveur, issue) arrive par `on_event`, comme pour une session ; le déploiement
-/// est fermé au verrouillage comme les autres sessions (ADR-026).
+/// est fermé au verrouillage comme les autres sessions (ADR-026). `async` obligatoire, comme
+/// pour `ssh_connect_host`.
 #[tauri::command]
-pub fn key_deploy(
+pub async fn key_deploy(
     request: DeployRequest,
     on_event: Channel<SessionEventDto>,
     state: State<'_, SessionManager>,
@@ -1105,6 +1109,103 @@ mod tests {
         assert_eq!(result.unwrap_err(), AppError::VAULT_LOCKED);
         // La session (identifiant 1, le premier attribué) a déjà été retirée.
         assert_eq!(state.session(1).unwrap_err(), AppError::SESSION_NOT_FOUND);
+    }
+
+    /// Une commande IPC synchrone s'exécute sur le fil principal, hors de l'exécuteur tokio :
+    /// `tokio::spawn` y panique, et la version publiée (`panic = "abort"`) se ferme. Les
+    /// commandes qui ouvrent une session sont donc appelées ici comme par l'interface, depuis
+    /// un fil sans exécuteur (`#[test]`, surtout pas `#[tokio::test]`).
+    #[test]
+    fn commands_that_open_a_session_do_not_need_the_callers_runtime() {
+        use core_vault::{HostInput, HostProtocol, NewKey, PasswordChange};
+        use russh::keys::{Algorithm, PrivateKey};
+        use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
+
+        let dir = tempfile::tempdir().unwrap();
+        let vault = VaultState::new(dir.path().join("vault.younji"), dir.path().join("kh"));
+        let generated = PrivateKey::random(&mut rand::rng(), Algorithm::Ed25519).unwrap();
+        let imported = core_ssh::auth::prepare_import(&generated).unwrap();
+        let (host_id, key_id) = tauri::async_runtime::block_on(async {
+            // Coffre jetable : mot de passe tiré au hasard, aucun secret écrit dans le code.
+            let password = SecretString::from(format!("{:032x}", rand::random::<u128>()));
+            vault.create(password).await.unwrap();
+            vault
+                .update_blocking(move |data| {
+                    let key = data.add_key(NewKey {
+                        name: "clé".into(),
+                        algorithm: imported.algorithm,
+                        fingerprint: imported.fingerprint,
+                        public_key: imported.public_key,
+                        private_key: imported.private_key,
+                    })?;
+                    let host = data.upsert_host(HostInput {
+                        id: None,
+                        name: "h".into(),
+                        address: "127.0.0.1".into(),
+                        port: 9,
+                        username: "u".into(),
+                        identity_id: None,
+                        group_id: None,
+                        tags: vec![],
+                        notes: String::new(),
+                        protocol: HostProtocol::default(),
+                        key_id: Some(key),
+                        password: PasswordChange::Keep,
+                    })?;
+                    Ok((host, key))
+                })
+                .await
+                .unwrap()
+        });
+
+        let known_hosts = Arc::new(core_ssh::KnownHosts::new(dir.path().join("known_hosts")));
+        let app = mock_builder()
+            .manage(SessionManager::new(known_hosts))
+            .manage(vault)
+            .invoke_handler(tauri::generate_handler![ssh_connect_host, key_deploy])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
+        let invoke = |cmd: &str, body: serde_json::Value| {
+            let url = if cfg!(windows) {
+                "http://tauri.localhost"
+            } else {
+                "tauri://localhost"
+            };
+            let request = tauri::webview::InvokeRequest {
+                cmd: cmd.into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: url.parse().unwrap(),
+                body: body.into(),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            };
+            get_ipc_response(&webview, request)
+                .unwrap()
+                .deserialize::<SessionId>()
+                .unwrap()
+        };
+
+        assert!(tokio::runtime::Handle::try_current().is_err());
+        let first = invoke(
+            "ssh_connect_host",
+            serde_json::json!({
+                "request": { "hostId": host_id, "cols": 80, "rows": 24 },
+                "onEvent": "__CHANNEL__:1",
+                "onOutput": "__CHANNEL__:2",
+            }),
+        );
+        let second = invoke(
+            "key_deploy",
+            serde_json::json!({
+                "request": { "hostId": host_id, "keyId": key_id },
+                "onEvent": "__CHANNEL__:3",
+            }),
+        );
+        assert_ne!(first, second);
     }
 
     /// Scénario adversarial « interface compromise » (menace M4) : sans jamais lire un secret,
