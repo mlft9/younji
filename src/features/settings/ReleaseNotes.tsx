@@ -1,6 +1,6 @@
 import { openExternalUrl } from '@/lib/ipc';
 
-import { type Inline, parseReleaseNotes } from './releaseNotes';
+import { type Inline, parseReleaseNotes } from './parseReleaseNotes';
 
 function InlineContent({ content }: { content: Inline[] }) {
   return content.map((part, index) => {
@@ -39,7 +39,7 @@ function InlineContent({ content }: { content: Inline[] }) {
 
 /**
  * Notes de version formatées. Elles viennent du serveur de mises à jour : rendu en éléments
- * React uniquement (aucun HTML interprété), voir `releaseNotes.ts`.
+ * React uniquement (aucun HTML interprété), voir `parseReleaseNotes.ts`.
  */
 export function ReleaseNotes({ notes }: { notes: string }) {
   const blocks = parseReleaseNotes(notes);
