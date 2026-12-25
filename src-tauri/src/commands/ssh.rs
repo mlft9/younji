@@ -1111,6 +1111,102 @@ mod tests {
         assert_eq!(state.session(1).unwrap_err(), AppError::SESSION_NOT_FOUND);
     }
 
+    /// Une commande IPC synchrone s'exécute sur le fil principal, hors de l'exécuteur tokio :
+    /// `tokio::spawn` y panique, et la version publiée (`panic = "abort"`) se ferme. Les
+    /// commandes qui ouvrent une session sont donc appelées ici comme par l'interface, depuis
+    /// un fil sans exécuteur (`#[test]`, surtout pas `#[tokio::test]`).
+    #[test]
+    fn commands_that_open_a_session_do_not_need_the_callers_runtime() {
+        use core_vault::{HostInput, HostProtocol, NewKey, PasswordChange};
+        use russh::keys::{Algorithm, PrivateKey};
+        use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
+
+        let dir = tempfile::tempdir().unwrap();
+        let vault = VaultState::new(dir.path().join("vault.younji"), dir.path().join("kh"));
+        let generated = PrivateKey::random(&mut rand::rng(), Algorithm::Ed25519).unwrap();
+        let imported = core_ssh::auth::prepare_import(&generated).unwrap();
+        let (host_id, key_id) = tauri::async_runtime::block_on(async {
+            let password = SecretString::from("cheval agrafe batterie correct 42");
+            vault.create(password).await.unwrap();
+            vault
+                .update_blocking(move |data| {
+                    let key = data.add_key(NewKey {
+                        name: "clé".into(),
+                        algorithm: imported.algorithm,
+                        fingerprint: imported.fingerprint,
+                        public_key: imported.public_key,
+                        private_key: imported.private_key,
+                    })?;
+                    let host = data.upsert_host(HostInput {
+                        id: None,
+                        name: "h".into(),
+                        address: "127.0.0.1".into(),
+                        port: 9,
+                        username: "u".into(),
+                        identity_id: None,
+                        group_id: None,
+                        tags: vec![],
+                        notes: String::new(),
+                        protocol: HostProtocol::default(),
+                        key_id: Some(key),
+                        password: PasswordChange::Keep,
+                    })?;
+                    Ok((host, key))
+                })
+                .await
+                .unwrap()
+        });
+
+        let known_hosts = Arc::new(core_ssh::KnownHosts::new(dir.path().join("known_hosts")));
+        let app = mock_builder()
+            .manage(SessionManager::new(known_hosts))
+            .manage(vault)
+            .invoke_handler(tauri::generate_handler![ssh_connect_host, key_deploy])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
+        let invoke = |cmd: &str, body: serde_json::Value| {
+            let url = if cfg!(windows) {
+                "http://tauri.localhost"
+            } else {
+                "tauri://localhost"
+            };
+            let request = tauri::webview::InvokeRequest {
+                cmd: cmd.into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: url.parse().unwrap(),
+                body: body.into(),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            };
+            get_ipc_response(&webview, request)
+                .unwrap()
+                .deserialize::<SessionId>()
+                .unwrap()
+        };
+
+        assert!(tokio::runtime::Handle::try_current().is_err());
+        let first = invoke(
+            "ssh_connect_host",
+            serde_json::json!({
+                "request": { "hostId": host_id, "cols": 80, "rows": 24 },
+                "onEvent": "__CHANNEL__:1",
+                "onOutput": "__CHANNEL__:2",
+            }),
+        );
+        let second = invoke(
+            "key_deploy",
+            serde_json::json!({
+                "request": { "hostId": host_id, "keyId": key_id },
+                "onEvent": "__CHANNEL__:3",
+            }),
+        );
+        assert_ne!(first, second);
+    }
+
     /// Scénario adversarial « interface compromise » (menace M4) : sans jamais lire un secret,
     /// l'interface choisit l'adresse vers laquelle le cœur enverra un mot de passe enregistré,
     /// soit en modifiant un hôte existant (mot de passe conservé), soit en créant un hôte qui
