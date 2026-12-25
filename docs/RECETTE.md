@@ -270,7 +270,7 @@ Retirée du périmètre (ADR-038) : rien à tester.
 - [ ] 🔒 R19 — `grep -rl "$M" ~/.local/share/io.github.mlft9.younji ~/.config/freerdp` : aucun résultat.
 - [ ] R20 — Utilisateur `testrdp`, puis `testrdp@<NOMPC>`, puis `<NOMPC>\testrdp` : noter le résultat de chaque forme (un échec doit être une erreur d'authentification propre, sans question ni mot de passe affiché).
 - [ ] ⭐🔒 R21 — Changer le certificat de la VM (`Get-ChildItem 'Cert:\LocalMachine\Remote Desktop' | Remove-Item; Restart-Service TermService -Force`), relancer : xfreerdp3 refuse **sans question**. Restaurer le snapshot `rdp-pret`.
-- [ ] R22 — `sudo apt remove -y freerdp3-x11` : message « Aucun client RDP trouvé… freerdp3-x11 ». Réinstaller.
+- [ ] R22 — `sudo apt remove -y freerdp3-x11` : Younji reste installé, message « Aucun client RDP trouvé… freerdp3-x11 ». Réinstaller le `.deb` avec `sudo apt install --reinstall ./Younji_….deb`, puis FreeRDP (`sudo apt install -y freerdp3-x11`). Sur une machine sans FreeRDP ni Younji, `sudo apt install ./Younji_….deb` seul installe les deux.
 - [ ] R23 — Identité sans mot de passe : message « l'identité doit contenir un mot de passe », aucun xfreerdp3 lancé.
 - [ ] 🔒 R24 — Verrouiller le coffre pendant une session : xfreerdp3 se ferme (`pgrep xfreerdp3` vide).
 - [ ] R25 — Verrouillage automatique à 1 min, rester dans la session RDP : coupée au bout d'1 min environ. Noter si c'est gênant.

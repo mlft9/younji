@@ -194,6 +194,11 @@ pub async fn rdp_launch(
             return Err(AppError::VAULT_LOCKED);
         }
     }
+    // Recherche du client avant de lire le secret : elle peut attendre la réponse de
+    // `xfreerdp --version` (ADR-062). Un verrouillage pendant ce temps fait échouer la lecture.
+    let client = tauri::async_runtime::spawn_blocking(core_rdp::find_client)
+        .await
+        .map_err(|_| AppError::INTERNAL)??;
     let (target, password) = vault.read(|vault| rdp_target(vault.data(), host_id))?;
     // L'hôte a pu être modifié pendant la confirmation : l'accord ne vaut que pour l'adresse
     // montrée, et un mot de passe apparu entre-temps n'a pas été confirmé.
@@ -204,9 +209,8 @@ pub async fn rdp_launch(
     }
     let dir = rdp_dir(&app)?;
     let active = clients.active.clone();
-    // Recherche du client, écriture du fichier et de l'identifiant : hors de l'exécuteur async.
+    // Écriture du fichier et de l'identifiant : hors de l'exécuteur async.
     let process = tauri::async_runtime::spawn_blocking(move || {
-        let client = core_rdp::find_client()?;
         core_rdp::launch(&client, &target, password.as_ref(), &dir, &active)
     })
     .await

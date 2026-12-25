@@ -126,7 +126,7 @@ Attendu au téléchargement du dossier `malveillants` : seul `normal.txt` est co
 - Snapshot `base-propre` **avant** d'y installer Younji, pour tester l'installeur sur un Windows vierge (SmartScreen, WebView2).
 
 ## 5. Préparer `younji-desktop`
-- Ubuntu Desktop 24.04 avec **FreeRDP 3** : `sudo apt install -y freerdp3-x11`, puis `xfreerdp3 --version` (3.x attendu). Younji ne cherche que la commande `xfreerdp3` : FreeRDP 2 (`freerdp2-x11`, commande `xfreerdp`) n'est pas pris en charge (ADR-040).
+- Ubuntu Desktop 24.04 avec **FreeRDP 3** : `sudo apt install -y freerdp3-x11`, puis `xfreerdp3 --version` (3.x attendu). `sudo apt install ./Younji_….deb` l'installe déjà (paquet recommandé, ADR-062). FreeRDP 2 (`freerdp2-x11`, commande `xfreerdp`) n'est pas pris en charge (ADR-040).
 - Avant une recette RDP, `rm -rf ~/.config/freerdp` efface les certificats mémorisés par FreeRDP (premier certificat accepté, `/cert:tofu,deny`).
 - Sert à installer le `.deb` ou l'`AppImage` produits par `build.yml` et à refaire le plan de test de l'étape sous Linux.
 

@@ -4,7 +4,7 @@
 //!   `TERMSRV/<hôte>` écrit par l'API du gestionnaire d'identifiants (jamais `cmdkey /pass:`).
 //!   Les deux sont supprimés à la fin de mstsc, au plus tard [`CLEANUP_DELAY`] après le
 //!   lancement, et à l'arrêt demandé par Younji (verrouillage).
-//! - **Linux** : `xfreerdp3` (FreeRDP 3), mot de passe écrit sur l'entrée standard puis tube
+//! - **Linux** : FreeRDP 3 (`xfreerdp3`, ou `xfreerdp` si sa version est vérifiée), mot de passe écrit sur l'entrée standard puis tube
 //!   fermé (`/from-stdin:force`).
 //!
 //! Le mot de passe n'apparaît jamais dans les arguments ni dans l'environnement du processus.
@@ -25,6 +25,12 @@ use crate::target::RdpTarget;
 pub const CLEANUP_DELAY: Duration = Duration::from_secs(60);
 /// Fréquence de surveillance du client.
 const POLL: Duration = Duration::from_millis(250);
+/// Délai maximal de réponse à `xfreerdp --version`.
+#[cfg_attr(windows, allow(dead_code))]
+const VERSION_TIMEOUT: Duration = Duration::from_secs(3);
+/// Taille maximale lue de la réponse à `xfreerdp --version`.
+#[cfg_attr(windows, allow(dead_code))]
+const VERSION_OUTPUT_MAX: u64 = 4096;
 /// Préfixe des fichiers `.rdp` temporaires.
 const RDP_FILE_PREFIX: &str = "younji-";
 
@@ -33,7 +39,7 @@ const RDP_FILE_PREFIX: &str = "younji-";
 pub enum RdpClient {
     /// `mstsc.exe` (Windows).
     Mstsc(PathBuf),
-    /// `xfreerdp3` (Linux, FreeRDP 3).
+    /// FreeRDP 3 (Linux) : `xfreerdp3`, ou `xfreerdp` en version 3.
     FreeRdp(PathBuf),
 }
 
@@ -76,8 +82,9 @@ pub fn cleanup_stale_credentials() -> usize {
 }
 
 /// Cherche le client du système : `%SystemRoot%\System32\mstsc.exe` sous Windows ; sous les
-/// autres systèmes, `xfreerdp3` (FreeRDP 3, seul à connaître `/cert:tofu,deny` et
-/// `/from-stdin:force`) dans les seuls dossiers **absolus** du `PATH`.
+/// autres systèmes, FreeRDP 3 (seul à connaître `/cert:tofu,deny` et `/from-stdin:force`)
+/// dans les seuls dossiers **absolus** du `PATH`. Peut attendre [`VERSION_TIMEOUT`] par
+/// candidat `xfreerdp` : à appeler hors de l'exécuteur async.
 pub fn find_client() -> Result<RdpClient, RdpError> {
     #[cfg(windows)]
     {
@@ -100,8 +107,9 @@ pub fn find_client() -> Result<RdpClient, RdpError> {
     }
 }
 
-/// Recherche de FreeRDP dans un `PATH` (dossiers relatifs ignorés : ils dépendraient du
-/// dossier courant).
+/// Recherche de FreeRDP 3 dans un `PATH` (dossiers relatifs ignorés : ils dépendraient du
+/// dossier courant). `xfreerdp3` (Debian, Ubuntu, Arch) est toujours préféré ; `xfreerdp`
+/// (Fedora) peut être FreeRDP 2 : il n'est retenu que s'il s'annonce en version 3.
 #[cfg_attr(windows, allow(dead_code))]
 pub(crate) fn find_freerdp(path: Option<&std::ffi::OsStr>) -> Option<PathBuf> {
     let dirs: Vec<PathBuf> = path
@@ -111,9 +119,61 @@ pub(crate) fn find_freerdp(path: Option<&std::ffi::OsStr>) -> Option<PathBuf> {
                 .collect()
         })
         .unwrap_or_default();
-    dirs.iter()
-        .map(|dir| dir.join("xfreerdp3"))
-        .find(|candidate| is_executable(candidate))
+    let candidates = |name: &'static str| {
+        dirs.iter()
+            .map(move |dir| dir.join(name))
+            .filter(|candidate| is_executable(candidate))
+    };
+    candidates("xfreerdp3")
+        .next()
+        .or_else(|| candidates("xfreerdp").find(|candidate| is_freerdp3(candidate)))
+}
+
+/// Interroge `<programme> --version`, sans aucun secret ni entrée. Tout échec (délai dépassé,
+/// sortie inattendue) vaut refus.
+#[cfg_attr(windows, allow(dead_code))]
+fn is_freerdp3(program: &Path) -> bool {
+    use std::io::Read;
+
+    let Ok(mut child) = Command::new(program)
+        .arg("--version")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    let (sender, receiver) = std::sync::mpsc::channel();
+    if let Some(stdout) = child.stdout.take() {
+        // Fil séparé : une lecture bloquée ne doit pas dépasser le délai.
+        let _ = std::thread::Builder::new()
+            .name("younji-rdp-version".into())
+            .spawn(move || {
+                let mut output = Vec::new();
+                let _ = stdout.take(VERSION_OUTPUT_MAX).read_to_end(&mut output);
+                let _ = sender.send(output);
+            });
+    }
+    let output = receiver.recv_timeout(VERSION_TIMEOUT).unwrap_or_default();
+    let _ = child.kill();
+    let _ = child.wait();
+    freerdp_major(&String::from_utf8_lossy(&output)) == Some(3)
+}
+
+/// Version majeure annoncée : `This is FreeRDP version 3.15.0 (…)`, ou, dans les versions à
+/// venir, `This is FreeRDP version [nom] 3.… (…)`.
+#[cfg_attr(windows, allow(dead_code))]
+fn freerdp_major(output: &str) -> Option<u32> {
+    output
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("This is FreeRDP version "))?
+        .split_whitespace()
+        .find(|word| !word.starts_with('['))?
+        .split_once('.')?
+        .0
+        .parse()
+        .ok()
 }
 
 #[cfg_attr(windows, allow(dead_code))]
@@ -559,6 +619,58 @@ mod tests {
             None
         );
         assert_eq!(find_freerdp(None), None);
+    }
+
+    /// Faux `xfreerdp` : script dont le corps est donné.
+    fn fake_xfreerdp(dir: &Path, body: &str) -> PathBuf {
+        let path = dir.join("xfreerdp");
+        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+
+    #[test]
+    fn xfreerdp_is_accepted_in_version_3() {
+        let dir = tempfile::tempdir().unwrap();
+        let body = "[ \"$*\" = --version ] && echo 'This is FreeRDP version 3.15.0 (3.15.0)'";
+        let found = fake_xfreerdp(dir.path(), body);
+        // ETXTBSY possible (voir plus haut) : on réessaie brièvement.
+        let accepted = (0..20).any(|_| {
+            find_freerdp(Some(dir.path().as_os_str())) == Some(found.clone()) || {
+                std::thread::sleep(Duration::from_millis(50));
+                false
+            }
+        });
+        assert!(accepted);
+    }
+
+    #[test]
+    fn xfreerdp_is_refused_in_version_2_or_without_an_answer() {
+        for body in [
+            "echo 'This is FreeRDP version 2.11.7 (2.11.7)'",
+            "echo 'autre programme 3.0'",
+            "exit 1",
+            "exec sleep 30",
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            fake_xfreerdp(dir.path(), body);
+            let start = Instant::now();
+            assert_eq!(find_freerdp(Some(dir.path().as_os_str())), None, "{body}");
+            assert!(start.elapsed() < Duration::from_secs(15), "{body}");
+        }
+    }
+
+    #[test]
+    fn the_freerdp_version_is_parsed_strictly() {
+        let major = |v: &str| freerdp_major(&format!("This is FreeRDP version {v}\n"));
+        assert_eq!(major("3.33.1 (3.33.1)"), Some(3));
+        assert_eq!(major("3.5.1-dev0 (n/a)"), Some(3));
+        assert_eq!(major("[xfreerdp] 3.34.0 (abc)"), Some(3));
+        assert_eq!(major("2.11.7 (2.11.7)"), Some(2));
+        assert_eq!(major("30.1.0 (x)"), Some(30));
+        assert_eq!(major("3"), None);
+        assert_eq!(major(""), None);
+        assert_eq!(freerdp_major("3.15.0"), None);
     }
 
     #[test]

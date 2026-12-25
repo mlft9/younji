@@ -64,8 +64,8 @@ Download the latest version from the [Releases](https://github.com/mlft9/younji/
 |---|---|---|
 | Windows 10 / 11 | `Younji_<version>_x64-setup.exe` | Recommended installer |
 | Windows 10 / 11 | `Younji_<version>_x64_en-US.msi` | For managed deployment (GPO, Intune…) |
-| Debian, Ubuntu | `Younji_<version>_amd64.deb` | `sudo apt install ./Younji_<version>_amd64.deb` |
-| Other Linux | `Younji_<version>_amd64.AppImage` | `chmod +x`, then run the file |
+| Debian, Ubuntu | `Younji_<version>_amd64.deb` | `sudo apt install ./Younji_<version>_amd64.deb` (also installs FreeRDP 3 when available) |
+| Other Linux | `Younji_<version>_amd64.AppImage` | `chmod +x`, then run the file. To open an RDP host in the system client, install FreeRDP 3 (`freerdp` on Fedora and Arch) |
 
 > **Windows SmartScreen**: the installers do not carry a Microsoft code signature (see below). Windows may show "Windows protected your PC": click *More info*, then *Run anyway*, after verifying the file as described below.
 

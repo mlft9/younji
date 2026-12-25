@@ -984,3 +984,16 @@ Format : statut, contexte, décision, alternatives écartées, conséquences.
 - **Terminal local** : une interface compromise peut taper des commandes dans un terminal local (`term_write`), donc écrire dans `~/.ssh/known_hosts` puis l'importer, ou agir comme un malware local. C'est la limite « hors du modèle » de `SECURITE.md` §2.
 - **Suppression d'une clé connue** (`known_host_delete`) : l'interface peut retirer la clé légitime d'un serveur ; la reconnexion passe alors par la confirmation native, qui annonce une « première connexion » pour un serveur familier. Une confirmation native de la suppression reste à étudier.
 - **xfreerdp** garde son propre magasin TOFU : la confirmation de `rdp_launch` protège contre une adresse choisie par l'interface, pas contre un homme du milieu à la première connexion de ce client (comportement inchangé, menace M2).
+
+## ADR-062 — FreeRDP recommandé par le paquet .deb, `xfreerdp` accepté en version 3
+**Statut** : Acceptée (25/12/2026) — option choisie par le porteur. Remplace, dans ADR-040, la règle « `xfreerdp3` seul recherché » ; le reste d'ADR-040 est inchangé.
+**Contexte** : le bouton « Ouvrir avec le client du système » demandait d'installer `freerdp3-x11` à la main. Sous Fedora, FreeRDP 3 fournit la commande `xfreerdp` et non `xfreerdp3` : Younji ne le trouvait pas même installé.
+**Décision** :
+- Le `.deb` déclare `Recommends: freerdp3-x11` (`bundle.linux.deb.recommends`) : apt l'installe par défaut avec Younji.
+- `xfreerdp3` est cherché d'abord ; à défaut, `xfreerdp` est retenu seulement si `xfreerdp --version` annonce la version 3. Aucun secret n'est transmis à cette étape ; délai de 3 s, 4 Kio lus au plus ; une réponse absente ou inattendue vaut refus. Le mot de passe n'est lu dans le coffre qu'après cette recherche : un verrouillage entre-temps annule le lancement.
+**Alternatives écartées** :
+- `Depends` : empêcherait d'installer Younji sur Ubuntu 22.04, qui n'a pas ce paquet, pour une fonction secondaire (le RDP intégré n'en a pas besoin).
+- Embarquer FreeRDP dans l'AppImage ou le `.deb` : ses correctifs de sécurité dépendraient des versions de Younji et non plus de la distribution.
+- Accepter `xfreerdp` sans vérifier sa version : FreeRDP 2 ne connaît pas `/cert:tofu,deny`.
+**Conséquences** : `dpkg -i` et `apt install --no-install-recommends` n'installent pas FreeRDP ; avec l'AppImage, il s'installe à la main. Le message d'erreur donne alors le nom du paquet.
+**Limite connue** : au verrouillage, Younji arrête le processus qu'il a lancé, pas ses descendants. Si `xfreerdp` ou `xfreerdp3` est un script d'enveloppe écrit par l'utilisateur sans `exec` (par exemple vers Flatpak), la session RDP peut survivre au verrouillage.
