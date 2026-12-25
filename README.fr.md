@@ -60,8 +60,8 @@ Téléchargez la dernière version sur la page [Releases](https://github.com/mlf
 
 | Système | Fichier | Remarque |
 |---|---|---|
-| Windows 10 / 11 | `Younji_<version>_x64-setup.exe` | Installeur recommandé |
-| Windows 10 / 11 | `Younji_<version>_x64_en-US.msi` | Pour un déploiement géré (GPO, Intune…) |
+| Windows 10 / 11 | `Younji_<version>_x64_en-US.msi` | Installeur recommandé, aussi adapté à un déploiement géré (GPO, Intune…) |
+| Windows 10 / 11 | `Younji_<version>_x64-setup.exe` | Peut être bloqué par Microsoft Defender (faux positif très probable, signalé à Microsoft) : préférez le `.msi` |
 | Debian, Ubuntu | `Younji_<version>_amd64.deb` | `sudo apt install ./Younji_<version>_amd64.deb` (installe aussi FreeRDP 3 s'il est disponible) |
 | Autres Linux | `Younji_<version>_amd64.AppImage` | `chmod +x` puis lancer le fichier. Pour ouvrir un hôte RDP dans le client du système, installer FreeRDP 3 (`freerdp` sous Fedora et Arch) |
 
@@ -81,10 +81,10 @@ Chaque release publie les empreintes `SHA256SUMS.txt` et une **attestation de pr
 # Linux : empreinte
 sha256sum --check --ignore-missing SHA256SUMS.txt
 # Windows (PowerShell) : comparez avec la ligne correspondante de SHA256SUMS.txt
-Get-FileHash .\Younji_<version>_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Younji_<version>_x64_en-US.msi -Algorithm SHA256
 
 # Provenance (avec GitHub CLI)
-gh attestation verify Younji_<version>_x64-setup.exe --repo mlft9/younji
+gh attestation verify Younji_<version>_x64_en-US.msi --repo mlft9/younji
 ```
 
 ### Mises à jour

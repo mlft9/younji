@@ -261,13 +261,18 @@
               <tbody>
                 <tr>
                   <td data-label="System">Windows 10 / 11</td>
-                  <td data-label="File"><code>Younji_&lt;version&gt;_x64-setup.exe</code></td>
-                  <td data-label="Note">Recommended installer</td>
+                  <td data-label="File"><code>Younji_&lt;version&gt;_x64_en-US.msi</code></td>
+                  <td data-label="Note">
+                    Recommended installer, also suited to managed deployment (GPO, Intune…)
+                  </td>
                 </tr>
                 <tr>
                   <td data-label="System">Windows 10 / 11</td>
-                  <td data-label="File"><code>Younji_&lt;version&gt;_x64_en-US.msi</code></td>
-                  <td data-label="Note">Managed deployment (GPO, Intune…)</td>
+                  <td data-label="File"><code>Younji_&lt;version&gt;_x64-setup.exe</code></td>
+                  <td data-label="Note">
+                    May be blocked by Microsoft Defender (very likely a false positive, reported to
+                    Microsoft): prefer the .msi
+                  </td>
                 </tr>
                 <tr>
                   <td data-label="System">Debian, Ubuntu</td>
@@ -306,10 +311,10 @@
 sha256sum --check --ignore-missing SHA256SUMS.txt
 
 # Windows (PowerShell): compare with the matching line of SHA256SUMS.txt
-Get-FileHash .\Younji_&lt;version&gt;_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Younji_&lt;version&gt;_x64_en-US.msi -Algorithm SHA256
 
 # Provenance (with GitHub CLI)
-gh attestation verify Younji_&lt;version&gt;_x64-setup.exe --repo mlft9/younji</code></pre>
+gh attestation verify Younji_&lt;version&gt;_x64_en-US.msi --repo mlft9/younji</code></pre>
           <p>
             Updates offered inside the application (Settings › Updates) are signed, and their
             signature is verified before installation.
