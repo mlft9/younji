@@ -5,6 +5,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+### Modifié
+- Site et README (FR et EN) : le `.msi` devient l'installeur Windows recommandé. Le `-setup.exe` de la 0.2.2 est détecté par Microsoft Defender (`Trojan:Win32/Wacatac.B!ml`), très probablement un faux positif, signalé à Microsoft.
+
 ## [0.2.2] - 2026-12-25
 
 **Mise à jour conseillée à tous** : la 0.2.1 se ferme dès qu'on ouvre une session SSH vers un hôte enregistré. Cette version corrige ce défaut, renforce la vérification des serveurs et apporte une nouvelle interface.
