@@ -1126,7 +1126,8 @@ mod tests {
         let generated = PrivateKey::random(&mut rand::rng(), Algorithm::Ed25519).unwrap();
         let imported = core_ssh::auth::prepare_import(&generated).unwrap();
         let (host_id, key_id) = tauri::async_runtime::block_on(async {
-            let password = SecretString::from("cheval agrafe batterie correct 42");
+            // Coffre jetable : mot de passe tiré au hasard, aucun secret écrit dans le code.
+            let password = SecretString::from(format!("{:032x}", rand::random::<u128>()));
             vault.create(password).await.unwrap();
             vault
                 .update_blocking(move |data| {
